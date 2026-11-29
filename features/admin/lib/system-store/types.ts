@@ -225,6 +225,7 @@ export interface StoredMasterModel {
 }
 
 export interface SystemState {
+    catalogPartHistory?: import('./catalogPartHistory').CatalogPartChange[];
     users: AppUser[];
     cars: AppCar[];
     serviceRecords: AppServiceRecord[];

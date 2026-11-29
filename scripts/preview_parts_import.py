@@ -1,0 +1,284 @@
+"""Preview a parts batch against an Auto-Mate catalogue export without writing to it."""
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+
+def object_at(value, label):
+    if not isinstance(value, dict):
+        raise ValueError(f"{label}: ожидается объект")
+    return value
+
+
+def array_at(value, label):
+    if not isinstance(value, list):
+        raise ValueError(f"{label}: ожидается массив")
+    return value
+
+
+def required(value, label):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label}: ожидается непустая строка")
+    return value.strip()
+
+
+def normalize_article(value):
+    return re.sub(r"[\s-]", "", value.strip().upper())
+
+
+def article(value, label):
+    value = required(value, label)
+    if not normalize_article(value):
+        raise ValueError(f"{label}: укажите артикул")
+    return " ".join(value.upper().split())
+
+
+def product_key(part):
+    return part["brand"].strip().upper(), normalize_article(part["article"])
+
+
+def branch_path(value):
+    value = object_at(value, "Ветка")
+    path = {field: required(value.get(field), field) for field in ("category", "title")}
+    if value.get("assembly") is not None:
+        path["assembly"] = " ".join(required(value["assembly"], "assembly").split())
+    return path
+
+
+def branch_key(path):
+    return path["category"].strip(), path["title"].strip().lower(), " ".join((path.get("assembly") or "").lower().split())
+
+
+def section(path):
+    return "fluids" if path["category"].strip() == "fluids" else "parts"
+
+
+def resolve_branch_paths(values, paths):
+    branches = {}
+    for value in array_at(values, "branches"):
+        path = branch_path(value)
+        key = branch_key(path)
+        branches[key] = paths.get(key, path)
+    return branches
+
+
+def read_target(batch, catalog, rows):
+    target = object_at(batch.get("target"), "target")
+    identity = {key: required(target.get(key), key) for key in ("brandSlug", "modelSlug")}
+    models = array_at(catalog.get("masterModels"), "masterModels")
+    matches = [model for model in models if all(model.get(key) == value for key, value in identity.items())]
+    if len(matches) != 1:
+        raise ValueError("Целевая модель отсутствует или неоднозначна")
+    available = {mod["id"] for mod in array_at(matches[0].get("modifications"), "modifications")}
+    ids = list(dict.fromkeys(required(value, "ID модификации") for value in array_at(
+        target.get("compatibleModifications"), "compatibleModifications"
+    )))
+    if not ids:
+        raise ValueError("compatibleModifications: укажите ID целевых модификаций")
+    if "all" in ids and ids != ["all"]:
+        raise ValueError("compatibleModifications: нельзя сочетать 'all' с отдельными ID")
+    if ids != ["all"]:
+        unknown = [mod_id for mod_id in ids if mod_id not in available]
+        if unknown:
+            model_key = f"{identity['brandSlug']}/{identity['modelSlug']}"
+            raise ValueError(f"В модели {model_key} не найдены ID модификаций: {', '.join(unknown)}")
+
+    nodes = array_at(catalog.get("catalogNodes"), "catalogNodes")
+    model_nodes = [node for node in nodes if all(node.get(key) == value for key, value in identity.items())]
+    paths = {}
+    for branch in array_at(catalog.get("catalogBranches", []), "catalogBranches") + nodes:
+        path = branch_path(branch)
+        paths.setdefault(branch_key(path), path)
+    defaults = resolve_branch_paths(target.get("branches", []), paths)
+    for value in array_at(target.get("branchIds", []), "branchIds"):
+        node_id = required(value, "ID ветки")
+        found = [node for node in model_nodes if node.get("id") == node_id]
+        if len(found) != 1:
+            raise ValueError(f"Ветка отсутствует или неоднозначна у целевой модели: {node_id}")
+        path = branch_path(found[0])
+        defaults[branch_key(path)] = path
+
+    row_branches = {}
+    branches = {}
+    for row, value in enumerate(rows, 1):
+        try:
+            chosen = resolve_branch_paths(value["branches"], paths) if isinstance(value, dict) and "branches" in value else defaults
+            if not chosen:
+                raise ValueError("укажите branches у детали или в target")
+        except ValueError as error:
+            raise ValueError(f"Строка {row}: {error}") from error
+        row_branches[row] = list(chosen.values())
+        branches.update(chosen)
+    if len({section(path) for path in branches.values()}) != 1:
+        raise ValueError("Выберите ветки в пределах одного раздела каталога")
+
+    selected = available if ids == ["all"] else set(ids)
+    selected_nodes = [node for node in model_nodes if branch_key(node) in branches]
+    for node in selected_nodes:
+        allowed = node.get("allowedModificationIds")
+        if allowed is not None and not selected <= set(allowed):
+            raise ValueError(f"Ветка {node['title']} ограничена другими модификациями")
+    installations = {}
+    for mod_id, positions in object_at(target.get("installationsByModification", {}), "Расположение").items():
+        if mod_id not in selected:
+            raise ValueError(f"Расположение указано для невыбранной модификации: {mod_id}")
+        cleaned = []
+        for position in array_at(positions, mod_id):
+            position = object_at(position, mod_id)
+            axle, side = position.get("axle"), position.get("side")
+            if (not position or set(position) - {"axle", "side"}
+                    or ("axle" in position and axle not in ("front", "rear", "both"))
+                    or ("side" in position and side not in ("left", "right", "both"))):
+                raise ValueError(f"Некорректная ось или сторона: {mod_id}")
+            if position not in cleaned:
+                cleaned.append(position)
+        if cleaned:
+            installations[mod_id] = cleaned
+    new_branches = [path for key, path in branches.items() if key not in paths]
+    new_categories = list(dict.fromkeys(path["category"] for path in new_branches
+                                        if not any(existing["category"] == path["category"] for existing in paths.values())))
+    return identity, row_branches, ids, installations, selected_nodes, nodes, new_branches, new_categories
+
+
+def read_part(value):
+    value = object_at(value, "Деталь")
+    part = {field: required(value.get(field), field) for field in ("brand", "name")}
+    part["brand"] = " ".join(part["brand"].split())
+    part["article"] = article(value.get("article"), "article")
+    if type(value.get("isOem")) is not bool:
+        raise ValueError("isOem: ожидается true или false")
+    part["isOem"] = value["isOem"]
+    crosses = {}
+    for value in array_at(value.get("oemCrosses", []), "oemCrosses"):
+        number = article(value, "OEM-кросс")
+        crosses.setdefault(normalize_article(number), number)
+    if part["isOem"] and normalize_article(part["article"]) in crosses:
+        raise ValueError("Собственный артикул оригинала нельзя указать как OEM-кросс")
+    if not part["isOem"] and not crosses:
+        raise ValueError("Укажите хотя бы один OEM-номер для аналога")
+    return part, list(crosses.values())
+
+
+def preview_parts_import(batch, catalog):
+    for data, label in ((batch, "Партия"), (catalog, "Выгрузка")):
+        version = object_at(data, label).get("schemaVersion")
+        if type(version) is not int or version != 1:
+            raise ValueError(f"{label}: поддерживается только schemaVersion 1")
+    rows = array_at(batch.get("parts"), "parts")
+    if not rows:
+        raise ValueError("Партия не содержит деталей")
+    identity, row_branches, ids, installations, selected_nodes, nodes, new_branches, new_categories = read_target(batch, catalog, rows)
+    parsed, errors, duplicates, original_brands = {}, [], {}, {}
+    for row, raw in enumerate(rows, 1):
+        try:
+            part, crosses = read_part(raw)
+            key = product_key(part)
+            parsed[row] = (part, crosses, key)
+            duplicates.setdefault(key, []).append(row)
+        except ValueError as error:
+            errors.append({"row": row, "message": str(error)})
+
+    selected_section = section(row_branches[1][0])
+    existing = {}
+    for node in nodes:
+        if section(node) != selected_section:
+            continue
+        for part in node["items"]:
+            key = product_key(part)
+            if part.get("isOem") and not part.get("fluidAnalogDetached"):
+                original_brands.setdefault(key[1], set()).add(" ".join(key[0].split()))
+            if any(node is selected_node for selected_node in selected_nodes):
+                existing.setdefault((branch_key(node), key), []).append(part)
+    for part, _, key in parsed.values():
+        if part["isOem"]:
+            original_brands.setdefault(key[1], set()).add(" ".join(key[0].split()))
+
+    result = []
+    for row, (part, crosses, key) in parsed.items():
+        if len(duplicates[key]) > 1:
+            errors.append({"row": row, "message": f"Артикул повторяется в строках {duplicates[key]}"})
+            continue
+        branches = row_branches[row]
+        placements, conflicts = [], []
+        for branch in branches:
+            found = existing.get((branch_key(branch), key), [])
+            placement = {"branch": branch, "action": "existing" if found else "create"}
+            placements.append(placement)
+            if len(found) > 1:
+                conflicts.append("В ветке уже несколько карточек с этим артикулом")
+            for saved in found:
+                if saved["isOem"] != part["isOem"]:
+                    conflicts.append("Статус оригинала или аналога отличается от сохранённого")
+                if saved["name"].strip() != part["name"]:
+                    conflicts.append("Название отличается от сохранённого")
+                common = saved.get("installation")
+                if common and any(len(positions) != 1 or positions[0] != common for positions in installations.values()):
+                    conflicts.append("Указанное расположение конфликтует с общим расположением карточки")
+                previous = saved.get("compatibleModifications") or []
+                placement["applicabilityToAdd"] = [] if "all" in previous else [mod_id for mod_id in ids if mod_id not in previous]
+        for message in dict.fromkeys(conflicts):
+            errors.append({"row": row, "message": message})
+        warnings = []
+        for number in crosses:
+            brands = original_brands.get(normalize_article(number), set())
+            if not brands:
+                warnings.append(f"Для кросса {number} нет оригинальной карточки в разделе")
+            elif len(brands) > 1:
+                message = f"Кросс {number} встречается у нескольких брендов"
+                if part["isOem"]:
+                    message += " и не будет автоматически добавлен аналогам"
+                warnings.append(message)
+        if part["isOem"] and crosses:
+            if len(original_brands.get(key[1], ())) > 1:
+                warnings.append("Собственный OEM-номер встречается у нескольких брендов. Импорт сохранит кроссы у оригинала без обновления аналогов")
+            else:
+                warnings.append("Кроссы сохранятся у оригинала. Однозначные номера могут дополнить кроссы связанных аналогов")
+        payload = {"part": part if part["isOem"] else {**part, "oemCrosses": crosses},
+                   "nodes": branches, "compatibleModifications": ids, "installationsByModification": installations}
+        entry = {"row": row, "part": part, "placements": placements, "warnings": warnings}
+        if not conflicts:
+            entry["catalogPartPayload"] = payload
+            if part["isOem"] and crosses:
+                entry["oemCrossesToAdd"] = crosses
+        result.append(entry)
+    return {"schemaVersion": 1, "target": identity, "valid": not errors, "rows": result,
+            "newBranches": new_branches, "newCategories": new_categories,
+            "errors": sorted(errors, key=lambda entry: entry["row"])}
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Предпросмотр импорта запчастей Auto-Mate")
+    parser.add_argument("catalog", type=Path, nargs="?", help="Выгрузка каталога Auto-Mate")
+    parser.add_argument("batch", type=Path, nargs="?", help="JSON с партией деталей")
+    parser.add_argument("--stdin", action="store_true", help="Запрос предпросмотра из интерфейса")
+    args = parser.parse_args()
+    if args.stdin:
+        if args.catalog is not None or args.batch is not None:
+            parser.error("В режиме --stdin файлы не передаются")
+        sys.stdin.reconfigure(encoding="utf-8")
+        try:
+            request = object_at(json.load(sys.stdin), "Запрос")
+            report = preview_parts_import(request.get("batch"), request.get("catalog"))
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
+            report = {"error": str(error)}
+        print(json.dumps(report, ensure_ascii=False))
+        return 0
+
+    if args.catalog is None or args.batch is None:
+        parser.error("Укажите выгрузку каталога и JSON с партией")
+    try:
+        report = preview_parts_import(json.loads(args.batch.read_text(encoding="utf-8-sig")),
+                                      json.loads(args.catalog.read_text(encoding="utf-8-sig")))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        parser.error(str(error))
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report["valid"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -15,6 +15,7 @@ const legacyCatalogCategoryLabels: Readonly<Record<string, string>> = {
 
 const categoryAliases: Readonly<Record<string, string>> = {
     maintenance: 'service',
+    'расходники для то': 'service',
     electrical: 'ignition',
     'зажигание / электрика': 'ignition',
     'зажигание и электрика': 'ignition',
@@ -34,6 +35,11 @@ function defaultCategoryKey(value: string): string {
     const key = normalizeCategory(value);
     return defaultKeysByLabel.get(key) ??
         (Object.prototype.hasOwnProperty.call(categoryAliases, key) ? categoryAliases[key] : key);
+}
+
+export function getStandardCatalogCategoryKey(value: string): string | undefined {
+    const key = defaultCategoryKey(value);
+    return defaultOrder.includes(key) ? key : undefined;
 }
 
 export function getCatalogCategoryKeys(

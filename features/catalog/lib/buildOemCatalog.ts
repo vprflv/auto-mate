@@ -5,6 +5,7 @@ import type {
 } from '@/features/admin/lib/system-store/types';
 
 import type { Car } from '@/types';
+import type { CatalogVinMatch } from '@/features/garage/add/lib/catalogVinRules';
 
 import type {
     CatalogArticle,
@@ -97,17 +98,28 @@ export function getOemCatalogCategoryId(category: string): string {
     return category === 'fluids' ? 'fluids' : `master-category:${category}`;
 }
 
+export type CatalogReviewGroup = {
+    part: StoredPartItem;
+    oemCrosses: string[];
+    direct: Entry[];
+    inheritedFrom: { part: StoredPartItem; entries: Entry[] }[];
+    shownWithOem: string[];
+};
+
 export function buildOemCatalog(
     state: SystemState,
     params: CatalogProviderParams,
     car?: Car,
-    { allowSelection = false } = {}
+    { allowSelection = false, review }: {
+        allowSelection?: boolean;
+        review?: { identity: CatalogVinMatch; receive: (groups: CatalogReviewGroup[]) => void };
+    } = {}
 ): VehicleCatalog {
     const candidates = car && allowSelection ? getCatalogCandidates(car, state.masterModels) : undefined;
     const confirmed = candidates ? candidates.confirmed : car ? resolveCarCatalogIdentity(car, state.masterModels) : undefined;
     const selected = candidates?.preferred;
     const options = candidates?.options ?? [];
-    const identity = selected ?? confirmed;
+    const identity = review?.identity ?? selected ?? confirmed;
 
     const catalog: VehicleCatalog = {
         ...params,
@@ -296,38 +308,25 @@ export function buildOemCatalog(
 
     const effectiveCache = new Map<string, CatalogFitment[]>();
 
+    function fitmentOriginals(group: PartGroup): PartGroup[] {
+        if (group.entries[0].part.isOem) return [];
+        const originals: PartGroup[] = [];
+        for (const number of crossNumbers(group).keys()) {
+            const keys = originalsByNumber.get(number);
+            if (keys?.size !== 1) continue;
+            const [key] = keys;
+            const original = groups.get(key);
+            if (original) originals.push(original);
+        }
+        return originals;
+    }
+
     function effectiveFitments(group: PartGroup): CatalogFitment[] {
         const cached = effectiveCache.get(group.key);
-
         if (cached) return cached;
-
-        const part = group.entries[0].part;
-        const result = [...directFitments(group)];
-
-        if (!part.isOem) {
-            for (const number of crossNumbers(group).keys()) {
-                const originalKeys = originalsByNumber.get(number);
-
-                if (originalKeys?.size !== 1) continue;
-
-                const originalKey = Array.from(originalKeys)[0];
-                const original = groups.get(originalKey);
-
-                if (original) {
-                    // Только прямая применимость оригинала.
-                    // Через другие аналоги цепочку не расширяем.
-                    result.push(
-                        ...directFitments(original).map(
-                            fitment => ({
-                                ...fitment,
-                                installations: [],
-                            })
-                        )
-                    );
-                }
-            }
-        }
-
+        // Only the direct fitments of a uniquely identified original can be inherited.
+        const result = [...directFitments(group), ...fitmentOriginals(group).flatMap(original =>
+            directFitments(original).map(fitment => ({ ...fitment, installations: [] })))];
         const unique = uniqueFitments(result);
         effectiveCache.set(group.key, unique);
 
@@ -614,6 +613,32 @@ export function buildOemCatalog(
         const node = categoryByKey.get(key);
         return node ? [node] : [];
     });
+
+    if (review) {
+        const shownWith = new Map<string, Set<string>>();
+        for (const original of catalog.articles) {
+            for (const variant of original.variants ?? []) {
+                const numbers = shownWith.get(variant.id) ?? new Set<string>();
+                numbers.add(original.oem);
+                shownWith.set(variant.id, numbers);
+            }
+        }
+        const directEntries = (group: PartGroup) => group.entries.filter(({ node, part }) =>
+            node.brandSlug === identity.model.brandSlug && node.modelSlug === identity.model.modelSlug &&
+            catalogBranchAllowsModification(node, identity.modification.id) &&
+            part.compatibleModifications?.some(id => id === 'all' || id === identity.modification.id));
+        review.receive([...groups.values()].flatMap(group => {
+            const shownWithOem = [...(shownWith.get('master-part:' + group.key) ?? [])];
+            const direct = directEntries(group);
+            const inheritedFrom = fitmentOriginals(group).flatMap(original => {
+                const entries = directEntries(original);
+                return entries.length ? [{ part: preferredEntry(original).part, entries }] : [];
+            });
+            return direct.length || inheritedFrom.length || shownWithOem.length ? [{
+                part: preferredEntry(group).part, oemCrosses: [...crossNumbers(group).values()], direct, inheritedFrom, shownWithOem,
+            }] : [];
+        }));
+    }
 
     return catalog;
 }

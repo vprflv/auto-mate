@@ -26,6 +26,21 @@ export function getOemCrosses(
     ]);
 }
 
+export function getAmbiguousOemNumbers(parts: Iterable<StoredPartItem>): Set<string> {
+    const firstProduct = new Map<string, string>();
+    const ambiguous = new Set<string>();
+    for (const part of parts) {
+        if (!part.isOem || part.fluidAnalogDetached) continue;
+        const number = normalizeArticle(part.article);
+        if (!number) continue;
+        const product = catalogProductKey(part.brand, part.article);
+        const first = firstProduct.get(number);
+        if (first === undefined) firstProduct.set(number, product);
+        else if (first !== product) ambiguous.add(number);
+    }
+    return ambiguous;
+}
+
 export function uniqueRelatedProducts(part: StoredPartItem, relatedParts: StoredPartItem[]): StoredPartItem[] {
     const ownKey = catalogProductKey(part.brand, part.article);
     const unique = new Map<string, StoredPartItem>();

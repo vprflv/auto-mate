@@ -2,7 +2,7 @@ import type { CatalogBranch } from '@/types';
 import type { CatalogSection } from '@/types/catalog/catalog';
 import { getCatalogSection } from '@/features/catalog/lib/catalogSections';
 import { catalogBranchKey, getCatalogBranches } from '../catalogBranches';
-import { getCatalogCategoryLabel } from '../categoryLabels';
+import { getCatalogCategoryLabel, getStandardCatalogCategoryKey } from '../categoryLabels';
 import { storage } from '../storage';
 import type { SystemState } from '../types';
 
@@ -19,7 +19,7 @@ export function resolveCatalogBranch(state: SystemState, section: CatalogSection
     const category = branches.find(item => item.category === inputCategory)?.category ??
         branches.find(item => getCatalogSection(item.category) === section &&
             nameKey(getCatalogCategoryLabel(item.category, state.catalogCategoryLabels)) === categoryKey
-        )?.category ?? inputCategory;
+        )?.category ?? getStandardCatalogCategoryKey(inputCategory) ?? inputCategory;
 
     if (getCatalogSection(category) !== section) throw new Error('Выберите категорию в текущем разделе каталога.');
     const inputAssembly = cleanName(branch.assembly ?? '') || undefined;

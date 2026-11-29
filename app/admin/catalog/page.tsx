@@ -14,6 +14,8 @@ import {useRouter} from "next/navigation";
 import {AddCatalogModelForm} from "@/features/admin/catalog/components/AddCatalogModelForm";
 import { downloadCatalogSnapshot, hasCatalogResetBackup, resetReferenceCatalog, restoreCatalogResetBackup } from '@/features/admin/catalog/lib/catalogSnapshot';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
+import { CatalogFitmentReviewPanel } from '@/features/admin/catalog/components/CatalogFitmentReviewPanel';
+import { PartsImportPreview } from '@/features/admin/catalog/components/PartsImportPreview';
 import { VinTrainingImport } from '@/features/admin/catalog/components/VinTrainingImport';
 
 export default function AdminCatalogIndexPage() {
@@ -182,6 +184,8 @@ export default function AdminCatalogIndexPage() {
             )}
 
             <VinTrainingImport />
+            <PartsImportPreview />
+            <CatalogFitmentReviewPanel />
 
             <CatalogSearch value={searchQuery} onChange={setSearchQuery} />
 

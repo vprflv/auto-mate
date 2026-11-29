@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
+    "/api/catalog/parts/preview": ["./scripts/preview_parts_import.py"],
     "/api/vin/decode": [
       "./scripts/decode_vin.py",
       "./scripts/vin_version_lookup.py",
