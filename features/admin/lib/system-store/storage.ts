@@ -2,7 +2,7 @@ import {StoredCatalogNode, StoredPartItem, SystemState} from './types';
 import { addCompatibleFluidFamily, fillFluidAnalogBranches, fluidProductKey } from './fluidAnalogFamily';
 import { FLUID_CATALOG_CATEGORY } from '@/features/catalog/lib/catalogSections';
 import { STORAGE_KEY, initialDefaultState, initialDefaultMasterModels, initialDefaultNodes } from './defaults';
-import {formatArticle, normalizeArticle} from "@/features/admin/lib/system-store/normalizeArticle";
+import {catalogProductKey, formatArticle, normalizeArticle} from "@/features/admin/lib/system-store/normalizeArticle";
 import { formatPartBrand } from './formatPartBrand';
 import {getAmbiguousOemNumbers, getOemCrosses, uniqueOemCrosses} from "@/features/admin/lib/system-store/oemCrosses";
 import {PartInstallationMap} from "@/types/partInstallation";
@@ -196,12 +196,9 @@ function addPartToCatalogBranch(
         };
     }
 
+    const productKey = catalogProductKey(part.brand, part.article);
     const existingPartIndex = targetNode.items.findIndex(
-        item =>
-            item.brand.trim().toUpperCase() ===
-            part.brand.trim().toUpperCase() &&
-            normalizeArticle(item.article) ===
-            normalizedPartArticle
+        item => catalogProductKey(item.brand, item.article) === productKey
     );
 
 
@@ -565,11 +562,11 @@ export const storage = {
         // All target cards exist before the shared OEM editor expands links.
         for (const { branches, catalogPartPayload: { part }, oemCrossesToAdd } of prepared) {
             if (!part.isOem || !oemCrossesToAdd?.length) continue;
+            const productKey = catalogProductKey(part.brand, part.article);
             for (const branch of branches) {
                 const node = state.catalogNodes.find(item => item.brandSlug === brandSlug && item.modelSlug === modelSlug &&
                     catalogBranchKey(item) === catalogBranchKey(branch));
-                const stored = node?.items.find(item => item.isOem && item.brand.trim().toUpperCase() === part.brand.trim().toUpperCase() &&
-                    normalizeArticle(item.article) === normalizeArticle(part.article));
+                const stored = node?.items.find(item => item.isOem && catalogProductKey(item.brand, item.article) === productKey);
                 if (!node || !stored) throw new Error('Не удалось найти оригинал ' + part.article + '.');
                 const existingCrosses = getCatalogPartPlacements(state.catalogNodes, node, stored)
                     .filter(({ part }) => !part.fluidAnalogDetached).flatMap(({ part }) => getOemCrosses(part));

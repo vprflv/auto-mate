@@ -24,6 +24,8 @@ const batchBranchesSchema = z.object({
 type PreviewReport = {
     valid: boolean;
     target: { brandSlug: string; modelSlug: string };
+    targetModifications: { id: string; name: string; engine: string | null }[];
+    appliesToAllModifications: boolean;
     newBranches: CatalogBranch[];
     newCategories: string[];
     rows: {
@@ -41,7 +43,7 @@ function catalogForPreview({ schemaVersion, masterModels, catalogNodes, catalogB
     return {
         schemaVersion,
         masterModels: masterModels.map(({ brandSlug, modelSlug, modifications }) => ({
-            brandSlug, modelSlug, modifications: modifications.map(({ id }) => ({ id })),
+            brandSlug, modelSlug, modifications: modifications.map(({ id, name, attributes }) => ({ id, name, attributes })),
         })),
         catalogBranches,
         catalogNodes: catalogNodes.map(({ id, brandSlug, modelSlug, category, title, assembly, allowedModificationIds, items }) => ({
@@ -281,6 +283,16 @@ export function PartsImportPreview() {
                     <p role="status" className="font-semibold">
                         {report.valid ? 'Партия прошла проверку' : 'В партии есть ошибки'} · строк в отчёте: {report.rows.length}
                     </p>
+                    <section aria-label="Применимость партии" className="space-y-1">
+                        <p className="font-medium">
+                            {report.appliesToAllModifications ? 'Применимость ко всем модификациям модели' : 'Модификации для импорта'}
+                        </p>
+                        {report.targetModifications.length > 0 && <ul className="max-h-52 space-y-1 overflow-y-auto">
+                            {report.targetModifications.map(({ id, name, engine }) => <li key={id}>
+                                {name}{engine && <> · двигатель {engine}</>}
+                            </li>)}
+                        </ul>}
+                    </section>
                     {imported === null && !!report.newBranches?.length && <ul className="space-y-1">
                         {report.newCategories.map(category => <li key={category}>
                             Будет создана категория · {getCatalogCategoryLabel(category)}

@@ -37,7 +37,7 @@ def article(value, label):
 
 
 def product_key(part):
-    return part["brand"].strip().upper(), normalize_article(part["article"])
+    return " ".join(part["brand"].split()).lower(), normalize_article(part["article"])
 
 
 def branch_path(value):
@@ -65,6 +65,42 @@ def resolve_branch_paths(values, paths):
     return branches
 
 
+def validate_modification_details(values, selected):
+    details = {}
+    for value in array_at(values, "modificationDetails"):
+        entry = object_at(value, "Описание модификации")
+        mod_id = required(entry.get("id"), "ID в modificationDetails")
+        if mod_id in details:
+            raise ValueError(f"В modificationDetails повторяется ID {mod_id}")
+        details[mod_id] = entry
+    if details.keys() != selected.keys():
+        missing = ", ".join(sorted(selected.keys() - details.keys()))
+        extra = ", ".join(sorted(details.keys() - selected.keys()))
+        differences = [text for text in (
+            f"нет описаний для ID {missing}" if missing else "",
+            f"указаны невыбранные ID {extra}" if extra else "",
+        ) if text]
+        raise ValueError("Указанные описания и выбранные модификации расходятся. " + ". ".join(differences) + ".")
+
+    labels = {"engine": "Двигатель", "transmission": "КПП", "drivetrain": "Привод", "trim": "Комплектация"}
+    for mod_id, entry in details.items():
+        current = selected[mod_id]
+        attributes = object_at(entry.get("attributes", {}), "Характеристики модификации")
+        fields = [(labels.get(key, key), value, (current.get("attributes") or {}).get(key))
+                  for key, value in attributes.items()]
+        if "name" in entry:
+            fields.insert(0, ("Название", entry["name"], current.get("name")))
+        for label, supplied, actual in fields:
+            if isinstance(supplied, str) and isinstance(actual, str):
+                equal = supplied.split() == actual.split()
+            else:
+                equal = type(supplied) is type(actual) and supplied == actual
+            if not equal:
+                name = current.get("name") or mod_id
+                raise ValueError(f"{label} · {name} ({mod_id}). В файле «{supplied or 'не указано'}», "
+                                 f"в каталоге «{actual or 'не указано'}». Проверьте модификацию и скачайте свежий шаблон.")
+
+
 def read_target(batch, catalog, rows):
     target = object_at(batch.get("target"), "target")
     identity = {key: required(target.get(key), key) for key in ("brandSlug", "modelSlug")}
@@ -72,7 +108,7 @@ def read_target(batch, catalog, rows):
     matches = [model for model in models if all(model.get(key) == value for key, value in identity.items())]
     if len(matches) != 1:
         raise ValueError("Целевая модель отсутствует или неоднозначна")
-    available = {mod["id"] for mod in array_at(matches[0].get("modifications"), "modifications")}
+    available = {mod["id"]: mod for mod in array_at(matches[0].get("modifications"), "modifications")}
     ids = list(dict.fromkeys(required(value, "ID модификации") for value in array_at(
         target.get("compatibleModifications"), "compatibleModifications"
     )))
@@ -85,6 +121,14 @@ def read_target(batch, catalog, rows):
         if unknown:
             model_key = f"{identity['brandSlug']}/{identity['modelSlug']}"
             raise ValueError(f"В модели {model_key} не найдены ID модификаций: {', '.join(unknown)}")
+
+    selected = available if ids == ["all"] else {mod_id: available[mod_id] for mod_id in ids}
+    if "modificationDetails" in target:
+        validate_modification_details(target["modificationDetails"], selected)
+    target_modifications = [
+        {"id": mod_id, "name": mod.get("name") or mod_id, "engine": (mod.get("attributes") or {}).get("engine")}
+        for mod_id, mod in selected.items()
+    ]
 
     nodes = array_at(catalog.get("catalogNodes"), "catalogNodes")
     model_nodes = [node for node in nodes if all(node.get(key) == value for key, value in identity.items())]
@@ -115,11 +159,10 @@ def read_target(batch, catalog, rows):
     if len({section(path) for path in branches.values()}) != 1:
         raise ValueError("Выберите ветки в пределах одного раздела каталога")
 
-    selected = available if ids == ["all"] else set(ids)
     selected_nodes = [node for node in model_nodes if branch_key(node) in branches]
     for node in selected_nodes:
         allowed = node.get("allowedModificationIds")
-        if allowed is not None and not selected <= set(allowed):
+        if allowed is not None and not selected.keys() <= set(allowed):
             raise ValueError(f"Ветка {node['title']} ограничена другими модификациями")
     installations = {}
     for mod_id, positions in object_at(target.get("installationsByModification", {}), "Расположение").items():
@@ -140,7 +183,7 @@ def read_target(batch, catalog, rows):
     new_branches = [path for key, path in branches.items() if key not in paths]
     new_categories = list(dict.fromkeys(path["category"] for path in new_branches
                                         if not any(existing["category"] == path["category"] for existing in paths.values())))
-    return identity, row_branches, ids, installations, selected_nodes, nodes, new_branches, new_categories
+    return identity, row_branches, ids, installations, selected_nodes, nodes, new_branches, new_categories, target_modifications
 
 
 def read_part(value):
@@ -152,8 +195,14 @@ def read_part(value):
         raise ValueError("isOem: ожидается true или false")
     part["isOem"] = value["isOem"]
     crosses = {}
-    for value in array_at(value.get("oemCrosses", []), "oemCrosses"):
-        number = article(value, "OEM-кросс")
+    for cross in array_at(value.get("oemCrosses", []), "oemCrosses"):
+        number = article(cross, "OEM-кросс")
+        crosses.setdefault(normalize_article(number), number)
+    legacy_cross = value.get("oemCross")
+    if isinstance(legacy_cross, str):
+        legacy_cross = legacy_cross.strip() or None
+    if legacy_cross is not None:
+        number = article(legacy_cross, "oemCross")
         crosses.setdefault(normalize_article(number), number)
     if part["isOem"] and normalize_article(part["article"]) in crosses:
         raise ValueError("Собственный артикул оригинала нельзя указать как OEM-кросс")
@@ -170,7 +219,8 @@ def preview_parts_import(batch, catalog):
     rows = array_at(batch.get("parts"), "parts")
     if not rows:
         raise ValueError("Партия не содержит деталей")
-    identity, row_branches, ids, installations, selected_nodes, nodes, new_branches, new_categories = read_target(batch, catalog, rows)
+    (identity, row_branches, ids, installations, selected_nodes, nodes,
+     new_branches, new_categories, target_modifications) = read_target(batch, catalog, rows)
     parsed, errors, duplicates, original_brands = {}, [], {}, {}
     for row, raw in enumerate(rows, 1):
         try:
@@ -189,12 +239,12 @@ def preview_parts_import(batch, catalog):
         for part in node["items"]:
             key = product_key(part)
             if part.get("isOem") and not part.get("fluidAnalogDetached"):
-                original_brands.setdefault(key[1], set()).add(" ".join(key[0].split()))
+                original_brands.setdefault(key[1], set()).add(key[0])
             if any(node is selected_node for selected_node in selected_nodes):
                 existing.setdefault((branch_key(node), key), []).append(part)
     for part, _, key in parsed.values():
         if part["isOem"]:
-            original_brands.setdefault(key[1], set()).add(" ".join(key[0].split()))
+            original_brands.setdefault(key[1], set()).add(key[0])
 
     result = []
     for row, (part, crosses, key) in parsed.items():
@@ -245,6 +295,7 @@ def preview_parts_import(batch, catalog):
                 entry["oemCrossesToAdd"] = crosses
         result.append(entry)
     return {"schemaVersion": 1, "target": identity, "valid": not errors, "rows": result,
+            "targetModifications": target_modifications, "appliesToAllModifications": ids == ["all"],
             "newBranches": new_branches, "newCategories": new_categories,
             "errors": sorted(errors, key=lambda entry: entry["row"])}
 

@@ -11,11 +11,20 @@ export function buildCatalogFitmentReview(state: SystemState, { model, modificat
     const modificationId = modification.id;
     const isTargetModel = (entry: { brandSlug: string; modelSlug: string }) =>
         entry.brandSlug === model.brandSlug && entry.modelSlug === model.modelSlug;
-    const placement = ({ node, part }: { node: StoredCatalogNode; part: StoredPartItem }) => ({
-        path: [getCatalogCategoryLabel(node.category, state.catalogCategoryLabels), node.title, node.assembly].filter(Boolean),
-        appliesToAllModelModifications: part.compatibleModifications?.includes('all') ?? false,
-        installation: part.installation ? [part.installation] : part.installationsByModification?.[modificationId] ?? [],
-    });
+    const modelModificationIds = [...new Set(model.modifications.map(({ id }) => id))];
+    const placement = ({ node, part }: { node: StoredCatalogNode; part: StoredPartItem }) => {
+        const declared = part.compatibleModifications ?? [];
+        const appliesToAll = declared.includes('all');
+        const modificationIds = modelModificationIds.filter(id =>
+            (appliesToAll || declared.includes(id)) && catalogBranchAllowsModification(node, id));
+
+        return {
+            path: [getCatalogCategoryLabel(node.category, state.catalogCategoryLabels), node.title, node.assembly].filter(Boolean),
+            appliesToAllModelModifications: modificationIds.length > 0 && modificationIds.length === modelModificationIds.length,
+            modificationIds,
+            installation: part.installation ? [part.installation] : part.installationsByModification?.[modificationId] ?? [],
+        };
+    };
     const toPart = ({ part, oemCrosses, direct, inheritedFrom, shownWithOem }: CatalogReviewGroup, section: string) => ({
         section,
         brand: part.brand,
@@ -93,7 +102,7 @@ export function buildCatalogFitmentReview(state: SystemState, { model, modificat
             brandSlug: model.brandSlug, modelSlug: model.modelSlug, make: model.brandName, model: model.modelName,
             id: modificationId, name: modification.name, attributes: modification.attributes,
         },
-        reviewTask: 'Проверьте применимость артикулов к указанной модификации. Для расхождений укажите причину и источник. Если данных недостаточно, отметьте это. related_only означает связь в интерфейсе без подтверждённой применимости. needsReview содержит неподтверждённые детали или детали без указанной применимости.',
+        reviewTask: 'Проверьте применимость артикулов к указанной модификации. Для расхождений укажите причину и источник. Если данных недостаточно, отметьте это. modificationIds в привязке учитывает ограничения ветки. related_only означает связь в интерфейсе без подтверждённой применимости. needsReview содержит неподтверждённые детали или детали без указанной применимости.',
         parts: selectedParts.map(part => ({ ...part, ...(since && !changedKeys.has(key(part)) ? { context: true } : {}) })),
         needsReview: since ? needsReview.filter(part => changedKeys.has(key(part))) : needsReview,
         changes,
