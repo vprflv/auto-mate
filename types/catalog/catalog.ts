@@ -9,7 +9,7 @@ export type CatalogNode = {
     image?: string;                // URL или base64 схемы
     children?: CatalogNode[];
     hasArticles?: boolean;
-    fillCapacity?: number;
+    fillCapacities?: import('@/types/oil').FluidFillOption[];
 };
 
 
@@ -37,6 +37,9 @@ export type CatalogArticle = {
     appliesToCurrentCar?: boolean;
     relatedFitments?: CatalogFitment[];
     note?: string;
+    fluidSpec?: string;
+    packageVolumeLiters?: number;
+    fluidAnalogDetached?: boolean;
     image?: string;
     nodeId: string;
     nodeIds?: string[];

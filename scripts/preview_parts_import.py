@@ -186,7 +186,25 @@ def read_target(batch, catalog, rows):
     return identity, row_branches, ids, installations, selected_nodes, nodes, new_branches, new_categories, target_modifications
 
 
-def read_part(value):
+def read_liters(value, label):
+    if (type(value) not in (int, float) or not 0 < value <= sys.float_info.max
+            or round(value, 3) != value):
+        raise ValueError(f"{label}: укажите объём больше нуля с точностью до 0,001 л")
+    return value
+
+
+FILL_METHODS = ("unspecified", "partial", "full", "withFilter")
+
+
+def read_fill_amount(value):
+    if not isinstance(value, dict):
+        return read_liters(value, "Заправочный объём")
+    if value.keys() - set(FILL_METHODS):
+        raise ValueError("Неизвестный способ замены. Используйте " + ", ".join(FILL_METHODS))
+    return {method: read_liters(liters, "Заправочный объём") for method, liters in value.items() if liters is not None}
+
+
+def read_part(value, is_fluid):
     value = object_at(value, "Деталь")
     part = {field: required(value.get(field), field) for field in ("brand", "name")}
     part["brand"] = " ".join(part["brand"].split())
@@ -206,12 +224,30 @@ def read_part(value):
         crosses.setdefault(normalize_article(number), number)
     if part["isOem"] and normalize_article(part["article"]) in crosses:
         raise ValueError("Собственный артикул оригинала нельзя указать как OEM-кросс")
-    if not part["isOem"] and not crosses:
+    detached = value.get("fluidAnalogDetached", False)
+    if type(detached) is not bool or detached and (not is_fluid or part["isOem"] or crosses):
+        raise ValueError("Самостоятельная позиция допустима только для жидкости без OEM-кроссов")
+    if detached:
+        part["fluidAnalogDetached"] = True
+    spec = value.get("fluidSpec")
+    volume = value.get("packageVolumeLiters")
+    if not is_fluid and (spec is not None or volume is not None or "fillCapacitiesByModification" in value):
+        raise ValueError("Допуск и объёмы можно указать только для жидкостей")
+    if spec is not None:
+        if not isinstance(spec, str):
+            raise ValueError("fluidSpec: ожидается строка")
+        if spec.strip():
+            part["fluidSpec"] = spec.strip()
+    if volume is not None:
+        part["packageVolumeLiters"] = read_liters(volume, "Объём упаковки")
+    if not part["isOem"] and not crosses and not detached:
         raise ValueError("Укажите хотя бы один OEM-номер для аналога")
     return part, list(crosses.values())
 
 
-def preview_parts_import(batch, catalog):
+def preview_parts_import(batch, catalog, expected_section=None):
+    if expected_section not in (None, "parts", "fluids"):
+        raise ValueError("Неизвестный раздел импорта")
     for data, label in ((batch, "Партия"), (catalog, "Выгрузка")):
         version = object_at(data, label).get("schemaVersion")
         if type(version) is not int or version != 1:
@@ -222,16 +258,43 @@ def preview_parts_import(batch, catalog):
     (identity, row_branches, ids, installations, selected_nodes, nodes,
      new_branches, new_categories, target_modifications) = read_target(batch, catalog, rows)
     parsed, errors, duplicates, original_brands = {}, [], {}, {}
+    selected_section = section(row_branches[1][0])
+    if expected_section is not None and selected_section != expected_section:
+        importer = ("Импорт масел и технических жидкостей" if selected_section == "fluids"
+                    else "Импорт запчастей и OEM-номеров")
+        raise ValueError(f"Этот JSON нужно загрузить через раздел «{importer}»")
+    selected_ids = {modification["id"] for modification in target_modifications}
+    branch_capacities = {}
     for row, raw in enumerate(rows, 1):
         try:
-            part, crosses = read_part(raw)
+            part, crosses = read_part(raw, selected_section == "fluids")
+            capacities = {}
+            for mod_id, value in object_at(raw.get("fillCapacitiesByModification", {}), "Заправочные объёмы").items():
+                if value is None:
+                    continue
+                amount = read_fill_amount(value)
+                if amount:
+                    capacities[mod_id] = amount
+            if capacities.keys() - selected_ids:
+                raise ValueError("Заправочный объём указан для невыбранной модификации")
+            if capacities:
+                if len(row_branches[row]) != 1:
+                    raise ValueError("Для заправочных объёмов укажите одну ветку")
+                path_key = branch_key(row_branches[row][0])
+                previous = branch_capacities.setdefault(path_key, {})
+                methods = {}
+                for mod_id, amount in capacities.items():
+                    by_method = amount if isinstance(amount, dict) else {"unspecified": amount}
+                    methods.update({(mod_id, method): liters for method, liters in by_method.items()})
+                if any(key in previous and previous[key] != liters for key, liters in methods.items()):
+                    raise ValueError("В партии указаны разные заправочные объёмы для одной ветки, модификации и способа замены")
+                previous.update(methods)
             key = product_key(part)
-            parsed[row] = (part, crosses, key)
+            parsed[row] = (part, crosses, key, capacities)
             duplicates.setdefault(key, []).append(row)
         except ValueError as error:
             errors.append({"row": row, "message": str(error)})
 
-    selected_section = section(row_branches[1][0])
     existing = {}
     for node in nodes:
         if section(node) != selected_section:
@@ -242,12 +305,12 @@ def preview_parts_import(batch, catalog):
                 original_brands.setdefault(key[1], set()).add(key[0])
             if any(node is selected_node for selected_node in selected_nodes):
                 existing.setdefault((branch_key(node), key), []).append(part)
-    for part, _, key in parsed.values():
+    for part, _, key, _ in parsed.values():
         if part["isOem"]:
             original_brands.setdefault(key[1], set()).add(key[0])
 
     result = []
-    for row, (part, crosses, key) in parsed.items():
+    for row, (part, crosses, key, capacities) in parsed.items():
         if len(duplicates[key]) > 1:
             errors.append({"row": row, "message": f"Артикул повторяется в строках {duplicates[key]}"})
             continue
@@ -264,6 +327,8 @@ def preview_parts_import(batch, catalog):
                     conflicts.append("Статус оригинала или аналога отличается от сохранённого")
                 if saved["name"].strip() != part["name"]:
                     conflicts.append("Название отличается от сохранённого")
+                if part.get("fluidAnalogDetached") and (saved.get("oemCrosses") or saved.get("oemCross")):
+                    conflicts.append("У существующей жидкости уже указаны OEM-кроссы")
                 common = saved.get("installation")
                 if common and any(len(positions) != 1 or positions[0] != common for positions in installations.values()):
                     conflicts.append("Указанное расположение конфликтует с общим расположением карточки")
@@ -288,6 +353,8 @@ def preview_parts_import(batch, catalog):
                 warnings.append("Кроссы сохранятся у оригинала. Однозначные номера могут дополнить кроссы связанных аналогов")
         payload = {"part": part if part["isOem"] else {**part, "oemCrosses": crosses},
                    "nodes": branches, "compatibleModifications": ids, "installationsByModification": installations}
+        if capacities:
+            payload["fillCapacitiesByModification"] = capacities
         entry = {"row": row, "part": part, "placements": placements, "warnings": warnings}
         if not conflicts:
             entry["catalogPartPayload"] = payload
@@ -314,7 +381,7 @@ def main():
         sys.stdin.reconfigure(encoding="utf-8")
         try:
             request = object_at(json.load(sys.stdin), "Запрос")
-            report = preview_parts_import(request.get("batch"), request.get("catalog"))
+            report = preview_parts_import(request.get("batch"), request.get("catalog"), request.get("section"))
         except (ValueError, TypeError, KeyError, AttributeError) as error:
             report = {"error": str(error)}
         print(json.dumps(report, ensure_ascii=False))

@@ -1,7 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { BookmarkMinus, BookmarkPlus, ShoppingCart } from 'lucide-react';
+import { formatFillCapacity } from '@/features/catalog/lib/fluidFillCapacities';
+import { BookmarkMinus, BookmarkPlus } from 'lucide-react';
+import { BuyPartAction } from '@/features/price/components/BuyPartAction';
 
 import type { CatalogArticle } from '@/types/catalog/catalog';
 
@@ -80,17 +81,7 @@ export default function CatalogArticleCard({
                                                 <span className="break-all font-mono text-base font-semibold sm:text-lg">{number}</span>
                                                 <div className="flex items-center gap-0.5">
                                                     <CopyNumberButton value={number} size="large" />
-                                                    <Link
-                                                        href={{
-                                                            pathname: `/garage/${carId}/buy`,
-                                                            query: { name: item.name, oem: item.oem, brand: item.brand ?? '' },
-                                                        }}
-                                                        aria-label={`Где купить ${number}`}
-                                                        title="Где купить"
-                                                        className={oemActionClass}
-                                                    >
-                                                        <ShoppingCart className="h-5 w-5" aria-hidden="true" />
-                                                    </Link>
+                                                    <BuyPartAction carId={carId} name={item.name} brand={item.brand} article={number} compact />
                                                     <button
                                                         type="button"
                                                         onClick={() => added ? onRemove(item) : onAdd(item)}
@@ -111,6 +102,10 @@ export default function CatalogArticleCard({
                         <p className="mt-1 text-sm text-[var(--text-muted)]">OEM-номер не указан</p>
                     )}
 
+                    {article.fluidSpec && <p className="text-sm">{article.fluidSpec}</p>}
+                    {article.packageVolumeLiters !== undefined && (
+                        <p className="text-sm">Упаковка · {formatFillCapacity(article.packageVolumeLiters)}</p>
+                    )}
                     {article.brand && (
                         <p className="mt-1 text-xs text-[var(--text-muted)]">
                             {article.brand}
@@ -145,19 +140,7 @@ export default function CatalogArticleCard({
                 {canSave && originalNumbers.length === 0 && (
                     <div className="mt-4 border-t border-[var(--border)] pt-3">
                         <div className="flex flex-wrap justify-end gap-2">
-                            <Link
-                                href={{
-                                    pathname: `/garage/${carId}/buy`,
-                                    query: {
-                                        name: article.name,
-                                        oem: article.oem,
-                                        brand: article.brand ?? '',
-                                    },
-                                }}
-                                className="rounded-xl bg-[var(--bg)] px-3 py-2 text-xs text-[var(--text)] transition-colors hover:bg-[var(--border)]"
-                            >
-                                Где купить
-                            </Link>
+                            <BuyPartAction carId={carId} name={article.name} brand={article.brand} article={article.oem} />
 
                             <button
                                 type="button"

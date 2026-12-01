@@ -1,8 +1,8 @@
-'use client';
-
 import HomeAuthForm from '@/features/auth/components/HomeAuthForm';
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ mode?: string | string[] }> }) {
+    const { mode } = await searchParams;
+    const initialMode = mode === 'register' ? 'register' : 'login';
     return (
         <div className="min-h-screen bg-[#0A0A0A] text-[#F5F5F5] relative">
             <div className="fixed inset-0 z-0">
@@ -17,7 +17,7 @@ export default function LoginPage() {
             </div>
 
             <div className="relative z-10">
-                <HomeAuthForm />
+                <HomeAuthForm key={initialMode} initialMode={initialMode} />
             </div>
         </div>
     );

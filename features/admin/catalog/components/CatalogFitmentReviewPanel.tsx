@@ -7,29 +7,44 @@ import { catalogHistoryLimit } from '@/features/admin/lib/system-store/catalogPa
 import { getCatalogCategoryLabel } from '@/features/admin/lib/system-store/categoryLabels';
 import { buildCatalogFitmentReview } from '../lib/catalogFitmentReview';
 import { CatalogRootCleanup } from './CatalogRootCleanup';
+import { getCatalogSection } from '@/features/catalog/lib/catalogSections';
+import type { CatalogSection } from '@/types/catalog/catalog';
+import type { StoredCatalogNode } from '@/features/admin/lib/system-store/types';
 
 const inputClass = 'rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2';
 const modelKey = (model: { brandSlug: string; modelSlug: string }) => JSON.stringify([model.brandSlug, model.modelSlug]);
 
-function recentBranches(state: SystemState, since: string) {
-    const branches = new Map<string, { model: string; path: string; latest: string; added: number; updated: number; removed: number; mods: Set<string> }>();
-    for (const change of state.catalogPartHistory ?? []) {
-        if (change.at < since) continue;
-        const placement = change.after ?? change.before;
-        if (!placement) continue;
+function recentBranches(state: SystemState, since: string, section: CatalogSection) {
+    const branches = new Map<string, { model: string; path: string; latest: string; added: number; updated: number; removed: number; volumes: number; mods: Set<string> }>();
+    function record(
+        placement: Pick<StoredCatalogNode, 'brandSlug' | 'modelSlug' | 'category' | 'title' | 'assembly'> | undefined,
+        at: string, kind: 'added' | 'updated' | 'removed' | 'volumes', ids: string[],
+    ) {
+        if (!placement || at < since || getCatalogSection(placement.category) !== section) return;
         const model = modelKey(placement);
         const path = [getCatalogCategoryLabel(placement.category, state.catalogCategoryLabels), placement.title, placement.assembly].filter(Boolean).join(' → ');
         const key = JSON.stringify([model, placement.category, placement.title, placement.assembly]);
-        const branch = branches.get(key) ?? { model, path, latest: change.at, added: 0, updated: 0, removed: 0, mods: new Set<string>() };
-        branch[change.kind]++;
-        if (change.at > branch.latest) branch.latest = change.at;
-        for (const id of [...(change.before?.modificationIds ?? []), ...(change.after?.modificationIds ?? [])]) branch.mods.add(id);
+        const branch = branches.get(key) ?? { model, path, latest: at, added: 0, updated: 0, removed: 0, volumes: 0, mods: new Set<string>() };
+        branch[kind]++;
+        if (at > branch.latest) branch.latest = at;
+        for (const id of ids) branch.mods.add(id);
         branches.set(key, branch);
+    }
+
+    for (const { before, after, at, kind } of state.catalogPartHistory ?? []) {
+        record(after ?? before, at, kind, [...(before?.modificationIds ?? []), ...(after?.modificationIds ?? [])]);
+    }
+    if (section === 'fluids') {
+        for (const { before, after, at } of state.catalogFluidCapacityHistory ?? []) {
+            const placement = after ?? before;
+            if (placement) record(placement, at, 'volumes', [placement.modificationId]);
+        }
     }
     return [...branches.values()].sort((a, b) => b.latest.localeCompare(a.latest));
 }
 
-export function CatalogFitmentReviewPanel() {
+export function CatalogFitmentReviewPanel({ section = 'parts' }: { section?: CatalogSection } = {}) {
+    const isFluids = section === 'fluids';
     const [open, setOpen] = useState(false);
     const [state, setState] = useState<SystemState | null>(null);
     const [selectedModel, setSelectedModel] = useState('');
@@ -57,7 +72,7 @@ export function CatalogFitmentReviewPanel() {
     const model = models.find(model => modelKey(model) === selectedModel);
     const modification = model?.modifications.find(modification => modification.id === selectedModification);
     const since = new Date(asOf - days * 86_400_000).toISOString();
-    const recent = state ? recentBranches(state, since) : [];
+    const recent = state ? recentBranches(state, since, section) : [];
 
     function selectModel(value: string) {
         setSelectedModel(value);
@@ -74,11 +89,11 @@ export function CatalogFitmentReviewPanel() {
             const currentModel = current.masterModels.find(candidate => modelKey(candidate) === selectedModel);
             const currentModification = currentModel?.modifications.find(candidate => candidate.id === selectedModification);
             if (!currentModel || !currentModification) throw new Error('Модификация изменилась. Выберите её заново.');
-            const report = buildCatalogFitmentReview(current, { model: currentModel, modification: currentModification }, changesOnly ? since : undefined);
+            const report = buildCatalogFitmentReview(current, { model: currentModel, modification: currentModification }, changesOnly ? since : undefined, section);
             const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8' }));
             const link = document.createElement('a');
             link.href = url;
-            link.download = `auto-mate-review-${model.brandSlug}-${model.modelSlug}-${modification.id}-${changesOnly ? `${days}d` : 'full'}.json`;
+            link.download = `auto-mate-review-${isFluids ? 'fluids-' : ''}${model.brandSlug}-${model.modelSlug}-${modification.id}-${changesOnly ? `${days}d` : 'full'}.json`;
             document.body.appendChild(link);
             try { link.click(); } finally {
                 link.remove();
@@ -98,7 +113,7 @@ export function CatalogFitmentReviewPanel() {
                 setState(storage.getState());
             }
         }}>
-            <summary className="cursor-pointer font-semibold">Проверка каталога запчастей</summary>
+            <summary className="cursor-pointer font-semibold">{isFluids ? 'Проверка каталога масел и технических жидкостей' : 'Проверка каталога запчастей'}</summary>
             {open && <div className="mt-4 space-y-4 text-sm">
                 <div className="flex flex-wrap items-end gap-3">
                     <label className="grid gap-1">Модель
@@ -120,18 +135,18 @@ export function CatalogFitmentReviewPanel() {
                     </label>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={!modification} onClick={() => download(false)} className="rounded-xl bg-[var(--btn-primary)] px-4 py-2 font-semibold text-[var(--btn-primary-text)] disabled:opacity-50">Скачать все детали (JSON)</button>
+                    <button type="button" disabled={!modification} onClick={() => download(false)} className="rounded-xl bg-[var(--btn-primary)] px-4 py-2 font-semibold text-[var(--btn-primary-text)] disabled:opacity-50">{isFluids ? 'Скачать все жидкости (JSON)' : 'Скачать все детали (JSON)'}</button>
                     <button type="button" disabled={!modification} onClick={() => download(true)} className="rounded-xl border border-[var(--border)] px-4 py-2 font-semibold disabled:opacity-50">Скачать изменения (JSON)</button>
                 </div>
                 {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
-                {state && model && <CatalogRootCleanup key={selectedModel} state={state} model={model} />}
+                {!isFluids && state && model && <CatalogRootCleanup key={selectedModel} state={state} model={model} />}
                 <div className="space-y-2">
                     <h3 className="font-semibold">Недавние изменения по веткам</h3>
-                    <p className="text-[var(--text-muted)]">Полный отчёт включает старые детали. Журнал хранит последние {catalogHistoryLimit} изменений с момента включения проверки.</p>
+                    <p className="text-[var(--text-muted)]">Полный отчёт включает {isFluids ? 'все жидкости и текущие заправочные объёмы' : 'старые детали'}. Журнал хранит до {catalogHistoryLimit} изменений каждого типа с момента включения проверки.</p>
                     {recent.length ? <ul className="max-h-72 space-y-2 overflow-y-auto">
                         {recent.map(branch => <li key={JSON.stringify([branch.model, branch.path])} className="rounded-lg border border-[var(--border)] p-2">
                             <div>{labels.get(branch.model) ?? JSON.parse(branch.model).join(' / ')} · {branch.path}</div>
-                            <div className="text-[var(--text-muted)]">{new Date(branch.latest).toLocaleString('ru-RU')} · добавлено {branch.added}, обновлено {branch.updated}, удалено {branch.removed} · модификаций {branch.mods.size}</div>
+                            <div className="text-[var(--text-muted)]">{new Date(branch.latest).toLocaleString('ru-RU')} · добавлено {branch.added}, обновлено {branch.updated}, удалено {branch.removed}{isFluids && ` · изменений объёма ${branch.volumes}`} · модификаций {branch.mods.size}</div>
                             {labels.has(branch.model) && <button type="button" className="text-[var(--link)] hover:underline" onClick={() => {
                                 selectModel(branch.model);
                                 if (branch.mods.size === 1) {

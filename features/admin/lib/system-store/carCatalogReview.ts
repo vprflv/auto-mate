@@ -7,6 +7,7 @@ import type {
 } from './types';
 import { storage } from './storage';
 import { getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
+import { effectiveCatalogModels } from '@/features/catalog/lib/publishedCatalogClient';
 import { carReviewVersion, getCatalogProductionYears, normalizeCode, resolveCarCatalogIdentity } from '@/features/catalog/lib/carCatalogIdentity';
 import { matchesFacelift } from '@/features/catalog/lib/facelift';
 import { normalizeSlug } from './utils';
@@ -19,6 +20,7 @@ import { formatTransmission } from '@/features/garage/add/lib/config/robotTransm
 import { normalizeVin } from '@/features/garage/add/lib/config/vin';
 import { buildVinTrainingDraftForCar } from './vinTrainingDraft';
 import { getSharedSs11CarReviewVin } from './belgeeCarReview';
+import { ensureModerationQuota, ModerationLimitError, showModerationLimit } from './moderationQuota';
 
 export function getCarReviewSpecs(car: Car): CarSpecs {
     return {
@@ -159,7 +161,7 @@ export function recordCatalogReviewHandled(state: SystemState, item: InboxItem, 
 
 export function saveCarCatalogPreference(carId: string, preference: CarCatalogPreference): boolean {
     const state = storage.getState();
-    if (!resolveCatalogPreference(preference, state.masterModels)) throw new Error('Модификация больше не доступна. Выберите другую.');
+    if (!resolveCatalogPreference(preference, effectiveCatalogModels(state.masterModels))) throw new Error('Модификация больше не доступна. Выберите другую.');
     const cars = getGarageCars();
     const car = cars.find(entry => entry.id === carId);
     if (!car) throw new Error('Автомобиль не найден.');
@@ -171,10 +173,11 @@ export function saveCarCatalogPreference(carId: string, preference: CarCatalogPr
         const queued = queueCarCatalogReview(state, {
             garageCarId: carId, userId: state.cars.find(entry => entry.id === carId)?.userId,
             brand: car.make, model: car.model, year: car.year, engine: car.engine ?? '', carSpecs: getCarReviewSpecs(car),
-        });
+        }, true);
         if (queued) storage.saveState(state);
         return true;
-    } catch {
+    } catch (error) {
+        if (error instanceof ModerationLimitError) { showModerationLimit(); return true; }
         return false;
     }
 }
@@ -198,7 +201,8 @@ export function requestCarCatalogReview(carId: string): void {
 
 export function queueCarCatalogReview(
     state: SystemState,
-    input: CarCatalogReviewInput
+    input: CarCatalogReviewInput,
+    enforceQuota = false,
 ): boolean {
     const brand = input.brand.trim();
     const model = input.model.trim();
@@ -208,7 +212,8 @@ export function queueCarCatalogReview(
     const brandSlug = normalizeSlug(brand);
     const modelSlug = normalizeSlug(model);
 
-    const masterModel = state.masterModels.find(
+    const models = effectiveCatalogModels(state.masterModels);
+    const masterModel = models.find(
         candidate =>
             (
                 candidate.brandSlug === brandSlug ||
@@ -240,15 +245,15 @@ export function queueCarCatalogReview(
 
     const revision = garageCar ? catalogReviewVersion(garageCar) : undefined;
     if (garageCar && revision === state.reviewedCatalogVersions?.[garageCar.id]) return removeCarFromOtherReviews(state, garageCar.id);
-    const candidates = garageCar && getCatalogCandidates(garageCar, state.masterModels);
+    const candidates = garageCar && getCatalogCandidates(garageCar, models);
     const confirmed = candidates && candidates.confirmed;
     const preferred = candidates && candidates.preferred;
-    const linked = garageCar && resolveCarCatalogIdentity(garageCar, state.masterModels);
+    const linked = garageCar && resolveCarCatalogIdentity(garageCar, models);
     const selectedModel = linked ? linked.model : masterModel;
     const selectedModification = linked ? linked.modification : masterModel?.modifications?.find(
         modification => modification.id === input.proposedModificationId
     );
-    const vinMatches = garageCar ? findCatalogVinMatches(garageCar.vin, state.masterModels) : [];
+    const vinMatches = garageCar ? findCatalogVinMatches(garageCar.vin, models) : [];
     const vinMismatch = !preferred && selectedModel && selectedModification && vinMatches.length > 0 &&
         !vinMatches.some(match => match.model === selectedModel && match.modification === selectedModification)
         ? {
@@ -267,7 +272,7 @@ export function queueCarCatalogReview(
         }
         : undefined;
 
-    const frameMatches = garageCar?.frameNumber ? findCatalogFrameMatches(garageCar.frameNumber, state.masterModels) : [];
+    const frameMatches = garageCar?.frameNumber ? findCatalogFrameMatches(garageCar.frameNumber, models) : [];
     const hasSpecificFrameMatch = frameMatches.some(match => !match.requiresConfirmation);
     const vinTraining = garageCar && !preferred && !input.proposedModificationId && !vinMatches.length && !hasSpecificFrameMatch
         ? buildVinTrainingDraftForCar(garageCar)
@@ -276,7 +281,7 @@ export function queueCarCatalogReview(
     const choice = preferred || (confirmed && !vinTraining && !vinMismatch ? confirmed : undefined);
     const catalogCheck = garageCar && choice ? {
         name: [choice.model.brandName, choice.model.modelName, choice.modification.name].join(' · '),
-        differences: getCatalogChoiceDifferences(garageCar, choice, state.masterModels),
+        differences: getCatalogChoiceDifferences(garageCar, choice, models),
     } : undefined;
     const garageCarVersions = garageCar && revision ? { [garageCar.id]: revision } : {};
 
@@ -307,6 +312,8 @@ export function queueCarCatalogReview(
                 getTicketVariant(item)
             )
     );
+
+    if (enforceQuota && !alreadyInInbox) ensureModerationQuota('car');
 
     const removedOldReview = garageCar
         ? removeCarFromOtherReviews(state, garageCar.id, alreadyInInbox?.id)
@@ -359,7 +366,7 @@ export function submitCarCatalogReview(
     input: CarCatalogReviewInput
 ): boolean {
     const state = storage.getState();
-    const created = queueCarCatalogReview(state, input);
+    const created = queueCarCatalogReview(state, input, true);
 
     if (created) {
         storage.saveState(state);

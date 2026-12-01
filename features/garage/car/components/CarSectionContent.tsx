@@ -27,9 +27,9 @@ type Props = {
     car: Car;
     records: ServiceRecord[];
     onUpdateCar: (car: Car) => void;
-    onUpdateRecord: (record: ServiceRecord) => void;
-    onDeleteRecord: (id: string) => void;
-    onDeleteCar: () => void;
+    onUpdateRecord: (record: ServiceRecord) => Promise<void>;
+    onDeleteRecord: (id: string) => Promise<void>;
+    onDeleteCar: () => Promise<void>;
 };
 
 export default function CarSectionContent({

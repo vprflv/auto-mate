@@ -191,6 +191,8 @@ export interface StoredPartItem {
 
     isVerified?: boolean;
     fluidAnalogDetached?: boolean;
+    fluidSpec?: string;
+    packageVolumeLiters?: number;
     installationsCount: number;
     compatibilityScore: number;
     compatibilityScoresByModification?: Record<string, number>;
@@ -209,7 +211,7 @@ export interface StoredCatalogNode {
     items: StoredPartItem[];
     fluidCategory?: FluidCategory | null;
     excludedFluidProducts?: string[];
-    fillCapacitiesByModification?: Record<string, number>;
+    fillCapacitiesByModification?: Record<string, import('@/types/oil').StoredFluidFillAmount>;
     allowedModificationIds?: string[];
 }
 
@@ -226,6 +228,7 @@ export interface StoredMasterModel {
 
 export interface SystemState {
     catalogPartHistory?: import('./catalogPartHistory').CatalogPartChange[];
+    catalogFluidCapacityHistory?: import('./catalogPartHistory').CatalogFluidCapacityChange[];
     users: AppUser[];
     cars: AppCar[];
     serviceRecords: AppServiceRecord[];

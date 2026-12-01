@@ -9,6 +9,7 @@ import {
 } from '@/features/catalog/lib/carCatalogIdentity';
 import { catalogReviewVersion, getCatalogChoiceDifferences, resolveCatalogPreference } from '@/features/catalog/lib/catalogVehicleSelection';
 import { normalizeFacelift } from '@/features/catalog/lib/facelift';
+import { compactFluidFillAmounts, fluidFillAmounts, fluidFillMethodLabels, fluidFillOptions } from '@/features/catalog/lib/fluidFillCapacities';
 import { uniqueInstallations } from '@/features/catalog/lib/partInstallations';
 import { uniqueFrameRules } from '@/features/garage/add/lib/catalogFrameRules';
 import { getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
@@ -163,8 +164,15 @@ function buildModificationMerge(input: MergeInput) {
 
         const allowedModificationIds = moveId(node.allowedModificationIds, input);
         const fillCapacitiesByModification = moveValue(node.fillCapacitiesByModification, input, (from, to) => {
-            if (to !== undefined && from !== to) throw new Error(`В ветке «${node.title}» разные заправочные объёмы: ${to} и ${from} л.`);
-            return to ?? from;
+            const amounts = { ...fluidFillAmounts(to) };
+            for (const { method, liters } of fluidFillOptions(from)) {
+                const current = amounts[method];
+                if (current !== undefined && current !== liters) {
+                    throw new Error(`В ветке «${node.title}» разные заправочные объёмы для способа «${fluidFillMethodLabels[method]}».`);
+                }
+                amounts[method] = liters;
+            }
+            return compactFluidFillAmounts(amounts) ?? from;
         });
         const compatibleModifications = moveId(node.compatibleModifications, input);
         const branchChanged = allowedModificationIds !== node.allowedModificationIds ||

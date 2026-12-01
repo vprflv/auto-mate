@@ -9,7 +9,7 @@ import EditServiceModal from './EditServiceModal';
 type Props = {
     carId: string;
     records: ServiceRecord[];
-    onUpdateRecord: (record: ServiceRecord) => void;
+    onUpdateRecord: (record: ServiceRecord) => Promise<void>;
     onDeleteRecord: (id: string) => void;
 };
 

@@ -1,20 +1,52 @@
-import { Car } from '@/types';
-import {STORAGE_KEYS} from "@/features/garage/add/lib/config/storage";
+import type { Car, ServiceRecord } from '@/types';
+import { STORAGE_KEYS } from './config/storage';
+import { getGarageAccountId, notifyGarageUpdated, readAccountGarage, writeAccountGarage } from '@/features/garage/lib/accountGarage';
 
+import { accountCarLimit, accountGarageLimitMessage, guestCarLimit, guestGarageLimitMessage } from '@/features/garage/lib/garageLimits';
+
+export { flushGarageChanges } from '@/features/garage/lib/accountGarage';
+
+function readLocal<T>(key: string): T[] {
+    if (typeof window === 'undefined') return [];
+    const stored = localStorage.getItem(key);
+    return stored ? JSON.parse(stored) : [];
+}
 
 export function getGarageCars(): Car[] {
-    if (typeof window === 'undefined') return [];
-    const data = localStorage.getItem(STORAGE_KEYS.garage);
-    return data ? JSON.parse(data) : [];
+    return readAccountGarage()?.cars ?? readLocal<Car>(STORAGE_KEYS.garage);
 }
 
 export function saveGarageCars(cars: Car[]) {
+    if (writeAccountGarage({ cars })) return;
     localStorage.setItem(STORAGE_KEYS.garage, JSON.stringify(cars));
-    window.dispatchEvent(new Event('garage-updated'));
+    notifyGarageUpdated();
+}
+
+export function getServiceRecords(): ServiceRecord[] {
+    return readAccountGarage()?.records ?? readLocal<ServiceRecord>(STORAGE_KEYS.service);
+}
+
+export function saveServiceRecords(records: ServiceRecord[]) {
+    if (writeAccountGarage({ records })) return;
+    localStorage.setItem(STORAGE_KEYS.service, JSON.stringify(records));
+    notifyGarageUpdated();
+}
+
+export function getGarageCarLimit() {
+    return getGarageAccountId() ? accountCarLimit : guestCarLimit;
 }
 
 export function addCarToGarage(car: Car) {
     const cars = getGarageCars();
-    cars.push(car);
+    const limit = getGarageCarLimit();
+    if (cars.length >= limit) throw new Error(limit === guestCarLimit ? guestGarageLimitMessage : accountGarageLimitMessage);
+    saveGarageCars([...cars, car]);
+}
+
+export function removeGarageCar(id: string) {
+    const cars = getGarageCars().filter(car => car.id !== id);
+    const records = getServiceRecords().filter(record => record.carId !== id);
+    if (writeAccountGarage({ cars, records })) return;
+    saveServiceRecords(records);
     saveGarageCars(cars);
 }

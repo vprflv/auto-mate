@@ -3,6 +3,8 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { Providers } from './providers';
 import AppHeader from '@/components/layout/AppHeader';
+import { GuestModeNotice } from '@/features/auth/components/GuestModeNotice';
+import { GarageAccountBoundary } from '@/features/garage/components/GarageAccountBoundary';
 import { brand } from '@/features/lib/brand';
 import { defaultTheme, THEME_STORAGE_KEY, themes } from '@/features/lib/theme';
 
@@ -29,7 +31,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <body className={`${inter.className} bg-[var(--bg)] text-[var(--text)]`}>
         <Providers>
             <AppHeader />
-            {children}
+            <GuestModeNotice />
+            <GarageAccountBoundary>{children}</GarageAccountBoundary>
         </Providers>
         </body>
         </html>

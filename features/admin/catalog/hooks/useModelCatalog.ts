@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { CatalogSection } from '@/types/catalog/catalog';
 import { getCatalogSection } from '@/features/catalog/lib/catalogSections';
 import { catalogBranchAllowsModification } from '@/features/catalog/lib/catalogBranchApplicability';
-import { getNodeFillCapacity } from '@/features/catalog/lib/fluidFillCapacities';
+import { getNodeFillOptions } from '@/features/catalog/lib/fluidFillCapacities';
 
 import { storage } from '@/features/admin/lib/system-store/storage';
 
@@ -164,7 +164,7 @@ export function useModelCatalog(
             !hasActiveFilters || node.items.length > 0 || (
                 section === 'fluids' && modifications.some(modification =>
                     matchingModIds.has(modification.id) && catalogBranchAllowsModification(node, modification.id) &&
-                    getNodeFillCapacity(node, modification) !== undefined
+                    getNodeFillOptions(node, modification).length > 0
                 )
             )
         );

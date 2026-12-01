@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { formatFluidVolume } from '@/features/garage/add/lib/formatFluidVolume';
 import { confirmLowerMileage } from '@/features/garage/lib/confirmLowerMileage';
-import { getGarageCars } from '@/features/garage/add/lib/storage';
+import { getGarageCars, getServiceRecords } from '@/features/garage/add/lib/storage';
 import { hasAutomaticServicePartName, suggestServicePartName } from '@/features/garage/add/lib/suggestServicePartName';
 import { getLatestServiceRecord } from '@/features/garage/lib/syncCurrentMileageFromLatestService';
 
@@ -17,14 +17,13 @@ import {
 } from '@/features/garage/add/types/serviceForm';
 import ServicePhotosSection from '@/features/garage/add/components/ServicePhotosSection';
 
-import { STORAGE_KEYS } from '@/features/garage/add/lib/config/storage';
 import { systemStore } from '@/features/admin/lib/systemStore';
 
 type Props = {
     record: ServiceRecord | null;
     open: boolean;
     onClose: () => void;
-    onSave: (record: ServiceRecord) => void;
+    onSave: (record: ServiceRecord) => Promise<void>;
     onDelete?: (id: string) => void;
 };
 
@@ -88,6 +87,7 @@ export default function EditServiceModal({
                                              onDelete,
                                          }: Props) {
     const [title, setTitle] = useState('');
+    const [saving, setSaving] = useState(false);
     const [date, setDate] = useState('');
     const [mileage, setMileage] = useState('');
     const [description, setDescription] = useState('');
@@ -177,7 +177,8 @@ export default function EditServiceModal({
         );
     };
 
-    const handleSave = () => {
+    const handleSave = async () => {
+        if (saving) return;
         if (!title.trim()) {
             toast.error('Укажите название работы');
             return;
@@ -198,8 +199,7 @@ export default function EditServiceModal({
         };
 
         if (parsedMileage !== undefined) {
-            const serviceData = localStorage.getItem(STORAGE_KEYS.service);
-            const records: ServiceRecord[] = serviceData ? JSON.parse(serviceData) : [];
+            const records = getServiceRecords();
             const previous = records.find(item => item.id === record.id) ?? record;
             const latest = getLatestServiceRecord(
                 records.map(item => item.id === updated.id ? updated : item),
@@ -213,19 +213,21 @@ export default function EditServiceModal({
             if (!confirmLowerMileage(parsedMileage, previousMileage)) return;
         }
 
+        setSaving(true);
+        try {
+            await onSave(updated);
+        } catch {
+            setSaving(false);
+            return;
+        }
+
         // Отправка телеметрии в админку с извлечением паспорта авто
         try {
             const adminState = systemStore.getState();
 
-            // 1. Ищем авто в LocalStorage гаража
-            let garageCar: Car | null = null;
-            const garageData = localStorage.getItem(STORAGE_KEYS.garage);
-            if (garageData) {
-                const cars: Car[] = JSON.parse(garageData);
-                garageCar = cars.find((c) => c.id === record.carId) || null;
-            }
+            const garageCar = getGarageCars().find(car => car.id === record.carId);
 
-            // 2. Ищем авто в админском сторе
+            // Ищем авто в админском сторе
             const adminCar = adminState.cars.find(
                 (c) => c.id === record.carId || (garageCar?.vin && c.vin === garageCar.vin)
             );
@@ -333,7 +335,7 @@ export default function EditServiceModal({
             console.error('[EditServiceModal] Ошибка синхронизации с админкой:', err);
         }
 
-        onSave(updated);
+        setSaving(false);
         onClose();
     };
 
@@ -428,6 +430,7 @@ export default function EditServiceModal({
                     <button
                         type="button"
                         onClick={handleSave}
+                        disabled={saving}
                         className="flex-1 rounded-2xl bg-[var(--btn-primary)] py-3 text-sm font-medium text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)] active:scale-[0.98]"
                     >
                         Сохранить

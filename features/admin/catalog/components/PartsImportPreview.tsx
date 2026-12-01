@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from 'react';
 import type { CatalogBranch, CatalogPartPayload } from '@/types';
+import type { CatalogSection } from '@/types/catalog/catalog';
 import { z } from 'zod';
+import { fluidFillOptions, formatFluidFillOption } from '@/features/catalog/lib/fluidFillCapacities';
 import { getCatalogSection } from '@/features/catalog/lib/catalogSections';
 import { getCatalogCategoryLabel, getStandardCatalogCategoryKey } from '@/features/admin/lib/system-store/categoryLabels';
 import { resolveCatalogBranch } from '@/features/admin/lib/system-store/actions/createCatalogBranch';
@@ -30,7 +32,7 @@ type PreviewReport = {
     newCategories: string[];
     rows: {
         row: number;
-        part: { brand: string; article: string; name: string; isOem: boolean };
+        part: Pick<CatalogPartPayload['part'], 'brand' | 'article' | 'name' | 'isOem' | 'fluidAnalogDetached' | 'fluidSpec' | 'packageVolumeLiters'>;
         placements: { branch: { category: string; title: string; assembly?: string }; action: 'create' | 'existing'; applicabilityToAdd?: string[] }[];
         warnings: string[];
         oemCrossesToAdd?: string[];
@@ -46,10 +48,10 @@ function catalogForPreview({ schemaVersion, masterModels, catalogNodes, catalogB
             brandSlug, modelSlug, modifications: modifications.map(({ id, name, attributes }) => ({ id, name, attributes })),
         })),
         catalogBranches,
-        catalogNodes: catalogNodes.map(({ id, brandSlug, modelSlug, category, title, assembly, allowedModificationIds, items }) => ({
-            id, brandSlug, modelSlug, category, title, assembly, allowedModificationIds,
-            items: items.map(({ brand, article, name, isOem, fluidAnalogDetached, installation, compatibleModifications, oemCross, oemCrosses }) => ({
-                brand, article, name, isOem, fluidAnalogDetached, installation, compatibleModifications, oemCross, oemCrosses,
+        catalogNodes: catalogNodes.map(({ id, brandSlug, modelSlug, category, title, assembly, allowedModificationIds, fillCapacitiesByModification, items }) => ({
+            id, brandSlug, modelSlug, category, title, assembly, allowedModificationIds, fillCapacitiesByModification,
+            items: items.map(({ brand, article, name, isOem, fluidAnalogDetached, fluidSpec, packageVolumeLiters, installation, compatibleModifications, oemCross, oemCrosses }) => ({
+                brand, article, name, isOem, fluidAnalogDetached, fluidSpec, packageVolumeLiters, installation, compatibleModifications, oemCross, oemCrosses,
             })),
         })),
     };
@@ -59,7 +61,8 @@ function catalogSignature(catalog: ReturnType<typeof createCatalogSnapshot>) {
     return JSON.stringify([catalogForPreview(catalog), catalog.catalogCategoryLabels]);
 }
 
-export function PartsImportPreview() {
+export function PartsImportPreview({ section = 'parts' }: { section?: CatalogSection } = {}) {
+    const isFluids = section === 'fluids';
     const [open, setOpen] = useState(false);
     const [text, setText] = useState('');
     const [readingFile, setReadingFile] = useState(false);
@@ -191,7 +194,7 @@ export function PartsImportPreview() {
             const response = await fetch('/api/catalog/parts/preview', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ catalog: catalogForPreview(catalog), batch }),
+                body: JSON.stringify({ catalog: catalogForPreview(catalog), batch, section }),
             });
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || 'Не удалось проверить партию.');
@@ -206,11 +209,11 @@ export function PartsImportPreview() {
 
     return (
         <details className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4" onToggle={event => setOpen(event.currentTarget.open)}>
-            <summary className="cursor-pointer font-semibold">Импорт запчастей и OEM-номеров</summary>
+            <summary className="cursor-pointer font-semibold">{isFluids ? 'Импорт масел и технических жидкостей' : 'Импорт запчастей и OEM-номеров'}</summary>
             <form onSubmit={submit} className="mt-4 space-y-3 text-sm">
-                {open && <PartsImportTemplate disabled={busy} onInsert={updateText} />}
+                {open && <PartsImportTemplate section={section} disabled={busy} onInsert={updateText} />}
                 <label className="block space-y-2">
-                    <span className="block font-medium">Вставьте JSON с партией запчастей</span>
+                    <span className="block font-medium">{isFluids ? 'Вставьте JSON с партией масел и жидкостей' : 'Вставьте JSON с партией запчастей'}</span>
                     <textarea value={text} onChange={event => updateText(event.currentTarget.value)} rows={9}
                         spellCheck={false} required disabled={busy} placeholder="Вставьте JSON или выберите образец для модификации"
                         className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-sm" />
@@ -227,7 +230,7 @@ export function PartsImportPreview() {
                 </label>
                 <p className="text-[var(--text-muted)]">
                     Укажите модель и модификации в <code>target</code>. Задайте общий путь через <code>target.branches</code>
-                    или отдельные пути через <code>branches</code> у деталей. Уровни пути: <code>category</code> → <code>title</code> → <code>assembly</code>.
+                    или отдельные пути через <code>branches</code> у {isFluids ? 'жидкостей' : 'деталей'}. Уровни пути: <code>category</code> → <code>title</code> → <code>assembly</code>.
                     Новые ветки создаются при подтверждении импорта.
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
@@ -239,7 +242,10 @@ export function PartsImportPreview() {
                 {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
                 <details className="rounded-xl border border-[var(--border)] p-3"
                     onToggle={event => {
-                        if (event.currentTarget.open) setBranches(createCatalogSnapshot().catalogBranches ?? []);
+                        if (event.currentTarget.open) {
+                            const catalogBranches = createCatalogSnapshot().catalogBranches ?? [];
+                            setBranches(catalogBranches.filter(branch => getCatalogSection(branch.category) === section));
+                        }
                     }}>
                     <summary className="cursor-pointer font-medium">Ветки текущего каталога</summary>
                     {branches && (
@@ -258,7 +264,7 @@ export function PartsImportPreview() {
                                     </li>)}
                                 </ul>
                             ) : <p>Подходящих веток нет.</p>}
-                            <p className="text-[var(--text-muted)]">Выбранная ветка заменит общий путь в target. Отдельные пути деталей сохранятся.</p>
+                            <p className="text-[var(--text-muted)]">Выбранная ветка заменит общий путь в target. Отдельные пути {isFluids ? 'жидкостей' : 'деталей'} сохранятся.</p>
                         </div>
                     )}
                 </details>
@@ -273,7 +279,8 @@ export function PartsImportPreview() {
                             </ul>
                         ) : <p className="mt-2">У модели пока нет модификаций.</p>}
                         <p className="mt-2 text-[var(--text-muted)]">
-                            Укажите нужные ID в <code>compatibleModifications</code> и в ключах <code>installationsByModification</code>.
+                            Укажите нужные ID в <code>compatibleModifications</code> и в ключах{' '}
+                            <code>{isFluids ? 'fillCapacitiesByModification' : 'installationsByModification'}</code>.
                         </p>
                     </details>
                 )}
@@ -305,7 +312,7 @@ export function PartsImportPreview() {
                         className="rounded-xl bg-[var(--btn-primary)] px-4 py-2 font-semibold text-[var(--btn-primary-text)] disabled:opacity-50">
                         Подтвердить импорт
                     </button>}
-                    {imported !== null && <p role="status" className="font-semibold">Детали сохранены · строк: {imported}</p>}
+                    {imported !== null && <p role="status" className="font-semibold">{isFluids ? 'Жидкости сохранены' : 'Детали сохранены'} · строк: {imported}</p>}
                     {report.errors.length > 0 && <ul className="space-y-1 text-[var(--danger)]">
                         {report.errors.map(({ row, message }) => <li key={`${row}:${message}`}>Строка {row} · {message}</li>)}
                     </ul>}
@@ -313,11 +320,18 @@ export function PartsImportPreview() {
                         {report.rows.map(row => {
                             const crosses = row.oemCrossesToAdd ?? row.catalogPartPayload?.part.oemCrosses;
                             return <li key={row.row} className="space-y-1 rounded-xl border border-[var(--border)] p-3">
-                                <p className="font-medium">{row.row}. {row.part.brand} {row.part.article} · {row.part.name} · {row.part.isOem ? 'OEM' : 'аналог'}</p>
+                                <p className="font-medium">{row.row}. {row.part.brand} {row.part.article} · {row.part.name} · {row.part.isOem ? 'OEM' : row.part.fluidAnalogDetached ? 'Самостоятельная жидкость' : 'аналог'}</p>
                                 {row.placements.map(({ branch, action, applicabilityToAdd }) => <p key={JSON.stringify(branch)}>
                                     {branch.title}{branch.assembly && ` → ${branch.assembly}`} · {action === 'create' ? 'новая карточка' : 'существующая карточка'}
                                     {!!applicabilityToAdd?.length && ` · добавить применимость: ${applicabilityToAdd.join(', ')}`}
                                 </p>)}
+                                {row.part.fluidSpec && <p>Вязкость или допуск · {row.part.fluidSpec}</p>}
+                                {row.part.packageVolumeLiters && <p>Упаковка · {row.part.packageVolumeLiters} л</p>}
+                                {Object.entries(row.catalogPartPayload?.fillCapacitiesByModification ?? {}).flatMap(([id, amount]) =>
+                                    fluidFillOptions(amount).map(option => <p key={id + ':' + option.method}>
+                                        Заправочный объём · {report.targetModifications.find(modification => modification.id === id)?.name ?? id} · {formatFluidFillOption(option)}
+                                    </p>)
+                                )}
                                 {!!crosses?.length && <p>OEM-кроссы · {crosses.join(', ')}</p>}
                                 {row.warnings.map(warning => <p key={warning} className="text-[var(--text-muted)]">{warning}</p>)}
                             </li>;

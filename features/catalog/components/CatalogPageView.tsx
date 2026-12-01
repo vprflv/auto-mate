@@ -8,7 +8,7 @@ import { CatalogModificationPicker } from '@/features/garage/add/components/Cata
 import { useCarCatalog } from '@/features/garage/add/hooks/useCarCatalog';
 import { catalogPreferenceFor, catalogReviewVersion } from '../lib/catalogVehicleSelection';
 import type { CatalogArticle, CatalogSection } from '@/types/catalog/catalog';
-import { FLUID_FILL_CAPACITY_NOTICE, formatFillCapacity } from '../lib/fluidFillCapacities';
+import { FLUID_FILL_CAPACITY_NOTICE, formatFluidFillOption } from '../lib/fluidFillCapacities';
 import { CatalogSectionLinks } from './CatalogSectionLinks';
 import { useCatalogArticleDialog } from '../hooks/useCatalogArticleDialog';
 import { CatalogArticleDialog } from './article-card/CatalogArticleDialog';
@@ -285,11 +285,24 @@ export default function CatalogPageView({
                         count={filteredArticles.length}
                     />
 
-                    {isFluids && !search.trim() && selectedNode?.fillCapacity !== undefined && (
+                    {isFluids && (
+                        <aside aria-label="Перед покупкой" className="mb-5 space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 text-sm">
+                            <p className="font-semibold">Перед покупкой</p>
+                            <p className="leading-relaxed text-[var(--text-muted)]">
+                                Информация в каталоге масел и технических жидкостей носит справочный характер.
+                                Перед покупкой уточните у продавца совместимость с вашей модификацией автомобиля и сверьте допуск с руководством производителя.
+                            </p>
+                        </aside>
+                    )}
+
+                    {isFluids && !search.trim() && !!selectedNode?.fillCapacities?.length && (
                         <div className="mb-5 space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
                             <p className="text-sm font-semibold">
-                                Справочный заправочный объём: {formatFillCapacity(selectedNode.fillCapacity)}
+                                Справочный заправочный объём
                             </p>
+                            <ul className="space-y-1 text-sm">
+                                {selectedNode.fillCapacities.map(option => <li key={option.method}>{formatFluidFillOption(option)}</li>)}
+                            </ul>
                             <p className="text-xs leading-relaxed text-[var(--text-muted)]">{FLUID_FILL_CAPACITY_NOTICE}</p>
                         </div>
                     )}
@@ -345,6 +358,7 @@ export default function CatalogPageView({
                     {analogDialog.isOpen && analogArticle && (
                         <CatalogArticleDialog
                             dialogRef={analogDialog.dialogRef}
+                            carId={carId}
                             article={analogArticle}
                             catalogArticles={isFluids ? filteredArticles : catalog.articles}
                             onClose={analogDialog.close}

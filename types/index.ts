@@ -25,10 +25,14 @@ export type CatalogPartPayload = {
         oemCross?: string;
         oemCrosses?: string[];
         compatibilityScore?: number;
+        fluidSpec?: string;
+        packageVolumeLiters?: number;
+        fluidAnalogDetached?: boolean;
     };
     nodes: CatalogBranch[];
     compatibleModifications: string[];
     installationsByModification?: PartInstallationMap;
+    fillCapacitiesByModification?: Record<string, import('@/types/oil').StoredFluidFillAmount>;
 };
 
 

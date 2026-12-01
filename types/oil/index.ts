@@ -1,3 +1,8 @@
+export type FluidFillMethod = 'unspecified' | 'partial' | 'full' | 'withFilter';
+export type FluidFillAmounts = Partial<Record<FluidFillMethod, number>>;
+export type StoredFluidFillAmount = number | FluidFillAmounts;
+export type FluidFillOption = { method: FluidFillMethod; liters: number };
+
 export type FluidCategory =
     | 'engineOil'
     | 'gearboxOil'

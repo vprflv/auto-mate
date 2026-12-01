@@ -24,7 +24,8 @@ import { getCatalogCategoryLabel, sortCatalogCategoryKeys } from '@/features/adm
 import { resolveCarCatalogIdentity } from './carCatalogIdentity';
 import { catalogPreferenceFor, getCatalogCandidates, getCatalogChoiceDifferences } from './catalogVehicleSelection';
 import { getCatalogSection } from './catalogSections';
-import { getNodeFillCapacity } from './fluidFillCapacities';
+import type { CatalogContent } from './publishedCatalogTypes';
+import { getNodeFillOptions } from './fluidFillCapacities';
 import {uniqueInstallations} from "@/features/catalog/lib/partInstallations";
 
 type Entry = {
@@ -110,7 +111,8 @@ export function buildOemCatalog(
     state: SystemState,
     params: CatalogProviderParams,
     car?: Car,
-    { allowSelection = false, review }: {
+    { allowSelection = false, review, publishedContent }: {
+        publishedContent?: CatalogContent;
         allowSelection?: boolean;
         review?: { identity: CatalogVinMatch; receive: (groups: CatalogReviewGroup[]) => void };
     } = {}
@@ -141,6 +143,7 @@ export function buildOemCatalog(
     };
 
     if (!identity) return catalog;
+    if (publishedContent) return { ...catalog, ...publishedContent };
 
     const models = new Map(
         state.masterModels
@@ -385,6 +388,9 @@ export function buildOemCatalog(
             name: part.name,
             brand: part.brand,
             note: part.note,
+            fluidSpec: part.fluidSpec,
+            packageVolumeLiters: part.packageVolumeLiters,
+            fluidAnalogDetached: part.fluidAnalogDetached,
 
             isOem: part.isOem,
             isVerified: true,
@@ -408,7 +414,7 @@ export function buildOemCatalog(
     const categoryMap = new Map<string, CatalogNode>();
     const nodeMap = new Map<string, CatalogNode>();
 
-    function getNodeId(node: StoredCatalogNode, hasArticles = true, fillCapacity?: number): string {
+    function getNodeId(node: StoredCatalogNode, hasArticles = true, fillCapacities?: CatalogNode['fillCapacities']): string {
         const isFluid = node.category === 'fluids';
         const prefix = isFluid ? 'fluids-master' : 'master-node';
 
@@ -417,7 +423,7 @@ export function buildOemCatalog(
         const existing = nodeMap.get(id);
         if (existing) {
             if (hasArticles) existing.hasArticles = true;
-            if (fillCapacity !== undefined) existing.fillCapacity = fillCapacity;
+            if (fillCapacities !== undefined) existing.fillCapacities = fillCapacities;
             return id;
         }
 
@@ -452,7 +458,7 @@ export function buildOemCatalog(
             parentId: parent.id,
             name: node.assembly?.trim() || node.title,
             hasArticles,
-            fillCapacity,
+            fillCapacities,
         };
 
         nodeMap.set(id, child);
@@ -466,8 +472,8 @@ export function buildOemCatalog(
             if (getCatalogSection(node.category) !== 'fluids' ||
                 node.brandSlug !== identity.model.brandSlug || node.modelSlug !== identity.model.modelSlug) continue;
             if (!catalogBranchAllowsModification(node, identity.modification.id)) continue;
-            const liters = getNodeFillCapacity(node, identity.modification);
-            if (liters != null) getNodeId(node, false, liters);
+            const options = getNodeFillOptions(node, identity.modification);
+            if (options.length) getNodeId(node, false, options);
         }
     }
 

@@ -2,6 +2,7 @@
 
 import FaqSection from '@/features/home/FaqSection';
 import { useGarage } from '@/features/garage/hooks/useGarage';
+import { GarageLoadError } from '@/features/garage/components/GarageAccountBoundary';
 import GarageEmpty from '@/features/garage/components/GarageEmpty';
 import HomeCarCard from '@/features/home/HomeCarCard';
 import { brand } from '@/features/lib/brand';
@@ -10,7 +11,7 @@ import Link from 'next/link';
 import styles from './home.module.css';
 
 export default function Home() {
-    const { cars, loading } = useGarage();
+    const { cars, loading, error, retry, carLimit } = useGarage();
 
     const scrollToFaq = () => {
         document.getElementById('faq')?.scrollIntoView({
@@ -62,6 +63,8 @@ export default function Home() {
 
                 {loading ? (
                     <p className="text-[var(--text-muted)]">Загрузка...</p>
+                ) : error ? (
+                    <GarageLoadError error={error} retry={retry} />
                 ) : cars.length === 0 ? (
                     <div className={styles.empty}><GarageEmpty /></div>
                 ) : (
@@ -72,7 +75,7 @@ export default function Home() {
                         </div>
                         <div className={`${styles.carGrid} grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4`}>
                             {cars.map(car => <HomeCarCard key={car.id} car={car} />)}
-                            <Link
+                            {cars.length < carLimit && <Link
                                 href="/garage/add"
                                 className={`${styles.addCard} group overflow-hidden rounded-2xl border-2 border-dashed border-[var(--border)] bg-transparent transition-colors hover:border-[var(--link)]/60`}
                             >
@@ -86,7 +89,7 @@ export default function Home() {
                                     <p className="text-sm font-medium text-[var(--text-muted)]">Новый автомобиль</p>
                                     <p className="mt-0.5 text-xs text-[var(--text-dim)]">Добавить в гараж</p>
                                 </div>
-                            </Link>
+                            </Link>}
                         </div>
                     </section>
                 )}

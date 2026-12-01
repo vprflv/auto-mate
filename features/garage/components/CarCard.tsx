@@ -7,7 +7,7 @@ import { CarIcon, Trash2 } from 'lucide-react';
 
 type Props = {
     car: Car;
-    onRemove: (id: string) => void;
+    onRemove: (id: string) => Promise<void>;
 };
 
 export default function CarCard({ car, onRemove }: Props) {
@@ -20,8 +20,7 @@ export default function CarCard({ car, onRemove }: Props) {
             action: {
                 label: 'Удалить',
                 onClick: () => {
-                    onRemove(car.id);
-                    toast.success(`${title} удалена из гаража`);
+                    void onRemove(car.id).then(() => toast.success(`${title} удалена из гаража`)).catch(() => {});
                 },
             },
             cancel: {

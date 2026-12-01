@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { effectiveCatalogModels, loadPublishedCatalogIndex } from '@/features/catalog/lib/publishedCatalogClient';
 import { storage } from '@/features/admin/lib/system-store/storage';
 import { STORAGE_KEY } from '@/features/admin/lib/system-store/defaults';
 
@@ -12,8 +13,10 @@ export function useCarCatalog() {
     const [loaded, setLoaded] = useState(false);
 
     useEffect(() => {
+        let active = true;
         const loadCatalog = () => {
-            setModels(storage.getState().masterModels ?? []);
+            if (!active) return;
+            setModels(effectiveCatalogModels(storage.getState().masterModels ?? []));
             setLoaded(true);
         };
 
@@ -27,6 +30,7 @@ export function useCarCatalog() {
         };
 
         loadCatalog();
+        void loadPublishedCatalogIndex().then(loadCatalog);
 
         window.addEventListener(
             'system-store-updated',
@@ -39,6 +43,7 @@ export function useCarCatalog() {
         );
 
         return () => {
+            active = false;
             window.removeEventListener(
                 'system-store-updated',
                 loadCatalog

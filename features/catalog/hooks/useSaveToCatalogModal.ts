@@ -11,7 +11,7 @@ import {
     saveArticleToPersonalCatalog,
 } from '../lib/saveToPersonalCatalog';
 
-import { getGarageCars } from '@/features/garage/add/lib/storage';
+import { flushGarageChanges, getGarageCars } from '@/features/garage/add/lib/storage';
 
 import {
     getCategoriesFor,
@@ -324,7 +324,7 @@ export function useSaveToCatalogModal({
         setError('');
     };
 
-    const save = () => {
+    const save = async () => {
         setError('');
 
         if (!category || !subcategory) {
@@ -428,6 +428,7 @@ export function useSaveToCatalogModal({
             }
 
 
+            await flushGarageChanges();
             onSaved({
                 category: typedCategory,
                 subcategory: subcategoryId,

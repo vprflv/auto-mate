@@ -4,10 +4,12 @@ import { sortCatalogModifications } from '@/features/catalog/lib/sortCatalogModi
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import type { StoredCatalogNode, StoredMasterModel } from '@/features/admin/lib/system-store/types';
-import { saveFluidFillCapacity } from '@/features/admin/lib/system-store/actions/fluidFillCapacities';
+import { saveFluidFillCapacities } from '@/features/admin/lib/system-store/actions/fluidFillCapacities';
 import { catalogBranchAllowsModification } from '@/features/catalog/lib/catalogBranchApplicability';
-import { getNodeFillCapacity } from '@/features/catalog/lib/fluidFillCapacities';
+import { fluidFillMethodLabels, getNodeFillOptions } from '@/features/catalog/lib/fluidFillCapacities';
+import type { FluidFillMethod } from '@/types/oil';
 
+const methods = Object.keys(fluidFillMethodLabels) as FluidFillMethod[];
 const fieldClass = 'rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm';
 
 export function NodeFluidFillCapacity({ node, model }: { node: StoredCatalogNode; model: StoredMasterModel }) {
@@ -16,7 +18,7 @@ export function NodeFluidFillCapacity({ node, model }: { node: StoredCatalogNode
     const modification = modifications.length === 1
         ? modifications[0]
         : modifications.find(item => item.id === selectedId);
-    const liters = modification && getNodeFillCapacity(node, modification);
+    const options = modification ? getNodeFillOptions(node, modification) : [];
 
     function handleSave(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -24,12 +26,11 @@ export function NodeFluidFillCapacity({ node, model }: { node: StoredCatalogNode
 
         const form = event.currentTarget;
         const data = new FormData(form);
-        const value = String(data.get('liters') ?? '').trim();
+        const values = Object.fromEntries(methods.map(method => [method, String(data.get(method) ?? '')])) as Record<FluidFillMethod, string>;
 
         try {
-            saveFluidFillCapacity(node.id, modification.id, value);
-            toast.success(value ? 'Заправочный объём сохранён' : 'Заправочный объём удалён');
-            form.reset();
+            saveFluidFillCapacities(node.id, modification.id, values);
+            toast.success('Заправочные объёмы сохранены');
         } catch (error) {
             toast.error(error instanceof Error ? error.message : 'Не удалось сохранить объём.');
         }
@@ -52,29 +53,29 @@ export function NodeFluidFillCapacity({ node, model }: { node: StoredCatalogNode
 
             {modification && (
                 <form
-                    key={JSON.stringify([modification.id, liters])}
+                    key={JSON.stringify([modification.id, options])}
                     className="flex flex-wrap items-end gap-3"
                     onSubmit={handleSave}
                 >
-                    <label className="grid gap-1 text-sm">
-                        Объём, л
-                        <input
-                            name="liters"
-                            inputMode="decimal"
-                            placeholder="4,0"
-                            defaultValue={liters?.toLocaleString('ru-RU', {
-                                minimumFractionDigits: 1,
-                                maximumFractionDigits: 3,
-                                useGrouping: false,
-                            }) ?? ''}
-                            className={`${fieldClass} w-24`}
-                        />
-                    </label>
+                    {methods.map(method => (
+                        <label key={method} className="grid gap-1 text-sm">
+                            {fluidFillMethodLabels[method]}, л
+                            <input
+                                name={method}
+                                inputMode="decimal"
+                                defaultValue={options.find(option => option.method === method)?.liters.toLocaleString('ru-RU', {
+                                    maximumFractionDigits: 3,
+                                    useGrouping: false,
+                                }) ?? ''}
+                                className={fieldClass + ' w-32'}
+                            />
+                        </label>
+                    ))}
                     <button type="submit" className="rounded-xl bg-[var(--btn-primary)] px-3 py-2 text-sm font-medium text-[var(--btn-primary-text)]">
                         Сохранить
                     </button>
                     <p className="w-full text-xs text-[var(--text-muted)]">
-                        Чтобы убрать объём для этой модификации, очистите поле и сохраните.
+                        Заполните известные объёмы. Чтобы удалить значение, очистите его поле и сохраните.
                     </p>
                 </form>
             )}

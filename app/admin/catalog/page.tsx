@@ -185,7 +185,9 @@ export default function AdminCatalogIndexPage() {
 
             <VinTrainingImport />
             <PartsImportPreview />
+            <PartsImportPreview section="fluids" />
             <CatalogFitmentReviewPanel />
+            <CatalogFitmentReviewPanel section="fluids" />
 
             <CatalogSearch value={searchQuery} onChange={setSearchQuery} />
 

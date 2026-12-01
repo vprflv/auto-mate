@@ -1,5 +1,6 @@
 import {StoredCatalogNode, StoredPartItem, SystemState} from './types';
 import { addCompatibleFluidFamily, fillFluidAnalogBranches, fluidProductKey } from './fluidAnalogFamily';
+import { compactFluidFillAmounts, fluidFillAmounts, isValidFluidFillAmount, isValidFluidLiters, nodeFillAmountsByModification } from '@/features/catalog/lib/fluidFillCapacities';
 import { FLUID_CATALOG_CATEGORY } from '@/features/catalog/lib/catalogSections';
 import { STORAGE_KEY, initialDefaultState, initialDefaultMasterModels, initialDefaultNodes } from './defaults';
 import {catalogProductKey, formatArticle, normalizeArticle} from "@/features/admin/lib/system-store/normalizeArticle";
@@ -11,7 +12,7 @@ import type { CatalogBranch, CatalogPartPayload } from '@/types';
 import { catalogBranchKey, getCatalogBranches, getCatalogPartPlacements, normalizeCatalogBranches } from './catalogBranches';
 import { getGarageCars } from '@/features/garage/add/lib/storage';
 import { refreshCatalogRegistrationCounts } from '@/features/catalog/lib/carCatalogIdentity';
-import { updateCatalogPartHistory } from './catalogPartHistory';
+import { updateCatalogFluidCapacityHistory, updateCatalogPartHistory } from './catalogPartHistory';
 import { reconcileSharedSs11CarReviews } from './belgeeCarReview';
 
 function refreshRegistrationCounts(state: SystemState, reconcileInbox = false): SystemState {
@@ -158,7 +159,18 @@ function addPartToCatalogBranch(
         ? []
         : getOemCrosses(part);
 
-    if (!part.isOem && incomingOemCrosses.length === 0) {
+    const standaloneFluid = part.fluidAnalogDetached === true;
+    const capacities = Object.entries(payload.fillCapacitiesByModification ?? {});
+    if (node.category !== FLUID_CATALOG_CATEGORY && (standaloneFluid || capacities.length || part.fluidSpec !== undefined || part.packageVolumeLiters !== undefined)) {
+        throw new Error('Поля жидкости допустимы только в разделе масел и жидкостей.');
+    }
+    if (standaloneFluid && (part.isOem || incomingOemCrosses.length)) throw new Error('У самостоятельной жидкости не должно быть OEM-кроссов.');
+    if (part.packageVolumeLiters !== undefined && !isValidFluidLiters(part.packageVolumeLiters)) throw new Error('Некорректный объём упаковки.');
+    const fluidFields = {
+        ...(part.fluidSpec !== undefined && { fluidSpec: part.fluidSpec }),
+        ...(part.packageVolumeLiters !== undefined && { packageVolumeLiters: part.packageVolumeLiters }),
+    };
+    if (!part.isOem && incomingOemCrosses.length === 0 && !standaloneFluid) {
         throw new Error('Укажите хотя бы один OEM-номер для аналога.');
     }
 
@@ -194,6 +206,19 @@ function addPartToCatalogBranch(
             compatibleModifications: [],
             items: [],
         };
+    }
+
+    if (capacities.length) {
+        if (normalizeCatalogBranches(payload.nodes).length !== 1 || capacities.some(([id, amount]) => !availableModIds.has(id) ||
+            (!appliesToAll && !selectedModIds.includes(id)) || (targetNode.allowedModificationIds && !targetNode.allowedModificationIds.includes(id)) || !isValidFluidFillAmount(amount))) {
+            throw new Error('Проверьте ветку, модификацию и заправочный объём.');
+        }
+        const next = { ...nodeFillAmountsByModification(targetNode, modifications) };
+        for (const [id, amount] of capacities) {
+            const merged = compactFluidFillAmounts({ ...fluidFillAmounts(next[id]), ...fluidFillAmounts(amount) });
+            if (merged !== undefined) next[id] = merged;
+        }
+        targetNode.fillCapacitiesByModification = next;
     }
 
     const productKey = catalogProductKey(part.brand, part.article);
@@ -241,16 +266,7 @@ function addPartToCatalogBranch(
             }
         }
 
-        if (!part.isOem && mergedOemCrosses.length === 0) {
-            throw new Error(
-                'Укажите хотя бы один OEM-номер для аналога.'
-            );
-        }
-        if (!part.isOem && incomingOemCrosses.length === 0) {
-            throw new Error(
-                'Укажите хотя бы один OEM-номер для аналога.'
-            );
-        }
+        if (standaloneFluid && mergedOemCrosses.length) throw new Error('У существующей жидкости уже указаны OEM-кроссы.');
 
 
         // Берём применимость только самой детали.
@@ -271,12 +287,13 @@ function addPartToCatalogBranch(
 
         targetNode.items[existingPartIndex] = {
             ...existingPart,
+            ...fluidFields,
             name: part.name.trim(),
             isOem: part.isOem,
 
             oemCrosses: mergedOemCrosses,
             oemCross: mergedOemCrosses[0] ?? '',
-            fluidAnalogDetached: mergedOemCrosses.length ? undefined : existingPart.fluidAnalogDetached,
+            fluidAnalogDetached: mergedOemCrosses.length ? undefined : standaloneFluid || existingPart.fluidAnalogDetached,
 
             compatibleModifications: mergedModIds,
 
@@ -305,6 +322,8 @@ function addPartToCatalogBranch(
             article: formattedPartArticle,
             name: part.name.trim(),
             isOem: part.isOem,
+            ...fluidFields,
+            ...(standaloneFluid && { fluidAnalogDetached: true }),
             oemCrosses: incomingOemCrosses,
             oemCross: incomingOemCrosses[0] ?? '',
             compatibleModifications: [...confirmedModIds],
@@ -464,10 +483,13 @@ export const storage = {
         const raw = localStorage.getItem(STORAGE_KEY);
         let previous: SystemState | undefined;
         try { previous = raw ? JSON.parse(raw) : undefined; } catch { /* A fresh state replaces invalid storage. */ }
-        const catalogPartHistory = previous && Array.isArray(previous.catalogNodes) && Array.isArray(previous.masterModels)
-            ? updateCatalogPartHistory(previous, { ...state, catalogNodes }, previous.catalogPartHistory ?? [], new Date().toISOString())
-            : state.catalogPartHistory;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(refreshRegistrationCounts({ ...state, catalogNodes, catalogBranches, catalogPartHistory })));
+        const next = { ...state, catalogNodes, catalogBranches };
+        if (previous && Array.isArray(previous.catalogNodes) && Array.isArray(previous.masterModels)) {
+            const at = new Date().toISOString();
+            next.catalogPartHistory = updateCatalogPartHistory(previous, next, previous.catalogPartHistory ?? [], at);
+            next.catalogFluidCapacityHistory = updateCatalogFluidCapacityHistory(previous, next, previous.catalogFluidCapacityHistory ?? [], at);
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(refreshRegistrationCounts(next)));
         window.dispatchEvent(new Event('system-store-updated'));
     },
 

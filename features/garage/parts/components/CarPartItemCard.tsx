@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { BuyPartAction } from '@/features/price/components/BuyPartAction';
 import { Package } from 'lucide-react';
 
 import { CarPartItem } from '@/types';
@@ -116,33 +116,7 @@ export default function CarPartItemCard({
                     Изменить
                 </button>
 
-                <Link
-                    href={`/garage/${carId}/buy?name=${encodeURIComponent(
-                        item.name,
-                    )}&oem=${encodeURIComponent(
-                        item.oemNumber || '',
-                    )}&brand=${encodeURIComponent(
-                        item.brand || '',
-                    )}&analog=${encodeURIComponent(
-                        item.analogNumber || '',
-                    )}`}
-                    className="
-                        flex min-w-0 items-center justify-center
-                        whitespace-nowrap
-                        rounded-xl
-                        bg-[var(--btn-primary)]
-                        py-2
-                        text-center
-                        text-xs font-bold
-                        text-[var(--btn-primary-text)]
-                        transition
-                        hover:bg-[var(--btn-primary-hover)]
-                        active:scale-95
-                        [html[data-theme=dark]_&]:shadow-[0_0_12px_rgba(57,255,20,0.2)]
-                    "
-                >
-                    Где купить
-                </Link>
+                <BuyPartAction carId={carId} name={item.name} brand={item.brand} article={item.analogNumber || item.oemNumber} />
             </div>
         </div>
     );

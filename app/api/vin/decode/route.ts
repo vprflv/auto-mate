@@ -1,6 +1,9 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { getPublishedCatalog } from '@/features/catalog/lib/publishedCatalogServer';
+import { consumeVinQuota } from '@/features/garage/add/lib/vinQuota';
+import { lookupLimitMessage } from '@/features/garage/add/lib/lookupPolicy';
 
 import { isValidVin, MAX_MODEL_YEAR, MIN_MODEL_YEAR, normalizeVin, VIN_LENGTH } from '@/features/garage/add/lib/config/vin';
 
@@ -69,7 +72,7 @@ const resultSchema = z.object({
     hint: vinVersionHintSchema.optional(),
 });
 
-function runDecoder(input: z.infer<typeof requestSchema>, signal: AbortSignal) {
+function runDecoder(input: { vin: string; masterModels: unknown[] }, signal: AbortSignal) {
     return new Promise<string>((resolve, reject) => {
         const python = process.env.AUTO_MATE_PYTHON_EXECUTABLE || 'python';
         const script = join(process.cwd(), 'scripts', 'decode_vin.py');
@@ -89,6 +92,10 @@ function runDecoder(input: z.infer<typeof requestSchema>, signal: AbortSignal) {
 }
 
 export async function POST(request: Request) {
+    const retryAfter = await consumeVinQuota(request);
+    if (retryAfter !== null) return Response.json({ error: lookupLimitMessage }, {
+        status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' },
+    });
     const body: unknown = await request.json().catch(() => null);
     const input = requestSchema.safeParse(body);
     if (!input.success) {
@@ -96,7 +103,16 @@ export async function POST(request: Request) {
     }
 
     try {
-        const stdout = await runDecoder(input.data, request.signal);
+        const published = await getPublishedCatalog().catch(() => undefined);
+        const publishedModels = (published?.models ?? []).filter(model => model.verified);
+        const fallback = input.data.masterModels.flatMap(model => {
+            const current = publishedModels.find(item => item.brandSlug === model.brandSlug && item.modelSlug === model.modelSlug);
+            if (!current) return [model];
+            const ids = new Set(current.modifications.map(({ id }) => id));
+            const modifications = model.modifications.filter(item => !ids.has(item.id));
+            return modifications.length ? [{ ...model, modifications }] : [];
+        });
+        const stdout = await runDecoder({ ...input.data, masterModels: [...publishedModels, ...fallback] }, request.signal);
         return Response.json(resultSchema.parse(JSON.parse(stdout)));
     } catch {
         return Response.json({ error: 'Python-декодер недоступен.' }, { status: 503 });

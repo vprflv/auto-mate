@@ -2,14 +2,27 @@ import type { StoredCatalogNode, StoredPartItem, SystemState } from './types';
 import { getOemCrosses } from './oemCrosses';
 import { normalizeArticle } from './normalizeArticle';
 import { installationKey } from '@/features/catalog/lib/partInstallations';
+import type { FluidFillMethod } from '@/types/oil';
+import { getNodeFillOptions } from '@/features/catalog/lib/fluidFillCapacities';
+import { catalogBranchAllowsModification } from '@/features/catalog/lib/catalogBranchApplicability';
+import { FLUID_CATALOG_CATEGORY } from '@/features/catalog/lib/catalogSections';
 
 export const catalogHistoryLimit = 1000;
 
-export type CatalogPartChange = {
+type CatalogChange<T> = {
     at: string;
     kind: 'added' | 'updated' | 'removed';
-    before?: CatalogPartPlacement;
-    after?: CatalogPartPlacement;
+    before?: T;
+    after?: T;
+};
+
+export type CatalogPartChange = CatalogChange<CatalogPartPlacement>;
+export type CatalogFluidCapacityChange = CatalogChange<CatalogFluidCapacity>;
+
+type CatalogFluidCapacity = Pick<StoredCatalogNode, 'brandSlug' | 'modelSlug' | 'category' | 'title' | 'assembly'> & {
+    modificationId: string;
+    method?: FluidFillMethod;
+    liters: number;
 };
 
 export type CatalogPartPlacement = {
@@ -29,6 +42,8 @@ export type CatalogPartPlacement = {
     installation?: StoredPartItem['installation'];
     installationsByModification?: StoredPartItem['installationsByModification'];
     detached?: boolean;
+    fluidSpec?: string;
+    packageVolumeLiters?: number;
 };
 
 type CatalogState = Pick<SystemState, 'catalogNodes' | 'masterModels'>;
@@ -43,6 +58,7 @@ export function catalogPartPlacement(node: StoredCatalogNode, part: StoredPartIt
         modificationIds: modelIds.filter(id => (ids.includes('all') || ids.includes(id)) && (!allowed || allowed.includes(id))).sort(),
         oemCrosses: getOemCrosses(part), installation: part.installation,
         installationsByModification: part.installationsByModification, detached: part.fluidAnalogDetached,
+        fluidSpec: part.fluidSpec, packageVolumeLiters: part.packageVolumeLiters,
     };
 }
 
@@ -64,14 +80,15 @@ function placementSignature(placement: CatalogPartPlacement) {
         positions.map(([id, values]) => [id, values.map(installationKey).sort()])]);
 }
 
-export function updateCatalogPartHistory(previous: CatalogState, current: CatalogState, history: CatalogPartChange[], at: string) {
-    const before = placementIndex(previous);
-    const after = placementIndex(current);
-    const changes: CatalogPartChange[] = [];
+function updateHistory<T>(
+    before: Map<string, T>, after: Map<string, T>, history: CatalogChange<T>[],
+    at: string, signature: (value: T) => string,
+) {
+    const changes: CatalogChange<T>[] = [];
     for (const [key, placement] of after) {
         const old = before.get(key);
         if (!old) changes.push({ at, kind: 'added', after: placement });
-        else if (placementSignature(old) !== placementSignature(placement)) {
+        else if (signature(old) !== signature(placement)) {
             changes.push({ at, kind: 'updated', before: old, after: placement });
         }
     }
@@ -79,4 +96,34 @@ export function updateCatalogPartHistory(previous: CatalogState, current: Catalo
         if (!after.has(key)) changes.push({ at, kind: 'removed', before: placement });
     }
     return changes.length ? [...changes, ...history].slice(0, catalogHistoryLimit) : history;
+}
+
+export function updateCatalogPartHistory(previous: CatalogState, current: CatalogState, history: CatalogPartChange[], at: string) {
+    return updateHistory(placementIndex(previous), placementIndex(current), history, at, placementSignature);
+}
+
+function capacityIndex(state: CatalogState) {
+    const modelKey = ({ brandSlug, modelSlug }: Pick<StoredCatalogNode, 'brandSlug' | 'modelSlug'>) =>
+        JSON.stringify([brandSlug, modelSlug]);
+    const models = new Map(state.masterModels.map(model => [modelKey(model), model.modifications]));
+    const entries = new Map<string, CatalogFluidCapacity>();
+    for (const node of state.catalogNodes) {
+        if (node.category !== FLUID_CATALOG_CATEGORY) continue;
+        const { brandSlug, modelSlug, category, title, assembly } = node;
+        for (const modification of models.get(modelKey(node)) ?? []) {
+            if (!catalogBranchAllowsModification(node, modification.id)) continue;
+            for (const option of getNodeFillOptions(node, modification)) {
+                entries.set(JSON.stringify([node.id, modification.id, option.method]), {
+                    brandSlug, modelSlug, category, title, assembly, modificationId: modification.id, ...option,
+                });
+            }
+        }
+    }
+    return entries;
+}
+
+export function updateCatalogFluidCapacityHistory(
+    previous: CatalogState, current: CatalogState, history: CatalogFluidCapacityChange[], at: string,
+) {
+    return updateHistory(capacityIndex(previous), capacityIndex(current), history, at, value => JSON.stringify(value));
 }

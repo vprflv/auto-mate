@@ -5,12 +5,9 @@ import {
 
 import {
     getGarageCars,
+    getServiceRecords,
     saveGarageCars,
 } from '@/features/garage/add/lib/storage';
-
-import {
-    STORAGE_KEYS,
-} from '@/features/garage/add/lib/config/storage';
 
 export function getLatestServiceRecord(
     records: ServiceRecord[],
@@ -38,19 +35,7 @@ export function syncCurrentMileageFromLatestService(
         return null;
     }
 
-    const serviceData =
-        localStorage.getItem(
-            STORAGE_KEYS.service
-        );
-
-    if (!serviceData) {
-        return cars[carIndex];
-    }
-
-    const allRecords: ServiceRecord[] =
-        JSON.parse(serviceData);
-
-    const latestRecord = getLatestServiceRecord(allRecords, carId);
+    const latestRecord = getLatestServiceRecord(getServiceRecords(), carId);
 
     /*
      * Обновляем текущий пробег только тогда,

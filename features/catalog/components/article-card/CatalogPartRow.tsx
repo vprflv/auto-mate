@@ -1,4 +1,5 @@
-import Link from 'next/link';
+import { formatFillCapacity } from '@/features/catalog/lib/fluidFillCapacities';
+import { BuyPartAction } from '@/features/price/components/BuyPartAction';
 import type { CatalogArticle } from '@/types/catalog/catalog';
 
 import { CatalogFitmentList } from './CatalogFitmentList';
@@ -33,9 +34,15 @@ export function CatalogPartRow({
                     <p className="text-xs text-[var(--text-muted)]">
                         {article.isOem
                             ? 'Оригинал'
-                            : `Аналог для OEM ${originalNumber}`}
+                            : article.fluidAnalogDetached
+                                ? 'Совместимая жидкость'
+                                : `Аналог для OEM ${originalNumber}`}
                     </p>
 
+                    {article.fluidSpec && <p className="text-sm">{article.fluidSpec}</p>}
+                    {article.packageVolumeLiters !== undefined && (
+                        <p className="text-sm">Упаковка · {formatFillCapacity(article.packageVolumeLiters)}</p>
+                    )}
                     {article.brand && (
                         <p className="mt-2 font-semibold">
                             {article.brand}
@@ -64,15 +71,7 @@ export function CatalogPartRow({
                         Посмотреть аналоги
                     </button>
                     {carId && (
-                        <Link
-                            href={{
-                                pathname: `/garage/${carId}/buy`,
-                                query: { name: article.name, oem: article.oem, brand: article.brand ?? '' },
-                            }}
-                            className="rounded-xl bg-[var(--bg)] px-3 py-2 text-xs hover:bg-[var(--border)]"
-                        >
-                            Где купить
-                        </Link>
+                        <BuyPartAction carId={carId} name={article.name} brand={article.brand} article={article.oem} />
                     )}
                 <button
                     type="button"

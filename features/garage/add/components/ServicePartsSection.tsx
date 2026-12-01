@@ -3,21 +3,20 @@
 
 import { useEffect, useState } from 'react';
 import type { ServiceRecord } from '@/types';
-import { STORAGE_KEYS } from '@/features/garage/add/lib/config/storage';
 import { getRecommendedFillCapacity } from '@/features/garage/add/lib/getRecommendedFillCapacity';
 import ServicePartCard from './ServicePartCard';
 import { PartForm } from '@/features/garage/add/types/serviceForm';
 
-import type { FluidFillCapacities } from '@/types/oil';
 import { storage } from '@/features/admin/lib/system-store/storage';
-import { getGarageCars } from '@/features/garage/add/lib/storage';
+import { getGarageCars, getServiceRecords } from '@/features/garage/add/lib/storage';
+import { catalogPreferenceFor } from '@/features/catalog/lib/catalogVehicleSelection';
+import { effectiveCatalogModels, getPublishedServiceFillOptions, loadPublishedCatalogIndex } from '@/features/catalog/lib/publishedCatalogClient';
 import { resolveCarCatalogIdentity } from '@/features/catalog/lib/carCatalogIdentity';
-import { formatFillCapacity, getServiceFillCapacities } from '@/features/catalog/lib/fluidFillCapacities';
+import { formatFluidFillOption, getServiceFillCapacities, type ServiceFluidFillOptions } from '@/features/catalog/lib/fluidFillCapacities';
 
-function getReferenceFillCapacity(part: PartForm, capacities?: FluidFillCapacities) {
-    const liters = capacities?.[part.fluidCategory];
-    if (part.itemType === 'fluid' && typeof liters === 'number' && liters > 0) {
-        return formatFillCapacity(liters);
+function getReferenceFillCapacity(part: PartForm, capacities?: ServiceFluidFillOptions) {
+    if (part.itemType === 'fluid') {
+        return capacities?.[part.fluidCategory]?.map(formatFluidFillOption).join('; ');
     }
 }
 
@@ -48,25 +47,28 @@ export default function ServicePartsSection({
 
     useEffect(() => {
         try {
-            const stored = localStorage.getItem(STORAGE_KEYS.service);
-            const records: ServiceRecord[] = stored ? JSON.parse(stored) : [];
+            const records = getServiceRecords();
             setHistory({ carId, records: records.filter(record => record.carId === carId) });
         } catch {
             setHistory(null);
         }
     }, [carId]);
 
-    const [reference, setReference] = useState<{ carId: string; capacities?: FluidFillCapacities } | null>(null);
+    const [reference, setReference] = useState<{ carId: string; capacities?: ServiceFluidFillOptions } | null>(null);
 
     useEffect(() => {
-        const loadReference = () => {
+        let cancelled = false;
+        const loadReference = async () => {
+            await loadPublishedCatalogIndex();
+            if (cancelled) return;
             try {
                 const car = getGarageCars().find(item => item.id === carId);
                 const state = storage.getState();
-                const identity = car && resolveCarCatalogIdentity(car, state.masterModels);
+                const identity = car && resolveCarCatalogIdentity(car, effectiveCatalogModels(state.masterModels));
                 setReference({
                     carId,
-                    capacities: identity ? getServiceFillCapacities(state.catalogNodes, identity.model, identity.modification) : undefined,
+                    capacities: identity ? getPublishedServiceFillOptions(catalogPreferenceFor(identity)) ??
+                        getServiceFillCapacities(state.catalogNodes, identity.model, identity.modification) : undefined,
                 });
             } catch {
                 setReference(null);
@@ -78,6 +80,7 @@ export default function ServicePartsSection({
         window.addEventListener('garage-updated', loadReference);
         window.addEventListener('storage', loadReference);
         return () => {
+            cancelled = true;
             window.removeEventListener('system-store-updated', loadReference);
             window.removeEventListener('garage-updated', loadReference);
             window.removeEventListener('storage', loadReference);

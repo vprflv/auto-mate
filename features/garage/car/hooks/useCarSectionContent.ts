@@ -18,8 +18,8 @@ import type { CarSummaryInfo } from '@/features/garage/components/CarPartsCard';
 type Params = {
     car: Car;
     onUpdateCar: (car: Car) => void;
-    onDeleteRecord: (id: string) => void;
-    onDeleteCar: () => void;
+    onDeleteRecord: (id: string) => Promise<void>;
+    onDeleteCar: () => Promise<void>;
 };
 
 // Поддерживаем текущий формат { items: [] }
@@ -179,11 +179,7 @@ export function useCarSectionContent({
             action: {
                 label: 'Удалить',
                 onClick: () => {
-                    onDeleteCar();
-
-                    toast.success(
-                        `${carTitle} удалена из гаража`
-                    );
+                    void onDeleteCar().then(() => toast.success(`${carTitle} удалена из гаража`)).catch(() => {});
                 },
             },
 
@@ -204,8 +200,7 @@ export function useCarSectionContent({
             action: {
                 label: 'Удалить',
                 onClick: () => {
-                    onDeleteRecord(id);
-                    toast.success('Запись ТО удалена');
+                    void onDeleteRecord(id).then(() => toast.success('Запись ТО удалена')).catch(() => {});
                 },
             },
 

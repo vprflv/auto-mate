@@ -3,11 +3,14 @@
 import { useEffect, useState } from 'react';
 import { storage } from '@/features/admin/lib/system-store/storage';
 import type { StoredMasterModel } from '@/features/admin/lib/system-store/types';
+import type { CatalogSection } from '@/types/catalog/catalog';
+import { fluidFillMethodLabels } from '@/features/catalog/lib/fluidFillCapacities';
 import { createPartsTemplateArchive } from '../lib/partsTemplateArchive';
 
 const modelKey = (model: StoredMasterModel) => JSON.stringify([model.brandSlug, model.modelSlug]);
 const selectClass = 'rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2';
-type TemplateKind = 'filters' | 'front-brakes';
+type PartsTemplateKind = 'filters' | 'front-brakes';
+type TemplateKind = PartsTemplateKind | 'fluids';
 type TemplateAction = 'insert' | 'json' | 'archive';
 
 function filenamePart(value: string): string {
@@ -16,7 +19,11 @@ function filenamePart(value: string): string {
 
 function buildTemplate(model: StoredMasterModel, modificationIds: string[], kind: TemplateKind) {
     const brakes = kind === 'front-brakes';
-    const items = brakes ? [
+    const fluids = kind === 'fluids';
+    const items = fluids ? [
+        { name: 'Моторное масло', branch: { category: 'fluids', title: 'Моторное масло' } },
+        { name: 'Жидкость для CVT', branch: { category: 'fluids', title: 'Трансмиссия', assembly: 'Вариатор' } },
+    ] : brakes ? [
         { name: 'Колодки тормозные передние', branch: { category: 'brakes', title: 'Колодки', assembly: 'Передние' } },
         { name: 'Диск тормозной передний', branch: { category: 'brakes', title: 'Диски', assembly: 'Передние' } },
     ] : [
@@ -37,18 +44,29 @@ function buildTemplate(model: StoredMasterModel, modificationIds: string[], kind
                 .map(({ id, name, attributes }) => ({ id, name, attributes: attributes ?? {} })),
             installationsByModification: Object.fromEntries(modificationIds.map(id => [id, brakes ? [{ axle: 'front' }] : []])),
         },
-        parts: [
+        parts: fluids ? items.map(({ name, branch }) => ({
+            brand: '', article: '', name, isOem: false, fluidAnalogDetached: true, oemCrosses: [],
+            fluidSpec: '', packageVolumeLiters: null, branches: [branch],
+            fillCapacitiesByModification: Object.fromEntries(modificationIds.map(id => [
+                id, Object.fromEntries(Object.keys(fluidFillMethodLabels).map(method => [method, null])),
+            ])),
+        })) : [
             ...items.map(({ name, branch }) => ({ brand: model.brandName, article: '', name, isOem: true, oemCrosses: [], branches: [branch] })),
             { brand: '', article: '', name: first.name, isOem: false, oemCrosses: [''], branches: [first.branch] },
         ],
     }, null, 2) + '\n';
 }
 
-export function PartsImportTemplate({ disabled, onInsert }: { disabled: boolean; onInsert: (text: string) => void }) {
+export function PartsImportTemplate({ section = 'parts', disabled, onInsert }: {
+    section?: CatalogSection;
+    disabled: boolean;
+    onInsert: (text: string) => void;
+}) {
     const [models, setModels] = useState(() => storage.getState().masterModels);
     const [selectedModel, setSelectedModel] = useState('');
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
-    const [kind, setKind] = useState<TemplateKind>('filters');
+    const [partsKind, setPartsKind] = useState<PartsTemplateKind>('filters');
+    const kind = section === 'fluids' ? 'fluids' : partsKind;
     const [error, setError] = useState('');
     const selectableModels = models.filter(model => model.modifications?.length);
     const model = selectableModels.find(item => modelKey(item) === selectedModel);
@@ -128,13 +146,17 @@ export function PartsImportTemplate({ disabled, onInsert }: { disabled: boolean;
                         .map(model => <option key={modelKey(model)} value={modelKey(model)}>{model.brandName} {model.modelName}</option>)}
                 </select>
             </label>
-            <label className="grid gap-1">Шаблон
-                <select className={selectClass} value={kind} disabled={disabled}
-                    onChange={event => setKind(event.currentTarget.value === 'front-brakes' ? 'front-brakes' : 'filters')}>
-                    <option value="filters">Фильтры</option>
-                    <option value="front-brakes">Передние колодки и диски</option>
-                </select>
-            </label>
+            {section === 'fluids' ? (
+                <p className="text-[var(--text-muted)]">Шаблон · моторное масло и жидкость для CVT</p>
+            ) : (
+                <label className="grid gap-1">Шаблон
+                    <select className={selectClass} value={partsKind} disabled={disabled}
+                        onChange={event => setPartsKind(event.currentTarget.value === 'front-brakes' ? 'front-brakes' : 'filters')}>
+                        <option value="filters">Фильтры</option>
+                        <option value="front-brakes">Передние колодки и диски</option>
+                    </select>
+                </label>
+            )}
         </div>
         {model && <fieldset disabled={disabled} className="space-y-1">
             <legend className="font-medium">Модификации</legend>
@@ -165,6 +187,7 @@ export function PartsImportTemplate({ disabled, onInsert }: { disabled: boolean;
                 className="px-2 py-2 text-[var(--link)] hover:underline disabled:opacity-50">Скачать примеры ZIP</button>
         </div>
         <p className="text-[var(--text-muted)]">Общий пример подходит, когда артикулы одинаковы для всех отмеченных модификаций. В ZIP каждой модификации соответствует свой JSON.</p>
+        {kind === 'fluids' && <p className="text-[var(--text-muted)]">Укажите артикулы и известные объёмы. В fillCapacitiesByModification используйте partial для частичной замены, full для полной заправки, withFilter для замены с фильтром или unspecified, если способ неизвестен. Остальные значения оставьте пустыми (null). Для оригинала задайте isOem: true и уберите fluidAnalogDetached. Для аналога с подтверждённым OEM-кроссом укажите oemCrosses и уберите fluidAnalogDetached.</p>}
         {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
     </div>;
 }

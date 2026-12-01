@@ -3,6 +3,7 @@
 # dependencies
 /node_modules
 /.pnp
+/generated/prisma/
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -32,6 +33,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -39,3 +41,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local catalog pilot
+/data/catalog/pilot/
+/data/catalog/published/
+
+# Python bytecode
+__pycache__/

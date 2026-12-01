@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import {useCar} from "@/features/garage/car/hooks/useCar";
+import { flushGarageChanges } from '@/features/garage/add/lib/storage';
 import EditPartsForm from "@/features/garage/components/EditPartsForm";
 
 
@@ -31,13 +32,14 @@ export default function EditPartsPage() {
             <div className="max-w-2xl mx-auto px-4 py-8">
                 <EditPartsForm
                     initialParts={car.partsCatalog}
-                    onSave={(parts) => {
-                        updateCar({
-                            ...car,
-                            partsCatalog: parts,
-                            updatedAt: new Date().toISOString(),
-                        });
-                        router.push(`/garage/${id}`);
+                    onSave={async parts => {
+                        try {
+                            updateCar({ ...car, partsCatalog: parts, updatedAt: new Date().toISOString() });
+                            await flushGarageChanges();
+                            router.push(`/garage/${id}`);
+                        } catch {
+                            // Keep the form open when the server rejects the save.
+                        }
                     }}
                     onCancel={() => router.back()}
                 />

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { formatFluidVolume } from '@/features/garage/add/lib/formatFluidVolume';
 import { confirmLowerMileage } from '@/features/garage/lib/confirmLowerMileage';
-import { getGarageCars } from '@/features/garage/add/lib/storage';
+import { flushGarageChanges, getGarageCars, getServiceRecords, saveGarageCars, saveServiceRecords } from '@/features/garage/add/lib/storage';
 
 import type {
     Car,
@@ -20,10 +20,6 @@ import {
 import type {
     PartForm,
 } from '@/features/garage/add/types/serviceForm';
-
-import {
-    STORAGE_KEYS,
-} from '@/features/garage/add/lib/config/storage';
 
 import {
     syncServicePartsToCar,
@@ -70,26 +66,9 @@ export function useAddService(carId: string) {
     );
 
     useEffect(() => {
-        const data = localStorage.getItem(
-            STORAGE_KEYS.garage
-        );
-
-        if (data) {
-            const cars: Car[] = JSON.parse(data);
-
-            const found = cars.find(
-                item => item.id === carId
-            ) || null;
-
-            setCar(found);
-
-            if (found?.currentMileage !== undefined) {
-                setMileage(
-                    String(found.currentMileage)
-                );
-            }
-        }
-
+        const found = getGarageCars().find(item => item.id === carId) ?? null;
+        setCar(found);
+        if (found?.currentMileage !== undefined) setMileage(String(found.currentMileage));
         setLoading(false);
     }, [carId]);
 
@@ -173,8 +152,9 @@ export function useAddService(carId: string) {
         );
     };
 
-    const submit = (event: React.FormEvent) => {
+    const submit = async (event: React.FormEvent) => {
         event.preventDefault();
+        if (saving) return;
 
         if (!car || saving) return;
 
@@ -244,19 +224,6 @@ export function useAddService(carId: string) {
             })
         );
 
-        const updatedCar = syncServicePartsToCar(
-            carId,
-            serviceParts
-        );
-
-        if (!updatedCar) {
-            setSaving(false);
-            toast.error(
-                'Не удалось обновить автомобиль'
-            );
-            return;
-        }
-
         const newRecord: ServiceRecord = {
             id: crypto.randomUUID(),
             carId,
@@ -280,52 +247,20 @@ export function useAddService(carId: string) {
             createdAt: new Date().toISOString(),
         };
 
-        const serviceData = localStorage.getItem(
-            STORAGE_KEYS.service
-        );
-
-        const records: ServiceRecord[] = serviceData
-            ? JSON.parse(serviceData)
-            : [];
-
-        records.push(newRecord);
-
-        localStorage.setItem(
-            STORAGE_KEYS.service,
-            JSON.stringify(records)
-        );
-
-        let finalCar = updatedCar;
-
-        if (parsedMileage !== undefined) {
-            finalCar = {
-                ...updatedCar,
-                currentMileage: parsedMileage,
-                updatedAt: new Date().toISOString(),
+        let finalCar: Car;
+        try {
+            const updatedCar = syncServicePartsToCar(carId, serviceParts);
+            if (!updatedCar) throw new Error('Не удалось обновить автомобиль.');
+            finalCar = parsedMileage === undefined ? updatedCar : {
+                ...updatedCar, currentMileage: parsedMileage, updatedAt: new Date().toISOString(),
             };
-
-            const carsData = localStorage.getItem(
-                STORAGE_KEYS.garage
-            );
-
-            if (carsData) {
-                const cars: Car[] = JSON.parse(carsData);
-
-                const nextCars = cars.map(item =>
-                    item.id === carId
-                        ? finalCar
-                        : item
-                );
-
-                localStorage.setItem(
-                    STORAGE_KEYS.garage,
-                    JSON.stringify(nextCars)
-                );
-
-                window.dispatchEvent(
-                    new Event('automate:garage-updated')
-                );
-            }
+            if (finalCar !== updatedCar) saveGarageCars(getGarageCars().map(item => item.id === carId ? finalCar : item));
+            saveServiceRecords([...getServiceRecords(), newRecord]);
+            await flushGarageChanges();
+        } catch {
+            setSaving(false);
+            toast.error('Не удалось сохранить запись ТО.');
+            return;
         }
 
         // Передаём расходники и предложенное расположение

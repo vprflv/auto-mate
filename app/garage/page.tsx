@@ -1,13 +1,12 @@
 'use client';
 
 import { useGarage } from "@/features/garage/hooks/useGarage";
-import GarageHeader from "@/features/garage/components/GarageHeader";
 import GarageTitle from "@/features/garage/components/GarageTitle";
 import GarageEmpty from "@/features/garage/components/GarageEmpty";
 import CarCard from "@/features/garage/components/CarCard";
 
 export default function GaragePage() {
-    const { cars, loading, removeCar, carsLabel } = useGarage();
+    const { cars, loading, removeCar, carsLabel, carLimit } = useGarage();
 
     // Загрузка полностью адаптирована под цвета CSS-переменных
     if (loading) {
@@ -28,13 +27,13 @@ export default function GaragePage() {
 
             {/* КОНТЕНТ ГАРАЖА: Поднят на z-10 и полностью прозрачен по умолчанию */}
             <div className="relative z-10 w-full bg-transparent">
-                {/* <GarageHeader /> */}
+
 
                 <main className="max-w-5xl mx-auto px-6 py-10">
 
                     {/* Контейнер заголовка */}
                     <div className="mb-10 text-[var(--text)]">
-                        <GarageTitle carsLabel={carsLabel} />
+                        <GarageTitle carsLabel={carsLabel} carCount={cars.length} carLimit={carLimit} />
                     </div>
 
                     {cars.length === 0 ? (

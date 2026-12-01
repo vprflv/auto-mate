@@ -1,12 +1,12 @@
 // features/catalog/lib/saveToPersonalCatalog.ts
-import { Car, CarPartItem, CarParts, PartCategory } from '@/types';
+import { CarPartItem, CarParts, PartCategory } from '@/types';
 import {CatalogArticle} from "@/types/catalog/catalog";
 import {CarFluidItem, CarFluids, FluidCategory} from "@/types/oil";
 import {PartInstallation} from "@/types/partInstallation";
 import {normalizeArticle} from "@/features/admin/lib/system-store/normalizeArticle";
 
 
-const STORAGE_KEY = 'automate-garage';
+import { getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
 
 /**
  * Простое определение категории по названию узла / детали
@@ -192,14 +192,7 @@ export function saveArticleToPersonalCatalog(
 
     try {
 
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-            return { success: false, message: 'Гараж не найден' };
-        }
-
-
-
-        const cars: Car[] = JSON.parse(raw);
+        const cars = getGarageCars();
         const carIndex = cars.findIndex((c) => c.id === carId);
 
         if (carIndex === -1) {
@@ -233,7 +226,7 @@ export function saveArticleToPersonalCatalog(
             updatedAt: new Date().toISOString(),
         };
 
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(cars));
+        saveGarageCars(cars);
 
         return {
             success: true,
@@ -250,12 +243,7 @@ export function removeArticleFromPersonalCatalog(
     article: Pick<CatalogArticle, 'brand' | 'oem'>
 ): { success: boolean; message: string } {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-            return { success: false, message: 'Гараж не найден' };
-        }
-
-        const cars: Car[] = JSON.parse(raw);
+        const cars = getGarageCars();
         const carIndex = cars.findIndex((c) => c.id === carId);
 
         if (carIndex === -1) {
@@ -278,7 +266,7 @@ export function removeArticleFromPersonalCatalog(
             updatedAt: new Date().toISOString(),
         };
 
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(cars));
+        saveGarageCars(cars);
 
         return { success: true, message: 'Запчасть убрана из вашего каталога' };
     } catch (e) {
@@ -317,12 +305,7 @@ export function saveFluidToPersonalCatalog(
     article: CatalogArticle
 ): { success: boolean; message: string } {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-            return { success: false, message: 'Гараж не найден' };
-        }
-
-        const cars: Car[] = JSON.parse(raw);
+        const cars = getGarageCars();
         const carIndex = cars.findIndex((c) => c.id === carId);
 
         if (carIndex === -1) {
@@ -353,7 +336,7 @@ export function saveFluidToPersonalCatalog(
             updatedAt: new Date().toISOString(),
         };
 
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(cars));
+        saveGarageCars(cars);
 
         return {
             success: true,
@@ -370,12 +353,7 @@ export function removeFluidFromPersonalCatalog(
     oem: string
 ): { success: boolean; message: string } {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-            return { success: false, message: 'Гараж не найден' };
-        }
-
-        const cars: Car[] = JSON.parse(raw);
+        const cars = getGarageCars();
         const carIndex = cars.findIndex((c) => c.id === carId);
 
         if (carIndex === -1) {
@@ -398,7 +376,7 @@ export function removeFluidFromPersonalCatalog(
             updatedAt: new Date().toISOString(),
         };
 
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(cars));
+        saveGarageCars(cars);
 
         return { success: true, message: 'Жидкость убрана из вашего каталога' };
     } catch (e) {

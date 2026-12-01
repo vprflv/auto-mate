@@ -1,11 +1,13 @@
 import { storage } from '../storage';
 import { FLUID_CATALOG_CATEGORY } from '@/features/catalog/lib/catalogSections';
-import { getNodeFillCapacity } from '@/features/catalog/lib/fluidFillCapacities';
+import { compactFluidFillAmounts, isValidFluidLiters, nodeFillAmountsByModification } from '@/features/catalog/lib/fluidFillCapacities';
+import { catalogBranchAllowsModification } from '@/features/catalog/lib/catalogBranchApplicability';
+import type { FluidFillAmounts, FluidFillMethod } from '@/types/oil';
 
-export function saveFluidFillCapacity(
+export function saveFluidFillCapacities(
     nodeId: string,
     modificationId: string,
-    value: string,
+    values: Record<FluidFillMethod, string>,
 ): void {
     const state = storage.getState();
     const node = state.catalogNodes.find(item => item.id === nodeId && item.category === FLUID_CATALOG_CATEGORY);
@@ -16,22 +18,25 @@ export function saveFluidFillCapacity(
     );
     const modifications = currentModel?.modifications ?? [];
     const modification = modifications.find(item => item.id === modificationId);
-    if (!modification) throw new Error('Модификация больше не найдена.');
-
-    const liters = value ? Number(value.replace(',', '.')) : null;
-    if (liters !== null && (!/^\d+(?:[.,]\d{1,3})?$/.test(value) || !Number.isFinite(liters) || liters <= 0)) {
-        throw new Error('Укажите объём больше нуля, до трёх знаков после запятой.');
+    if (!modification || !catalogBranchAllowsModification(node, modification.id)) {
+        throw new Error('Модификация недоступна для этой ветки.');
     }
 
-    const previousCapacities = node.fillCapacitiesByModification ?? Object.fromEntries(
-        modifications.flatMap(item => {
-            const liters = getNodeFillCapacity(node, item);
-            return liters === undefined ? [] : [[item.id, liters] as const];
-        })
-    );
-    const capacities = { ...previousCapacities };
-    if (liters === null) delete capacities[modification.id];
-    else capacities[modification.id] = liters;
+    const amounts: FluidFillAmounts = {};
+    for (const [method, raw] of Object.entries(values) as [FluidFillMethod, string][]) {
+        const value = raw.trim();
+        if (!value) continue;
+        const liters = Number(value.replace(',', '.'));
+        if (!/^\d+(?:[.,]\d{1,3})?$/.test(value) || !isValidFluidLiters(liters)) {
+            throw new Error('Укажите объём больше нуля, до трёх знаков после запятой.');
+        }
+        amounts[method] = liters;
+    }
+
+    const capacities = { ...nodeFillAmountsByModification(node, modifications) };
+    const amount = compactFluidFillAmounts(amounts);
+    if (amount === undefined) delete capacities[modification.id];
+    else capacities[modification.id] = amount;
 
     node.fillCapacitiesByModification = capacities;
     storage.saveState(state);

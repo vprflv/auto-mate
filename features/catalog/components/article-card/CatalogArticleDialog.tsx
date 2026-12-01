@@ -4,15 +4,17 @@ import { useId, type RefObject } from 'react';
 import type { CatalogArticle } from '@/types/catalog/catalog';
 import { catalogProductKey, normalizeArticle } from '@/features/admin/lib/system-store/normalizeArticle';
 import { CopyNumberButton } from './CopyNumberButton';
+import { BuyPartAction } from '@/features/price/components/BuyPartAction';
 
 type Props = {
     dialogRef: RefObject<HTMLDialogElement | null>;
     article: CatalogArticle;
+    carId: string;
     catalogArticles: readonly CatalogArticle[];
     onClose: () => void;
 };
 
-export function CatalogArticleDialog({ dialogRef, article, catalogArticles, onClose }: Props) {
+export function CatalogArticleDialog({ dialogRef, article, carId, catalogArticles, onClose }: Props) {
     const titleId = useId();
     const groups = catalogArticles.filter(group =>
         group.id === article.id || group.variants?.some(variant => variant.id === article.id)
@@ -95,6 +97,7 @@ export function CatalogArticleDialog({ dialogRef, article, catalogArticles, onCl
                                     {variant.brand && <span className="font-medium">{variant.brand}</span>}
                                     <span className="break-all font-mono">{variant.oem}</span>
                                     <CopyNumberButton value={variant.oem} />
+                                    <BuyPartAction carId={carId} name={variant.name} brand={variant.brand} article={variant.oem} compact />
                                 </li>
                             ))}
                         </ul>

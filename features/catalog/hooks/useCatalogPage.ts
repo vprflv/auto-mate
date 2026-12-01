@@ -11,7 +11,7 @@ import {
     saveFluidToPersonalCatalog,
 } from '@/features/catalog/lib/saveToPersonalCatalog';
 import { catalogReviewVersion } from '@/features/catalog/lib/catalogVehicleSelection';
-import { getGarageCars } from '@/features/garage/add/lib/storage';
+import { flushGarageChanges, getGarageCars } from '@/features/garage/add/lib/storage';
 import { CarPartItem,  } from '@/types';
 import type { CatalogArticle, CatalogSection } from '@/types/catalog/catalog';
 import { findCatalogNode, findNodePath } from '@/features/catalog/lib/findNodeName';
@@ -173,7 +173,7 @@ export function useCatalogPage(carId: string, section: CatalogSection) {
             )
             : personalParts.some(item => matchesPersonalPart(item, article));
 
-    const addToPersonal = (article: CatalogArticle) => {
+    const addToPersonal = async (article: CatalogArticle) => {
         if (!catalog) return;
 
         if (isFluidArticle(article)) {
@@ -183,8 +183,13 @@ export function useCatalogPage(carId: string, section: CatalogSection) {
             );
 
             if (result.success) {
-                setPersonalFluids(getPersonalFluids(carId));
-                toast.success(result.message);
+                try {
+                    await flushGarageChanges();
+                    setPersonalFluids(getPersonalFluids(carId));
+                    toast.success(result.message);
+                } catch {
+                    // The garage store displays the save error.
+                }
             } else {
                 toast.error(result.message);
             }

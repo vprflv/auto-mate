@@ -10,6 +10,7 @@ import type {
 } from '@/types/partInstallation';
 
 import { storage } from '../storage';
+import { ensureModerationQuota, ModerationLimitError, showModerationLimit } from '../moderationQuota';
 import { normalizeSlug, normalizeOem } from '../utils';
 
 import {
@@ -144,6 +145,7 @@ export function addUserPart(params: AddUserPartParams) {
         .toLowerCase();
 
     const cleanName = rawName.toLowerCase();
+    const submittedBrand = params.partBrand?.trim() || (hasValidOem ? 'OEM' : 'Не указан');
 
     const checkSpecsMatch = (
         ticketTransmission: string,
@@ -318,10 +320,8 @@ export function addUserPart(params: AddUserPartParams) {
             return false;
         }
 
-        if (
-            (item.partBrand || '').trim().toLowerCase() !==
-            cleanBrand
-        ) {
+        const ticketBrand = (item.partBrand || '').trim().toLowerCase();
+        if (ticketBrand !== cleanBrand && ticketBrand !== submittedBrand.toLowerCase()) {
             return false;
         }
 
@@ -394,6 +394,14 @@ export function addUserPart(params: AddUserPartParams) {
         return;
     }
 
+    try {
+        ensureModerationQuota('part');
+    } catch (error) {
+        if (!(error instanceof ModerationLimitError)) throw error;
+        showModerationLimit();
+        return;
+    }
+
     const partTicket: InboxItem = {
         id: `inbox_part_${crypto.randomUUID()}`,
         type: 'part',
@@ -433,9 +441,7 @@ export function addUserPart(params: AddUserPartParams) {
 
         nodeTitle: rawName,
 
-        partBrand:
-            params.partBrand ||
-            (hasValidOem ? 'OEM' : 'Не указан'),
+        partBrand: submittedBrand,
 
         partArticle: hasValidOem
             ? params.partArticle?.trim() || canonicalOem

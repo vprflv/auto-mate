@@ -1,5 +1,6 @@
 'use client';
 
+import { effectiveCatalogModels, loadPublishedCatalogIndex } from '@/features/catalog/lib/publishedCatalogClient';
 import { catalogReviewVersion } from '@/features/catalog/lib/catalogVehicleSelection';
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
@@ -8,6 +9,7 @@ import { useParams, useRouter } from 'next/navigation';
 import type { Car } from '@/types';
 import { confirmLowerMileage } from '@/features/garage/lib/confirmLowerMileage';
 import {
+    flushGarageChanges,
     getGarageCars,
     saveGarageCars,
 } from '@/features/garage/add/lib/storage';
@@ -145,7 +147,7 @@ export function useEditCar() {
         updateField(name as EditCarField, value);
     };
 
-    const handleSave = (event: FormEvent<HTMLFormElement>) => {
+    const handleSave = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
         if (!car || saving) return;
@@ -212,7 +214,8 @@ export function useEditCar() {
                 updatedAt: new Date().toISOString(),
             };
 
-            const { masterModels } = storage.getState();
+            await loadPublishedCatalogIndex();
+            const masterModels = effectiveCatalogModels(storage.getState().masterModels);
             const keepsApprovedLink = Boolean(existingCar.catalogModificationId) &&
                 existingCar.catalogModificationId === candidate.catalogModificationId &&
                 existingCar.catalogBrandSlug === candidate.catalogBrandSlug &&
@@ -236,6 +239,7 @@ export function useEditCar() {
                 )
             );
 
+            await flushGarageChanges();
             setCar(updatedCar);
 
             try {
@@ -248,6 +252,7 @@ export function useEditCar() {
                         engine: updatedCar.engine ?? '',
                         carSpecs: getCarReviewSpecs(updatedCar),
                     });
+                    await flushGarageChanges();
                 }
             } catch {
                 setError(

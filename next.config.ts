@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingExcludes: {
+    '/*': ['./data/catalog/pilot/**/*', './data/catalog/published/**/*', './scripts/__pycache__/**/*', './.env*'],
+  },
   outputFileTracingIncludes: {
     "/api/catalog/parts/preview": ["./scripts/preview_parts_import.py"],
     "/api/vin/decode": [
