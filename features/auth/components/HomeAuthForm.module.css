@@ -1,0 +1,102 @@
+:global(html[data-theme='light']) .layout {
+    min-height: auto;
+    padding: clamp(24px, 6vh, 60px) 16px 48px;
+}
+
+:global(html[data-theme='light']) .panel {
+    padding: clamp(20px, 5vw, 32px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: 0 10px 32px rgb(23 37 45 / 6%);
+}
+
+:global(html[data-theme='light']) .heading {
+    margin-bottom: 24px;
+}
+
+:global(html[data-theme='light']) .heading h1 {
+    margin-bottom: 8px;
+    font-size: 2.5rem;
+    line-height: 1.1;
+    filter: none;
+}
+
+:global(html[data-theme='light']) .heading p {
+    margin-bottom: 0;
+    font-size: 1rem;
+}
+
+:global(html[data-theme='light']) .modePicker {
+    margin-bottom: 24px;
+    border-color: var(--border);
+    border-radius: 12px;
+    background: var(--bg-elevated);
+    backdrop-filter: none;
+}
+
+:global(html[data-theme='light']) .modeButton {
+    min-height: 44px;
+    padding: 8px;
+    border-radius: 8px;
+    color: var(--text-muted);
+}
+
+:global(html[data-theme='light']) .modeButton:hover {
+    color: var(--text);
+}
+
+:global(html[data-theme='light']) .modeButton[aria-pressed='true'] {
+    background: var(--card);
+    color: var(--link);
+    box-shadow: 0 1px 3px rgb(23 37 45 / 12%);
+}
+
+:global(html[data-theme='light']) .field {
+    min-height: 48px;
+    padding: 10px 14px;
+    border-color: var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    backdrop-filter: none;
+}
+
+:global(html[data-theme='light']) .passwordField {
+    padding-inline-end: 48px;
+}
+
+:global(html[data-theme='light']) .field:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+:global(html[data-theme='light']) .field[aria-invalid='true'] {
+    border-color: var(--danger);
+}
+
+:global(html[data-theme='light']) .passwordToggle {
+    right: 6px;
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 8px;
+}
+
+:global(html[data-theme='light']) .passwordToggle:hover {
+    background: var(--bg-elevated);
+    color: var(--link);
+}
+
+:global(html[data-theme='light']) .submit {
+    min-height: 48px;
+    padding-block: 10px;
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+:global(html[data-theme='light']) .guest {
+    border-color: var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+}

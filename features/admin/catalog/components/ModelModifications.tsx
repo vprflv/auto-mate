@@ -38,7 +38,7 @@ const attributeLabels: Record<string, string> = {
 };
 
 export function ModelModifications({ model, selectedModificationIds, isPending, onSelectModification, onReset }: Props) {
-    const modelPath = `/admin/catalog/${encodeURIComponent(model.brandSlug)}/${encodeURIComponent(model.modelSlug)}`;
+    const modelPath = `/wrkspacr/catalog/${encodeURIComponent(model.brandSlug)}/${encodeURIComponent(model.modelSlug)}`;
     const partsPath = (id: string) => `${modelPath}?pickPartsFor=${encodeURIComponent(id)}`;
     const [editingModification, setEditingModification] = React.useState<CatalogModification | null>(null);
     const [mergeSource, setMergeSource] = React.useState<CatalogModification | null>(null);
@@ -231,13 +231,6 @@ export function ModelModifications({ model, selectedModificationIds, isPending, 
                                 ) : (
                                     <p className="text-xs text-[var(--text-dim)]">
                                         Характеристики не указаны
-                                    </p>
-                                )}
-
-                                {modification.registeredCount > 0 && (
-                                    <p className="border-t border-[var(--border)]/30 pt-2 text-[11px] text-[var(--text-muted)]">
-                                        Автомобилей в гаражах:{' '}
-                                        {modification.registeredCount}
                                     </p>
                                 )}
                             </div>

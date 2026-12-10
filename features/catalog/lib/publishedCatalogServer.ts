@@ -7,8 +7,8 @@ import type { CarCatalogPreference } from '@/types';
 import type { CatalogSection } from '@/types/catalog/catalog';
 import { publishedCatalogKey, type CatalogContent, type PublishedModel } from './publishedCatalogTypes';
 
-const root = resolve(process.env.AUTO_MATE_CATALOG_DIR || join(process.cwd(), 'data', 'catalog', 'published'));
-const manifestPath = join(root, 'current.json');
+export const publishedCatalogRoot = resolve(process.env.AUTO_MATE_CATALOG_DIR || join(process.cwd(), 'data', 'catalog', 'published'));
+const archiveRoot = resolve(process.cwd(), 'data', 'catalog', 'archive');
 const decompress = promisify(gunzip);
 const revisionPattern = /^[a-f0-9]{32}$/;
 const brandPattern = /^[a-zа-я0-9]+(?:-[a-zа-я0-9]+)*$/;
@@ -25,14 +25,14 @@ type Release = {
     loadingSections: Map<string, Promise<SectionData>>;
     sectionBytes: number;
 };
-let cache: { modified: bigint; data: Promise<Release> } | undefined;
+const releaseCache = new Map<string, { modified: bigint; data: Promise<Release> }>();
 
 async function readCatalogFile(file: string, compression?: 'gzip'): Promise<Buffer> {
     const raw = await readFile(compression === 'gzip' ? file + '.gz' : file);
     return compression === 'gzip' ? decompress(raw) : raw;
 }
 
-async function loadRelease(): Promise<Release> {
+async function loadRelease(directoryRoot: string, manifestPath: string): Promise<Release> {
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
         schemaVersion: number; revision: string; brands: string[]; compression?: 'gzip';
     };
@@ -41,7 +41,7 @@ async function loadRelease(): Promise<Release> {
         !Array.isArray(manifest.brands) || !manifest.brands.every(brand => typeof brand === 'string' && brandPattern.test(brand))) {
         throw new Error('Invalid catalog manifest');
     }
-    const directory = join(root, 'versions', manifest.revision);
+    const directory = join(directoryRoot, 'versions', manifest.revision);
     const models = (await Promise.all(manifest.brands.map(async brand => {
         const bytes = await readCatalogFile(join(directory, 'brands', brand + '.json'), manifest.compression);
         const index = JSON.parse(bytes.toString('utf8')) as { masterModels: PublishedModel[] };
@@ -53,7 +53,8 @@ async function loadRelease(): Promise<Release> {
         sections: new Map(), loadingSections: new Map(), sectionBytes: 0 };
 }
 
-export async function getPublishedCatalog(): Promise<Release | undefined> {
+async function getCatalogRelease(directoryRoot: string): Promise<Release | undefined> {
+    const manifestPath = join(directoryRoot, 'current.json');
     let modified: bigint;
     try {
         modified = (await stat(manifestPath, { bigint: true })).mtimeNs;
@@ -61,15 +62,24 @@ export async function getPublishedCatalog(): Promise<Release | undefined> {
         if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return undefined;
         throw error;
     }
-    if (cache?.modified === modified) return cache.data;
-    const entry = { modified, data: loadRelease() };
-    cache = entry;
+    const cached = releaseCache.get(directoryRoot);
+    if (cached?.modified === modified) return cached.data;
+    const entry = { modified, data: loadRelease(directoryRoot, manifestPath) };
+    releaseCache.set(directoryRoot, entry);
     try {
         return await entry.data;
     } catch (error) {
-        if (cache === entry) cache = undefined;
+        if (releaseCache.get(directoryRoot) === entry) releaseCache.delete(directoryRoot);
         throw error;
     }
+}
+
+export function getPublishedCatalog() {
+    return getCatalogRelease(publishedCatalogRoot);
+}
+
+export function getCatalogArchive() {
+    return getCatalogRelease(archiveRoot);
 }
 
 export function publishedCatalogFileKey(preference: CarCatalogPreference) {

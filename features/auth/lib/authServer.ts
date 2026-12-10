@@ -1,17 +1,74 @@
 import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { after } from 'next/server';
+import { brand } from '@/features/lib/brand';
+import { getPasswordResetSender, resetPasswordTokenLifetime } from './passwordResetMail';
 import { prismaAdapter } from '@better-auth/prisma-adapter';
 import { getDatabase } from './database';
-import { minPasswordLength } from './passwordPolicy';
+import { getNewPasswordError, maxPasswordLength, minPasswordLength, requiredPasswordSymbolMessage } from './passwordPolicy';
 
 function createAuth(databaseUrl: string, baseURL: string, secret: string) {
     const db = getDatabase(databaseUrl);
+    const sendResetLink = getPasswordResetSender(baseURL);
+    const isBlocked = async (id: string) => Boolean((await db.user.findUnique({
+        where: { id }, select: { blockedAt: true },
+    }))?.blockedAt);
+    const blockedAccountError = () => APIError.from('FORBIDDEN', {
+        code: 'ACCOUNT_BLOCKED', message: 'Аккаунт заблокирован.',
+    });
 
     return betterAuth({
-        appName: 'Auto-Mate',
+        appName: brand.name,
         baseURL,
         secret,
         database: prismaAdapter(db, { provider: 'postgresql', transaction: true }),
-        emailAndPassword: { enabled: true, minPasswordLength },
+        databaseHooks: {
+            session: {
+                create: {
+                    async before(session) {
+                        if (await isBlocked(session.userId)) throw blockedAccountError();
+                    },
+                    async after(session) {
+                        // A block can commit while sign-in is creating its session.
+                        if (await isBlocked(session.userId)) {
+                            await db.session.deleteMany({ where: { id: session.id } });
+                            throw blockedAccountError();
+                        }
+                    },
+                },
+            },
+        },
+        emailAndPassword: {
+            enabled: true,
+            minPasswordLength,
+            maxPasswordLength,
+            resetPasswordTokenExpiresIn: resetPasswordTokenLifetime,
+            revokeSessionsOnPasswordReset: true,
+            sendResetPassword: sendResetLink ? async ({ user, url }) => {
+                after(async () => {
+                    try {
+                        await sendResetLink(user.email, url);
+                    } catch {
+                        console.error('Не удалось отправить письмо для сброса пароля.');
+                    }
+                });
+            } : undefined,
+        },
+        hooks: {
+            before: createAuthMiddleware(async context => {
+                const password = context.path === '/sign-up/email' ? context.body?.password
+                    : context.path === '/reset-password' ? context.body?.newPassword : undefined;
+                if (typeof password !== 'string') return;
+                const message = getNewPasswordError(password);
+                if (!message) return;
+                const length = password.length;
+                const code = length < minPasswordLength ? 'PASSWORD_TOO_SHORT'
+                    : length > maxPasswordLength ? 'PASSWORD_TOO_LONG'
+                        : message === requiredPasswordSymbolMessage ? 'PASSWORD_SYMBOL_REQUIRED'
+                            : 'PASSWORD_TOO_PREDICTABLE';
+                throw new APIError('BAD_REQUEST', { code, message });
+            }),
+        },
     });
 }
 

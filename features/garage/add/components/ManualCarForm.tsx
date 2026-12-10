@@ -11,6 +11,7 @@ import { CarVinField } from './CarVinField';
 import { CarCatalogFields } from './CarCatalogFields';
 import { CarBasicsFields } from './CarBasicsFields';
 import { CarSpecificationFields } from './CarSpecificationFields';
+import styles from './AddCar.module.css';
 
 interface Props {
     form: ManualCarFormValues;
@@ -25,6 +26,7 @@ interface Props {
         value: string
     ) => void;
 
+    onIdentifierChange: (value: string) => void;
     onFrameCommit: () => boolean;
     onSubmit: () => void;
     onCancel: () => void;
@@ -51,6 +53,7 @@ export default function ManualCarForm({
                                           isDecoding,
                                           vinMatchOptions,
                                           onChange,
+                                          onIdentifierChange,
                                           onFrameCommit,
                                           onSubmit,
                                           onCancel
@@ -65,8 +68,8 @@ export default function ManualCarForm({
         .filter(([key]) => !form[key]?.trim())
         .map(([, label]) => label);
     const hasVin = Boolean(form.vin.trim());
-    const hasFrame = Boolean(form.frameNumber.trim());
-    const missing = hasVin || hasFrame ? missingFields : ['VIN или номер кузова', ...missingFields];
+    const identifier = form.vin || form.frameNumber;
+    const missing = identifier ? missingFields : ['VIN или номер кузова', ...missingFields];
 
     const handleSubmit = (
         event: FormEvent<HTMLFormElement>
@@ -84,7 +87,7 @@ export default function ManualCarForm({
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className={`${styles.manual} space-y-6`}>
             <AlertDialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
                 <AlertDialog.Portal>
                     <AlertDialog.Overlay className="fixed inset-0 z-[300] bg-black/60 backdrop-blur-sm" />
@@ -107,19 +110,19 @@ export default function ManualCarForm({
                 </AlertDialog.Portal>
             </AlertDialog.Root>
 
-            {(hasVin || !hasFrame) && (
-                <CarVinField value={form.vin} onChange={value => onChange('vin', value)} />
-            )}
-            {(hasFrame || !hasVin) && (
-                <CarVinField frame value={form.frameNumber} onChange={value => onChange('frameNumber', value)} onBlur={onFrameCommit} />
-            )}
+            <CarVinField
+                mode="combined"
+                value={identifier}
+                onChange={onIdentifierChange}
+                onBlur={onFrameCommit}
+            />
 
             {hasVin && correctedVin === form.vin && (
                 <p role="status" className="text-sm text-[var(--text-muted)]">Проверьте исправленный VIN · {correctedVin}</p>
             )}
 
             {isDecoding && (
-                <p role="status" className="text-sm text-[var(--text-muted)]">Проверяем VIN…</p>
+                <p role="status" className="text-sm text-[var(--text-muted)]">Проверяем номер…</p>
             )}
 
             {vinMatchOptions}
@@ -131,7 +134,7 @@ export default function ManualCarForm({
             )}
 
             <fieldset disabled={isDecoding} className="min-w-0 space-y-6">
-                <CarCatalogFields selection={selection} fromVinMatch={fromVinMatch} />
+                <CarCatalogFields selection={selection} fromVinMatch={fromVinMatch} styledSelects selectsDisabled={isDecoding} />
 
                 <CarBasicsFields
                     form={form}
@@ -139,7 +142,7 @@ export default function ManualCarForm({
                 />
 
                 <fieldset disabled={!!form.catalogModificationId} className="min-w-0">
-                    <CarSpecificationFields form={form} onChange={onChange} />
+                    <CarSpecificationFields form={form} onChange={onChange} styledSelects selectsDisabled={isDecoding || !!form.catalogModificationId} />
                 </fieldset>
             </fieldset>
 
@@ -154,7 +157,7 @@ export default function ManualCarForm({
                 </div>
             )}
 
-            <div className="flex gap-4">
+            <div className={`${styles.formActions} flex gap-4`}>
                 <button
                     type="submit"
                     disabled={!selection.loaded || isDecoding}

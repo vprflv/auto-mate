@@ -165,7 +165,7 @@ export function useNodeCatalog(
     };
 
     const modelPath =
-        `/admin/catalog/${encodeURIComponent(brandSlug)}` +
+        `/wrkspacr/catalog/${encodeURIComponent(brandSlug)}` +
         `/${encodeURIComponent(modelSlug)}`;
 
     const nodePath =

@@ -1,0 +1,60 @@
+:global(html[data-theme='light']) .main {
+    padding-block: 36px;
+}
+
+:global(html[data-theme='light']) .heading {
+    margin-bottom: 24px;
+}
+
+:global(html[data-theme='light']) .heading > div {
+    margin-bottom: 0;
+}
+
+:global(html[data-theme='light']) .heading h1 {
+    font-size: clamp(2.25rem, 5vw, 3rem);
+    line-height: 1.1;
+}
+
+:global(html[data-theme='light']) .heading > div > a,
+:global(html[data-theme='light']) .empty a {
+    border-radius: 10px;
+    padding-inline: 16px;
+}
+
+:global(html[data-theme='light']) .heading > div > a {
+    align-self: flex-start;
+}
+
+:global(html[data-theme='light']) .emptyHeading > div > a {
+    display: none;
+}
+
+:global(html[data-theme='light']) .empty > div {
+    padding: 32px 18px;
+    background: var(--card);
+    border-color: var(--border);
+    border-radius: 16px;
+    backdrop-filter: none;
+}
+
+:global(html[data-theme='light']) .empty p {
+    margin-bottom: 16px;
+}
+
+:global(html[data-theme='light']) .grid {
+    gap: 16px;
+}
+
+@media (max-width: 640px) {
+    :global(html[data-theme='light']) .main {
+        padding: 24px 16px;
+    }
+
+    :global(html[data-theme='light']) .heading {
+        margin-bottom: 20px;
+    }
+
+    :global(html[data-theme='light']) .empty > div {
+        padding-block: 24px;
+    }
+}

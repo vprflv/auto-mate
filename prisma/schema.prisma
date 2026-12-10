@@ -7,6 +7,19 @@ datasource db {
   provider = "postgresql"
 }
 
+model ModeratedCatalogModification {
+  id         String @id
+  brandSlug  String
+  brandName  String
+  modelSlug  String
+  modelName  String
+  years      String
+  name       String
+  attributes Json
+
+  @@map("moderated_catalog_modifications")
+}
+
 model VinLookupQuota {
   key       String   @id
   count     Int
@@ -28,6 +41,7 @@ model User {
   accounts       Account[]
   cars           Car[]
   garageRevision Int       @default(0)
+  blockedAt      DateTime?
 
   @@map("users")
 }
@@ -95,9 +109,11 @@ model Car {
   addedAt        DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   serviceRecords ServiceRecord[]
+  catalogReviewRequestedAt DateTime? @default(now())
   data           Json            @default("{}")
 
   @@index([userId])
+  @@index([catalogReviewRequestedAt, id])
   @@map("cars")
 }
 

@@ -1,3 +1,4 @@
+import { saveCatalogModel } from '@/features/admin/catalog/lib/saveCatalogModel';
 import {
     carCatalogYearApprovalVersion,
     modificationValues,
@@ -60,10 +61,11 @@ function attributesKey(
 }
 
 export function createCatalogModification(
-    input: CreateModificationInput
-): CatalogModification {
+    input: CreateModificationInput,
+    newModificationId: string,
+): Promise<CatalogModification> {
     assertRequiredModificationAttributes(input.attributes);
-    return saveCatalogModification(input);
+    return saveCatalogModification(input, undefined, newModificationId);
 }
 
 export function assertRequiredModificationAttributes(
@@ -76,7 +78,7 @@ export function assertRequiredModificationAttributes(
 
 export function updateCatalogModification(
     input: UpdateModificationInput
-): CatalogModification {
+): Promise<CatalogModification> {
     return saveCatalogModification(input, input.modificationId);
 }
 
@@ -181,10 +183,11 @@ export function deleteCatalogModification({
     storage.saveState(state);
 }
 
-function saveCatalogModification(
+async function saveCatalogModification(
     input: CreateModificationInput,
-    modificationId?: string
-): CatalogModification {
+    modificationId?: string,
+    newModificationId?: string,
+): Promise<CatalogModification> {
     const state = storage.getState();
 
     const model = state.masterModels.find(
@@ -260,7 +263,7 @@ function saveCatalogModification(
     const modification: CatalogModification = existing
         ? { ...existing, name, attributes, vinRules: vinRules ?? existing.vinRules, frameRules: frameRules ?? existing.frameRules }
         : {
-            id: `mod_${crypto.randomUUID()}`,
+            id: newModificationId ?? `mod_${crypto.randomUUID()}`,
             name,
             attributes,
             vinRules,
@@ -268,6 +271,8 @@ function saveCatalogModification(
             registeredCount: 0,
         };
 
+    await saveCatalogModel({ ...model, modifications: [modification] });
+    const latest = storage.getState();
     const garageCars = existing ? getGarageCars() : [];
     const updatedCars = garageCars.map(car => {
         const identity = resolveCarCatalogIdentity(car, state.masterModels);
@@ -288,26 +293,23 @@ function saveCatalogModification(
     });
 
     storage.saveState({
-        ...state,
-        masterModels: state.masterModels.map(item =>
-            item === model
-                ? {
-                    ...item,
-                    modifications: existing
-                        ? modifications.map(current =>
-                            current.id === existing.id ? modification : current
-                        )
-                        : [...modifications, modification],
-                }
-                : item
-        ),
+        ...latest,
+        masterModels: latest.masterModels.map(item => {
+            if (item.brandSlug !== model.brandSlug || item.modelSlug !== model.modelSlug) return item;
+            return {
+                ...item,
+                modifications: item.modifications.some(current => current.id === modification.id)
+                    ? item.modifications.map(current => current.id === modification.id ? modification : current)
+                    : [...item.modifications, modification],
+            };
+        }),
     });
 
     if (updatedCars.some((car, index) => car !== garageCars[index])) {
         try {
             saveGarageCars(updatedCars);
         } catch (error) {
-            storage.saveState(state);
+            storage.saveState(latest);
             throw error;
         }
     }

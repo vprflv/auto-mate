@@ -10,6 +10,8 @@ import { formatTransmission } from '../lib/config/robotTransmission';
 
 interface Props {
     form: ManualCarForm;
+    styledSelects?: boolean;
+    selectsDisabled?: boolean;
     onChange: (
         field: keyof ManualCarForm,
         value: string
@@ -35,6 +37,8 @@ const choiceFields: {
 export function CarSpecificationFields({
                                            form,
                                            onChange,
+                                           styledSelects,
+                                           selectsDisabled,
                                        }: Props) {
     const options = useCarSpecificationOptions(form);
 
@@ -54,7 +58,7 @@ export function CarSpecificationFields({
 
     const inputClassName =
         'w-full rounded-xl border border-[var(--border)] ' +
-        'bg-[var(--card)] px-4 py-3 text-sm text-[var(--text)] ' +
+        'bg-[var(--card)] px-4 py-3 text-[var(--text)] ' +
         'outline-none transition-colors focus:border-[var(--link)]';
 
     return (
@@ -86,6 +90,8 @@ export function CarSpecificationFields({
                     return (
                         <CatalogChoiceField
                             key={field.key}
+                            styledSelect={styledSelects}
+                            disabled={selectsDisabled}
                             label={field.label}
                             options={values.map(option => ({
                                 value: option,
@@ -114,7 +120,7 @@ export function CarSpecificationFields({
                 })}
 
                 <label className="block space-y-2">
-                    <span className="text-xs font-medium text-[var(--text-muted)]">
+                    <span className="block text-sm font-medium text-[var(--text)]">
                         Объём двигателя, л
                     </span>
 
@@ -122,14 +128,8 @@ export function CarSpecificationFields({
                         type="text"
                         inputMode="decimal"
                         value={form.displacementL}
-                        onChange={event => {
-                            const value = event.target.value;
-
-                            if (!/[-−–—﹣－]/.test(value)) {
-                                onChange('displacementL', value);
-                            }
-                        }}
-                        placeholder="Например, 2.0"
+                        onChange={event => onChange('displacementL', event.target.value)}
+                        placeholder="Например, 1,6"
                         className={inputClassName}
                     />
                 </label>

@@ -9,6 +9,7 @@ interface Props {
     description: string;
     children: ReactElement;
     content?: ReactNode;
+    icon?: ReactNode;
     onOpen?: () => void;
     confirmLabel?: string;
 
@@ -21,6 +22,7 @@ export function ConfirmDeleteDialog({
                                         description,
                                         children,
                                         content,
+                                        icon = <Trash2 className="h-6 w-6" aria-hidden="true" />,
                                         onOpen,
                                         confirmLabel = 'Удалить',
                                         onConfirm
@@ -44,7 +46,7 @@ export function ConfirmDeleteDialog({
 
                 <AlertDialog.Content className="fixed left-1/2 top-1/2 z-[301] max-h-[90vh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl focus:outline-none">
                     <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-500">
-                        <Trash2 className="h-6 w-6" />
+                        {icon}
                     </div>
 
                     <AlertDialog.Title className="break-words text-lg font-bold text-[var(--text)]">

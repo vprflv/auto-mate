@@ -2,19 +2,21 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { ManualCarForm } from '@/types';
+import { toast } from 'sonner';
+import type { Car, ManualCarForm } from '@/types';
 import {
     createEmptyManualForm,
     getManualFormError,
+    isEngineDisplacementInput,
     mapManualFormToCar
 } from "@/features/garage/add/lib/manualForm";
 import { findCatalogVinMatches, findCatalogVinSuggestions, hasCatalogVinException, type CatalogVinMatch } from '@/features/garage/add/lib/catalogVinRules';
 import { isUsableCatalogModel, isUsableCatalogModification } from '@/features/garage/add/lib/catalogDecoderRecords';
 import { getIdentifierCyrillicWarning, isValidVin, normalizeIdentifierLetters, normalizeVin } from "@/features/garage/add/lib/config/vin";
 import { getBelgeeS50TransmissionChoices, getGeelyEmgrandSs11VinMatches, isBelgeeS50SharedVin, isGeelyEmgrandSs11Model } from '@/features/garage/add/lib/belgeeS50Vin';
-import { addCarToGarage, flushGarageChanges, getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
+import { addCarToGarage, flushGarageChanges } from '@/features/garage/add/lib/storage';
 import { captureInitialPartCategories } from '@/features/garage/lib/getCategories';
-import { findCatalogFrameMatches, getFrameCode, normalizeFrameNumber, splitVehicleIdentifier } from '../lib/catalogFrameRules';
+import { findCatalogFrameMatches, getFrameCode, isCompactFrameCandidate, normalizeFrameNumber, splitVehicleIdentifier } from '../lib/catalogFrameRules';
 import { getLocalVinVersionHint, type VinVersionHint } from '../lib/vinVersionHint';
 import { accountLookupLimit, guestLookupLimit, lookupLimitMessage, lookupWindowMs } from '../lib/lookupPolicy';
 import { consumeBrowserQuota } from '@/features/garage/lib/browserQuota';
@@ -26,12 +28,14 @@ class IdentifierLookupLimitError extends Error {}
 import { systemStore } from '@/features/admin/lib/systemStore';
 import type { StoredMasterModel } from '@/features/admin/lib/system-store/types';
 import { getCarReviewSpecs } from '@/features/admin/lib/system-store/carCatalogReview';
-import { effectiveCatalogModels, hasPublishedModification, loadPublishedCatalogIndex, lookupPublishedFrame, matchPublishedFrame } from '@/features/catalog/lib/publishedCatalogClient';
-import { catalogPreferenceFor } from '@/features/catalog/lib/catalogVehicleSelection';
+import { effectiveCatalogModels, hasPublishedModification, loadPublishedCatalogIndex, loadVehicleCatalogIndex, lookupPublishedFrame, matchPublishedFrame } from '@/features/catalog/lib/publishedCatalogClient';
+import { storedCatalogTarget, type ArchiveCatalogMatch } from '@/features/catalog/lib/publishedCatalogTypes';
+import { catalogPreferenceFor, resolveCatalogPreference } from '@/features/catalog/lib/catalogVehicleSelection';
 import { carCatalogYearApprovalVersion, findVinMatchFacelift, getCatalogProductionYears, linkMatchingCatalogModification, matchesVehicleDetails, modificationValues, resolveCarCatalogIdentity } from '@/features/catalog/lib/carCatalogIdentity';
 
 async function requestVinMatches(vin: string, localModels: StoredMasterModel[], models: StoredMasterModel[], signal: AbortSignal): Promise<{
     matches: CatalogVinMatch[];
+    archiveMatches?: ArchiveCatalogMatch[];
     hint?: VinVersionHint;
 }> {
     const masterModels = localModels.filter(isUsableCatalogModel).map(model => ({
@@ -64,6 +68,7 @@ async function requestVinMatches(vin: string, localModels: StoredMasterModel[], 
         const result: {
             matches: Array<{ brandSlug: string; modelSlug: string; modificationId: string; modelYear?: number; specificity: number }>;
             hint?: VinVersionHint;
+            archiveMatches?: ArchiveCatalogMatch[];
         } =
             await response.json();
         const matches = models.filter(isUsableCatalogModel).flatMap(model =>
@@ -77,7 +82,8 @@ async function requestVinMatches(vin: string, localModels: StoredMasterModel[], 
             })
         );
         matches.sort((first, second) => second.specificity - first.specificity);
-        return { matches, hint: matches.length ? undefined : result.hint ?? getLocalVinVersionHint(vin) };
+        return { matches, archiveMatches: result.archiveMatches,
+            hint: matches.length ? undefined : result.hint ?? getLocalVinVersionHint(vin) };
     } catch (error) {
         if (signal.aborted || error instanceof IdentifierLookupLimitError) throw error;
         const matches = findCatalogVinMatches(vin, localModels);
@@ -90,6 +96,7 @@ export function useAddCar() {
     const savingManualCar = useRef(false);
     const lastFrameLookup = useRef('');
     const vinRequest = useRef<AbortController | null>(null);
+    const archiveSelection = useRef<ReturnType<typeof resolveCatalogPreference>>(undefined);
     const [isDecoding, setIsDecoding] = useState(false);
 
     useEffect(() => () => vinRequest.current?.abort(), []);
@@ -97,6 +104,7 @@ export function useAddCar() {
     const [vin, setVin] = useState('');
     const [correctedVin, setCorrectedVin] = useState<string>();
     const [vinMatches, setVinMatches] = useState<ReturnType<typeof findCatalogVinMatches>>([]);
+    const [archiveSearch, setArchiveSearch] = useState<{ identifier: string; matches: ArchiveCatalogMatch[] }>();
     const [sharedSs11Options, setSharedSs11Options] = useState<{
         belgee: ReturnType<typeof getBelgeeS50TransmissionChoices>;
         geely: CatalogVinMatch[];
@@ -117,6 +125,7 @@ export function useAddCar() {
     const [explicitSelection, setExplicitSelection] = useState('');
 
     const cancelVinRequest = () => {
+        setArchiveSearch(undefined);
         vinRequest.current?.abort();
         vinRequest.current = null;
         setIsDecoding(false);
@@ -124,6 +133,7 @@ export function useAddCar() {
 
     const openManualForm = (form: ManualCarForm, fromVinMatch = false) => {
         cancelVinRequest();
+        archiveSelection.current = undefined;
         lastFrameLookup.current = normalizeFrameNumber(form.frameNumber);
         setCatalogPicker(null);
         setManualForm(form);
@@ -176,6 +186,60 @@ export function useAddCar() {
     const chooseLookupMatch = (match: CatalogVinMatch) => {
         if (isValidVin(vin)) chooseVinMatch(match, normalizeVin(vin), true);
         else chooseCatalogModification(match);
+    };
+
+    const resolveArchiveMatch = async (
+        identifier: string, match: ArchiveCatalogMatch, confirmed: boolean, signal: AbortSignal,
+    ) => {
+        try {
+            const response = await fetch('/api/catalog/archive/resolve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    identifier,
+                    target: { brandSlug: match.brandSlug, modelSlug: match.modelSlug, modificationId: match.modificationId },
+                    confirmed,
+                }),
+                signal,
+            });
+            const result = await response.json() as { match?: ArchiveCatalogMatch; message?: string };
+            if (!response.ok || !result.match) throw new Error(result.message || 'Не удалось добавить модификацию из архива.');
+
+            const index = await loadVehicleCatalogIndex(result.match, signal);
+            const choice = resolveCatalogPreference(result.match, index.models);
+            if (signal.aborted) return;
+            if (!choice) throw new Error('Модификация временно недоступна. Повторите поиск.');
+            const matched = { ...choice, modelYear: result.match.modelYear };
+            const { vin: checkedVin, frameNumber, frameCode } = splitVehicleIdentifier(identifier, index.models);
+            if (checkedVin) chooseVinMatch(matched, checkedVin, confirmed);
+            else openCatalogModification(matched, '', false, frameNumber, frameCode ?? getFrameCode(frameNumber), confirmed);
+            archiveSelection.current = choice;
+        } catch (error) {
+            if (!signal.aborted) setError(error instanceof Error ? error.message : 'Не удалось добавить модификацию из архива.');
+        }
+    };
+
+    const handleArchiveMatches = async (identifier: string, matches: ArchiveCatalogMatch[], signal: AbortSignal) => {
+        setArchiveSearch({ identifier, matches });
+        if (matches.length === 1 && !matches[0].requiresConfirmation && getGarageAccountId()) {
+            await resolveArchiveMatch(identifier, matches[0], false, signal);
+        }
+    };
+
+    const chooseArchiveMatch = async (match: ArchiveCatalogMatch) => {
+        if (!archiveSearch || vinRequest.current) return;
+        const request = new AbortController();
+        vinRequest.current = request;
+        setError('');
+        setIsDecoding(true);
+        try {
+            await resolveArchiveMatch(archiveSearch.identifier, match, true, request.signal);
+        } finally {
+            if (vinRequest.current === request) {
+                vinRequest.current = null;
+                setIsDecoding(false);
+            }
+        }
     };
 
     const openCatalogPicker = (
@@ -244,12 +308,14 @@ export function useAddCar() {
             const local = systemStore.getState().masterModels;
             const models = effectiveCatalogModels(local);
             const isBelgee = isBelgeeS50SharedVin(cleanVin);
-            const { matches, hint } = await requestVinMatches(cleanVin, local, models, request.signal);
+            const { matches, hint, archiveMatches: archived } = await requestVinMatches(cleanVin, local, models, request.signal);
             if (request.signal.aborted) return;
             if (matches.length === 1) {
                 chooseVinMatch(matches[0], cleanVin);
             } else if (matches.length > 1) {
                 setVinMatches(matches);
+            } else if (archived?.length) {
+                await handleArchiveMatches(cleanVin, archived, request.signal);
             } else if (isBelgee) {
                 setSharedSs11Options({
                     belgee: getBelgeeS50TransmissionChoices(models),
@@ -298,13 +364,19 @@ export function useAddCar() {
                 setError('Введите VIN из 17 символов, номер кузова с дефисом (GD1-1234567) или код кузова (GD1).');
                 return;
             }
+            beforeMatch?.(identifier.frameNumber);
+            if (remote?.archiveMatches?.length) {
+                await handleArchiveMatches(remote.identifier.frameNumber || remote.identifier.frameCode || value,
+                    remote.archiveMatches, request.signal);
+                return;
+            }
+
             const matches = [
                 ...(remote ? matchPublishedFrame(remote, models) : []),
                 ...findCatalogFrameMatches(identifier.frameNumber || identifier.frameCode || '', local)
                     .filter(match => !remote || !hasPublishedModification(catalogPreferenceFor(match))),
             ];
             const specific = matches.filter(match => !match.requiresConfirmation);
-            beforeMatch?.(identifier.frameNumber);
             if (specific.length === 1) openCatalogModification(specific[0], '', false, identifier.frameNumber, getFrameCode(identifier.frameNumber));
             else if (matches.length) setVinMatches(matches);
             else if (manualMode) setError('Номер кузова не распознан. Выберите модификацию или продолжите заполнение.');
@@ -375,34 +447,38 @@ export function useAddCar() {
         });
     };
 
-    const updateManualField = (field: keyof ManualCarForm, value: string) => {
-        if (field === 'catalogModificationId') setExplicitSelection(value);
-        if (field === 'vin' || field === 'frameNumber') {
-            const normalized = field === 'vin' ? normalizeVin(value) : normalizeFrameNumber(value);
-            const previous = field === 'vin' ? normalizeVin(manualForm.vin) : normalizeFrameNumber(manualForm.frameNumber);
-            if (normalized === previous) return;
-
-            updateVin(normalized);
-            setManualForm(form => ({ ...form, [field]: normalized }));
-            setMatchedVin(false);
-
-            // Clearing or editing an incomplete identifier must preserve the filled form.
-            if (field === 'frameNumber' || !normalized || getIdentifierCyrillicWarning(normalized)) return;
-            const identifier = splitVehicleIdentifier(normalized, systemStore.getState().masterModels);
-            if (!identifier.vin) return;
-
-            // A different complete VIN starts a fresh lookup and drops the old vehicle's selection.
-            lastFrameLookup.current = '';
-            setExplicitSelection('');
-            setManualForm({
-                ...createEmptyManualForm(identifier.vin, identifier.frameNumber),
-                bodyCode: getFrameCode(identifier.frameNumber) ?? '',
-            });
-            if (normalized !== normalizeIdentifierLetters(value).replace(/\s+/g, '')) setCorrectedVin(normalized);
-            void lookupVin(identifier.vin);
+    const updateManualIdentifier = (value: string) => {
+        const checkedVin = isValidVin(value) ? normalizeVin(value) : '';
+        const frameNumber = !checkedVin && (value.includes('-') || isCompactFrameCandidate(value)) ? value : '';
+        const draftVin = frameNumber ? '' : checkedVin || value;
+        const correction = checkedVin && checkedVin !== value ? checkedVin : undefined;
+        if (draftVin === manualForm.vin && frameNumber === manualForm.frameNumber) {
+            if (correction) setCorrectedVin(correction);
             return;
         }
 
+        updateVin(checkedVin || value);
+        archiveSelection.current = undefined;
+        lastFrameLookup.current = '';
+        setMatchedVin(false);
+        setManualForm(previous => ({
+            ...previous,
+            vin: draftVin,
+            frameNumber,
+            ...(checkedVin ? { catalogModificationId: '', modificationName: '' } : {}),
+        }));
+
+        if (checkedVin) {
+            setExplicitSelection('');
+            setCorrectedVin(correction);
+            void lookupVin(checkedVin);
+        }
+    };
+
+    const updateManualField = (field: keyof ManualCarForm, value: string) => {
+        if (field === 'displacementL' && !isEngineDisplacementInput(value)) return;
+
+        if (field === 'catalogModificationId') setExplicitSelection(value);
         setManualForm(prev => ({
             ...prev,
             ...(['make', 'model', 'bodyCode', 'engine', 'transmission', 'driveType',
@@ -415,12 +491,14 @@ export function useAddCar() {
     };
 
     const commitManualFrame = (): boolean => {
+        if (vinRequest.current) return true;
+
         const value = manualForm.frameNumber;
         if (!value.trim() || getIdentifierCyrillicWarning(value)) return false;
         const frame = normalizeFrameNumber(value);
-        if (frame === lastFrameLookup.current || vinRequest.current) return false;
+        if (frame === lastFrameLookup.current) return false;
         const identifier = splitVehicleIdentifier(frame, effectiveCatalogModels(systemStore.getState().masterModels));
-        if (!identifier.frameNumber && !/^[A-Z][A-Z0-9]{1,7}\d{5,8}$/.test(frame)) return false;
+        if (!identifier.frameNumber && !isCompactFrameCandidate(frame)) return false;
         lastFrameLookup.current = frame;
 
         void lookupFrame(frame, frameNumber => {
@@ -433,7 +511,14 @@ export function useAddCar() {
             setSharedSs11Options(null);
             setExplicitSelection('');
             setMatchedVin(false);
-            setManualForm({ ...createEmptyManualForm('', frameNumber), bodyCode: getFrameCode(frameNumber) ?? '' });
+            setManualForm(previous => ({
+                ...previous,
+                vin: '',
+                frameNumber,
+                bodyCode: getFrameCode(frameNumber) ?? previous.bodyCode,
+                catalogModificationId: '',
+                modificationName: '',
+            }));
         });
         return true;
     };
@@ -450,7 +535,11 @@ export function useAddCar() {
         }
 
         const local = systemStore.getState();
-        const state = { ...local, masterModels: effectiveCatalogModels(local.masterModels) };
+        const found = archiveSelection.current;
+        const target = storedCatalogTarget(manualForm);
+        const archived = found && target && resolveCatalogPreference(target, [found.model]);
+        const localModels = archived ? effectiveCatalogModels(local.masterModels, [archived.model]) : local.masterModels;
+        const state = { ...local, masterModels: effectiveCatalogModels(localModels) };
         const enteredCar = {
             ...mapManualFormToCar(manualForm),
 
@@ -485,46 +574,41 @@ export function useAddCar() {
         const preference = selectedModel?.verified && selectedModification && explicitSelection === selectedModification.id
             ? catalogPreferenceFor({ model: selectedModel, modification: selectedModification }) : undefined;
         const canLink = selectedModification && !needsReview && resolveCarCatalogIdentity(selectedCar, state.masterModels);
-        const savedCar = preference ? {
+        const candidate: Car = preference ? {
             ...(!canLink ? { ...enteredCar, catalogBrandSlug: undefined, catalogModelSlug: undefined,
                 catalogModificationId: undefined, modificationName: undefined } : selectedCar),
             catalogPreference: preference,
         } : needsReview
-            ? { ...enteredCar, catalogModificationId: undefined, modificationName: undefined }
+            ? { ...enteredCar, catalogModificationId: undefined, modificationName: undefined,
+                catalogProposedModificationId: selectedModification.id }
             : selectedModification || isBelgeeS50SharedVin(enteredCar.vin)
                 ? selectedCar
                 : linkMatchingCatalogModification(enteredCar, state.masterModels);
 
-        // Выбранную готовую модификацию нельзя молча
-        // отправлять на проверку как неизвестную.
-        if (
-            savedCar.catalogModificationId &&
-            !resolveCarCatalogIdentity(
-                savedCar,
-                state.masterModels
-            )
-        ) {
-            setError(
-                'Характеристики не соответствуют выбранной модификации. Выбери её повторно или укажи свой вариант.'
-            );
+        const savedCar = candidate.catalogModificationId && !resolveCarCatalogIdentity(candidate, state.masterModels)
+            ? { ...candidate, catalogModificationId: undefined, modificationName: undefined,
+                catalogProposedModificationId: candidate.catalogModificationId }
+            : candidate;
+
+        savingManualCar.current = true;
+        const accountId = getGarageAccountId();
+        try {
+            addCarToGarage({ ...savedCar, initialPartCategories: captureInitialPartCategories(savedCar, state) });
+            await flushGarageChanges();
+        } catch (error) {
+            savingManualCar.current = false;
+            setError(error instanceof Error ? error.message : 'Не удалось сохранить автомобиль.');
             return;
         }
 
-        savingManualCar.current = true;
-        let addedToGarage = false;
-        try {
-            addCarToGarage({ ...savedCar, initialPartCategories: captureInitialPartCategories(savedCar, state) });
-            addedToGarage = true;
-            const pending = flushGarageChanges();
-            if (pending) await pending;
-
+        // Account cars are queued in the same PostgreSQL transaction as the garage write.
+        if (!accountId) try {
             const currentUser = state.users[0];
 
-            // Единственная точка регистрации и отправки на проверку.
             systemStore.addCar({
                 userId: currentUser?.id ?? '',
                 garageCarId: savedCar.id,
-                proposedModificationId: needsReview && !preference ? selectedModification.id : undefined,
+                proposedModificationId: savedCar.catalogProposedModificationId,
                 brand: savedCar.make,
                 model: savedCar.model,
                 year: savedCar.year,
@@ -539,27 +623,8 @@ export function useAddCar() {
                 color: savedCar.color,
                 carSpecs: getCarReviewSpecs(savedCar),
             });
-            const reviewUpdate = flushGarageChanges();
-            if (reviewUpdate) await reviewUpdate;
-
-        } catch (error) {
-            if (addedToGarage) {
-                try {
-                    saveGarageCars(getGarageCars().filter(car => car.id !== savedCar.id));
-                    const rollback = flushGarageChanges();
-                    if (rollback) await rollback;
-                } catch {
-                    setError('Регистрация не завершилась. Проверьте гараж перед повторным добавлением.');
-                    return;
-                }
-            }
-            savingManualCar.current = false;
-            setError(
-                error instanceof Error
-                    ? error.message
-                    : 'Не удалось завершить сохранение автомобиля.'
-            );
-            return;
+        } catch {
+            toast.warning('Автомобиль сохранён. Отправить его на проверку пока не удалось.');
         }
         router.push('/garage');
     };
@@ -570,6 +635,8 @@ export function useAddCar() {
         updateVin,
         isDecoding,
         vinMatches,
+        archiveMatches: archiveSearch?.matches ?? [],
+        chooseArchiveMatch,
         sharedSs11Options,
         enterGeelyManually,
         enterBelgeeManually,
@@ -587,6 +654,7 @@ export function useAddCar() {
         cancelManualMode,
         updateManualField,
         commitManualFrame,
+        updateManualIdentifier,
         saveManualCar,
     };
 }

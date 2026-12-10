@@ -29,6 +29,7 @@ type Props = {
     mileage: string;
     description: string;
     cost: string;
+    calendarClassName?: string;
 
     onTitleChange: (v: string) => void;
     onDateChange: (v: string) => void;
@@ -49,6 +50,7 @@ export default function ServiceMainFields({
                                               mileage,
                                               description,
                                               cost,
+                                              calendarClassName,
                                               onTitleChange,
                                               onDateChange,
                                               onMileageChange,
@@ -146,7 +148,7 @@ export default function ServiceMainFields({
 
                         <PopoverContent
                             align="start"
-                            className="border-[var(--border)]/40 bg-[var(--card)] p-3"
+                            className={calendarClassName}
                         >
                             <Calendar
                                 selected={

@@ -147,7 +147,7 @@ def read_target(batch, catalog, rows):
 
     row_branches = {}
     branches = {}
-    for row, value in enumerate(rows, 1):
+    for row, value in rows.items():
         try:
             chosen = resolve_branch_paths(value["branches"], paths) if isinstance(value, dict) and "branches" in value else defaults
             if not chosen:
@@ -245,7 +245,43 @@ def read_part(value, is_fluid):
     return part, list(crosses.values())
 
 
-def preview_parts_import(batch, catalog, expected_section=None):
+def read_fluid_decisions(values, row_count, expected_section):
+    decisions = {}
+    for value in array_at(values, "Решения по строкам"):
+        decision = object_at(value, "Решение по строке")
+        row = decision.get("row")
+        action = decision.get("action")
+        if type(row) is not int or not 1 <= row <= row_count or row in decisions:
+            raise ValueError("Укажите уникальные номера строк для пропуска или замены")
+        if action not in ("skip", "replace", "keep-both"):
+            raise ValueError(f"Строка {row}: неизвестное действие")
+        if action != "skip" and not isinstance(decision.get("expectedMatches"), list):
+            raise ValueError(f"Строка {row}: для сохранения версии нужен свежий предпросмотр")
+        decisions[row] = decision
+    if decisions and expected_section != "fluids":
+        raise ValueError("Выбор действий доступен только при импорте жидкостей")
+    return decisions
+
+
+def fluid_match(branch, saved):
+    return {
+        "branch": branch,
+        "name": saved["name"].strip(),
+        "fluidSpec": saved.get("fluidSpec") or None,
+        "packageVolumeLiters": saved.get("packageVolumeLiters"),
+        "isOem": saved["isOem"],
+        "fluidAnalogDetached": saved.get("fluidAnalogDetached", False) is True,
+    }
+
+
+def fluid_fields_differ(part, saved):
+    return part["name"] != saved["name"] or any(
+        field in part and saved[field] is not None and part[field] != saved[field]
+        for field in ("fluidSpec", "packageVolumeLiters")
+    )
+
+
+def preview_parts_import(batch, catalog, expected_section=None, fluid_decisions=None):
     if expected_section not in (None, "parts", "fluids"):
         raise ValueError("Неизвестный раздел импорта")
     for data, label in ((batch, "Партия"), (catalog, "Выгрузка")):
@@ -255,17 +291,22 @@ def preview_parts_import(batch, catalog, expected_section=None):
     rows = array_at(batch.get("parts"), "parts")
     if not rows:
         raise ValueError("Партия не содержит деталей")
+    decisions = read_fluid_decisions([] if fluid_decisions is None else fluid_decisions, len(rows), expected_section)
+    selected_rows = {row: value for row, value in enumerate(rows, 1)
+                     if decisions.get(row, {}).get("action") != "skip"}
+    if not selected_rows:
+        raise ValueError("Выберите хотя бы одну строку для импорта")
     (identity, row_branches, ids, installations, selected_nodes, nodes,
-     new_branches, new_categories, target_modifications) = read_target(batch, catalog, rows)
+     new_branches, new_categories, target_modifications) = read_target(batch, catalog, selected_rows)
+    selected_section = section(next(iter(row_branches.values()))[0])
     parsed, errors, duplicates, original_brands = {}, [], {}, {}
-    selected_section = section(row_branches[1][0])
     if expected_section is not None and selected_section != expected_section:
         importer = ("Импорт масел и технических жидкостей" if selected_section == "fluids"
                     else "Импорт запчастей и OEM-номеров")
         raise ValueError(f"Этот JSON нужно загрузить через раздел «{importer}»")
     selected_ids = {modification["id"] for modification in target_modifications}
     branch_capacities = {}
-    for row, raw in enumerate(rows, 1):
+    for row, raw in selected_rows.items():
         try:
             part, crosses = read_part(raw, selected_section == "fluids")
             capacities = {}
@@ -315,7 +356,7 @@ def preview_parts_import(batch, catalog, expected_section=None):
             errors.append({"row": row, "message": f"Артикул повторяется в строках {duplicates[key]}"})
             continue
         branches = row_branches[row]
-        placements, conflicts = [], []
+        placements, conflicts, matches = [], [], []
         for branch in branches:
             found = existing.get((branch_key(branch), key), [])
             placement = {"branch": branch, "action": "existing" if found else "create"}
@@ -325,7 +366,9 @@ def preview_parts_import(batch, catalog, expected_section=None):
             for saved in found:
                 if saved["isOem"] != part["isOem"]:
                     conflicts.append("Статус оригинала или аналога отличается от сохранённого")
-                if saved["name"].strip() != part["name"]:
+                if selected_section == "fluids":
+                    matches.append(fluid_match(branch, saved))
+                elif saved["name"].strip() != part["name"]:
                     conflicts.append("Название отличается от сохранённого")
                 if part.get("fluidAnalogDetached") and (saved.get("oemCrosses") or saved.get("oemCross")):
                     conflicts.append("У существующей жидкости уже указаны OEM-кроссы")
@@ -334,6 +377,20 @@ def preview_parts_import(batch, catalog, expected_section=None):
                     conflicts.append("Указанное расположение конфликтует с общим расположением карточки")
                 previous = saved.get("compatibleModifications") or []
                 placement["applicabilityToAdd"] = [] if "all" in previous else [mod_id for mod_id in ids if mod_id not in previous]
+        needs_replacement = any(fluid_fields_differ(part, match) for match in matches)
+        can_replace = needs_replacement and not conflicts
+        decision = decisions.get(row)
+        approved = False
+        if decision:
+            approved = can_replace and decision["expectedMatches"] == matches
+            if not approved:
+                conflicts.append("Сохранённая позиция изменилась или выбрано недопустимое действие. Проверьте партию заново")
+        if can_replace and not decision:
+            errors.append({
+                "row": row,
+                "message": "Данные жидкости отличаются от сохранённых. Выберите действие для строки",
+                "replaceable": True,
+            })
         for message in dict.fromkeys(conflicts):
             errors.append({"row": row, "message": message})
         warnings = []
@@ -353,10 +410,15 @@ def preview_parts_import(batch, catalog, expected_section=None):
                 warnings.append("Кроссы сохранятся у оригинала. Однозначные номера могут дополнить кроссы связанных аналогов")
         payload = {"part": part if part["isOem"] else {**part, "oemCrosses": crosses},
                    "nodes": branches, "compatibleModifications": ids, "installationsByModification": installations}
+        if approved and decision["action"] == "keep-both":
+            payload["keepFluidVersion"] = True
         if capacities:
             payload["fillCapacitiesByModification"] = capacities
         entry = {"row": row, "part": part, "placements": placements, "warnings": warnings}
-        if not conflicts:
+        if matches:
+            entry["matches"] = matches
+            entry["canReplace"] = can_replace
+        if not conflicts and (not needs_replacement or approved):
             entry["catalogPartPayload"] = payload
             if part["isOem"] and crosses:
                 entry["oemCrossesToAdd"] = crosses
@@ -381,7 +443,8 @@ def main():
         sys.stdin.reconfigure(encoding="utf-8")
         try:
             request = object_at(json.load(sys.stdin), "Запрос")
-            report = preview_parts_import(request.get("batch"), request.get("catalog"), request.get("section"))
+            report = preview_parts_import(request.get("batch"), request.get("catalog"),
+                                          request.get("section"), request.get("fluidDecisions"))
         except (ValueError, TypeError, KeyError, AttributeError) as error:
             report = {"error": str(error)}
         print(json.dumps(report, ensure_ascii=False))

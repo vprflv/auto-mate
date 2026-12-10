@@ -55,7 +55,7 @@ export function AddModificationModal({
     React.useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
             if (
-                event.key === 'Escape' &&
+                !form.pending && event.key === 'Escape' &&
                 !event.defaultPrevented
             ) {
                 event.preventDefault();
@@ -71,7 +71,7 @@ export function AddModificationModal({
                 handleKeyDown
             );
         };
-    }, [onClose]);
+    }, [form.pending, onClose]);
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm sm:p-6">
@@ -82,7 +82,7 @@ export function AddModificationModal({
                 aria-describedby={descriptionId}
                 onSubmit={event => {
                     event.preventDefault();
-                    form.submit();
+                    void form.submit();
                 }}
                 className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[var(--border)]/40 bg-[var(--card)] shadow-2xl"
             >
@@ -113,6 +113,7 @@ export function AddModificationModal({
                     <button
                         type="button"
                         onClick={onClose}
+                        disabled={form.pending}
                         aria-label="Закрыть окно модификации"
                         className="shrink-0 rounded-lg p-2 text-[var(--text-muted)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text)]"
                     >
@@ -138,6 +139,7 @@ export function AddModificationModal({
                         <button
                             type="button"
                             onClick={onClose}
+                            disabled={form.pending}
                             className="rounded-xl border border-[var(--border)] bg-[var(--card)] px-5 py-2.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--bg-elevated)]"
                         >
                             Отмена
@@ -145,9 +147,10 @@ export function AddModificationModal({
 
                         <button
                             type="submit"
+                            disabled={form.pending}
                             className="rounded-xl bg-blue-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-600"
                         >
-                            {modification ? 'Сохранить' : 'Добавить'}
+                            {form.pending ? 'Сохранение…' : modification ? 'Сохранить' : 'Добавить'}
                         </button>
                     </div>
                 </div>

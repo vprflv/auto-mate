@@ -1,0 +1,139 @@
+:global(html[data-theme='light']) .page {
+    padding: 28px 16px 36px;
+}
+
+:global(html[data-theme='light']) :is(.content, .picker) {
+    max-width: 42rem;
+    margin-inline: auto;
+}
+
+:global(html[data-theme='light']) .content h1 {
+    font-size: clamp(2rem, 5vw, 2.5rem);
+    line-height: 1.12;
+}
+
+:global(html[data-theme='light']) .intro {
+    margin-bottom: 20px;
+}
+
+:global(html[data-theme='light']) .identifier,
+:global(html[data-theme='light']) .manual section,
+:global(html[data-theme='light']) .picker section > div:has(> h1) {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+}
+
+:global(html[data-theme='light']) .identifier {
+    margin-bottom: 12px;
+}
+
+:global(html[data-theme='light']) .identifier > :not(:last-child) {
+    margin-block-end: 16px;
+}
+
+:global(html[data-theme='light']) .page :is(input:not([type='checkbox'], [type='hidden']), select, textarea) {
+    min-width: 0;
+    border-radius: 10px;
+    background-color: var(--bg);
+}
+
+:global(html[data-theme='light']) .page :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']), select, textarea):focus {
+    border-color: var(--field-focus-color, var(--accent));
+    outline: none;
+    box-shadow: none;
+}
+
+:global(html[data-theme='light']) .manual input[type='text'] {
+    display: block;
+}
+
+:global(html[data-theme='light']) .manual :is(input[type='text'], button[data-slot='select-trigger']) {
+    min-height: 50px;
+}
+
+:global(html[data-theme='light']) .manual [role='listbox'] {
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgb(23 37 45 / 12%);
+}
+
+:global(html[data-theme='light']) .manual [role='option'] {
+    min-height: 36px;
+    border-radius: 8px;
+}
+
+:global(html[data-theme='light']) .page input[aria-invalid='true'] {
+    --field-focus-color: var(--danger);
+    border-color: var(--danger);
+}
+
+:global(html[data-theme='light']) .identifier > button,
+:global(html[data-theme='light']) .formActions > button,
+:global(html[data-theme='light']) .alternatives > button {
+    min-height: 44px;
+    padding-block: 10px;
+    border-radius: 10px;
+}
+
+:global(html[data-theme='light']) .alternatives {
+    display: grid;
+    gap: 8px;
+}
+
+:global(html[data-theme='light']) .alternatives > button {
+    margin: 0;
+    background: var(--card);
+    color: var(--link);
+}
+
+:global(html[data-theme='light']) .alternatives > button:hover {
+    border-color: var(--accent);
+    background: var(--bg-elevated);
+}
+
+:global(html[data-theme='light']):has(.page) :global([data-guest-notice]) {
+    max-width: 44rem;
+    padding: 16px 16px 0;
+}
+
+:global(html[data-theme='light']):has(.page) :global([data-guest-notice]) > div {
+    border-color: var(--border);
+    background: var(--bg-elevated);
+    color: var(--text);
+}
+
+:global(html[data-theme='light']):has(.page) :global([data-guest-notice]) p + p {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+:global(html[data-theme='light']):has(.page) :global([data-guest-notice]) a {
+    padding: 0;
+    background: transparent;
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+:global(html[data-theme='light']):has(.page) :global([data-guest-notice]) a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+@media (min-width: 640px) {
+    :global(html[data-theme='light']) .page {
+        padding-top: 36px;
+    }
+
+    :global(html[data-theme='light']) .identifier,
+    :global(html[data-theme='light']) .manual section,
+    :global(html[data-theme='light']) .picker section > div:has(> h1) {
+        padding: 24px;
+    }
+
+    :global(html[data-theme='light']) .alternatives {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

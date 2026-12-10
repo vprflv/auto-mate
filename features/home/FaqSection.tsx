@@ -1,23 +1,26 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { brand } from '@/features/lib/brand';
+import HomeBrandName from './HomeBrandName';
 
 type FaqItem = {
-    question: string;
-    answer: string;
+    question: ReactNode;
+    answer: ReactNode;
 };
+
+const faqBrandClass = 'text-[var(--link)] [html[data-theme=light]_&]:text-[#0079c4]';
 
 const faqData: FaqItem[] = [
     {
-        question: `Что такое ${brand.name}`,
+        question: <>Что такое <span className={faqBrandClass}>{brand.name}</span></>,
         answer:
             'Это ваш персональный помощник по уходу за автомобилем. Добавил машину один раз — и вся история обслуживания всегда под рукой.',
     },
     {
         question: 'Зачем это нужно?',
         answer:
-            `Многие забывают, какое масло заливали, какие колодки стояли и когда было последнее ТО. ${brand.name} хранит всю эту информацию в одном месте, чтобы ты больше не терял чеки и не вспоминал на сервисе.`,
+            <>Многие забывают, какое масло заливали, какие колодки стояли и когда было последнее ТО. <HomeBrandName /> хранит всю эту информацию в одном месте, чтобы ты больше не терял чеки и не вспоминал на сервисе.</>,
     },
     {
         question: 'Что я смогу делать в приложении?',
@@ -25,14 +28,14 @@ const faqData: FaqItem[] = [
             'Добавлять автомобили по VIN, вести историю обслуживания, сохранять фото расходников и чеков, искать запчасти под свою машину и получать напоминания о следующем ТО.',
     },
     {
-        question: `Кому подойдёт ${brand.name}?`,
+        question: <>Кому подойдёт <span className={faqBrandClass}>{brand.name}</span>?</>,
         answer:
             'Обычным автовладельцам, которые хотят навести порядок в обслуживании своей машины. Особенно полезно тем, у кого несколько авто или кто часто меняет расходники.',
     },
     {
         question: 'Нужно ли что-то устанавливать?',
         answer:
-            `Нет. ${brand.name} работает прямо в браузере. Достаточно зарегистрироваться и добавить свой автомобиль.`,
+            <>Нет. <HomeBrandName /> работает прямо в браузере. Достаточно зарегистрироваться и добавить свой автомобиль.</>,
     },
 ];
 
@@ -44,33 +47,10 @@ export default function FaqSection() {
     };
 
     return (
-        /* Изменение 1: Убрали bg-[var(--bg)], сделали bg-transparent, чтобы картинки были видны */
         <section className="relative z-10 py-24 px-6 bg-transparent">
-
-            {/* Изменение 2: Нижние декор-картинки теперь живут здесь.
-                Они привязаны к верху секции FAQ (top-[20px] и top-[80px]).
-                Когда аккордеон раскрывается, контент растет вниз, а эти картинки не двигаются и не прыгают! */}
-            <div
-                className="pointer-events-none absolute inset-0 z-0 hidden [html[data-theme=light]_&]:block overflow-hidden"
-                aria-hidden
-            >
-                <img
-                    src="/images/decor/sedan-4.png"
-                    alt=""
-                    className="absolute right-[550px] top-[150px] w-[300px] max-w-none opacity-30"
-                />
-
-                <img
-                    src="/images/decor/sedan-2.png"
-                    alt=""
-                    className="absolute left-[500px] top-[250px] w-[320px] max-w-none opacity-25"
-                />
-            </div>
-
-            {/* Контент FAQ поднимаем на z-10 поверх картинок */}
             <div className="max-w-3xl mx-auto relative z-10">
                 <h2 className="text-4xl font-bold text-center mb-4 text-[var(--text)]">
-                    Что такое {brand.name}?
+                    Что такое <span className={faqBrandClass}>{brand.name}</span>?
                 </h2>
                 <p className="text-[var(--text-muted)] text-center mb-14">
                     Коротко о главном
@@ -94,11 +74,7 @@ export default function FaqSection() {
                                         {item.question}
                                     </span>
                                     <span
-                                        className={`text-2xl shrink-0 transition ${
-                                            isOpen
-                                                ? 'text-[var(--link)]'
-                                                : 'text-[var(--text-muted)]'
-                                        }`}
+                                        className="text-2xl shrink-0 transition text-[var(--link)] [html[data-theme=light]_&]:text-[#00a7e4]"
                                     >
                                         {isOpen ? '−' : '+'}
                                     </span>

@@ -135,6 +135,8 @@ export function useModificationForm({
     const requiresStartYear = !initialModification || !!initialModification.attributes?.year?.trim();
 
     const [error, setError] = React.useState('');
+    const [pending, setPending] = React.useState(false);
+    const newModificationId = React.useRef<string | undefined>(undefined);
 
     // Название обновляется автоматически,
     // пока пользователь не начнёт редактировать его вручную.
@@ -208,7 +210,8 @@ export function useModificationForm({
         setError('');
     };
 
-    const submit = () => {
+    const submit = async () => {
+        if (pending) return;
         setError('');
 
         const year = fields.year.trim();
@@ -279,7 +282,7 @@ export function useModificationForm({
         }
 
         let modification: CatalogModification;
-
+        setPending(true);
         try {
             const input = {
                 brandSlug,
@@ -310,8 +313,8 @@ export function useModificationForm({
             };
 
             modification = initialModification
-                ? updateCatalogModification({ ...input, modificationId: initialModification.id })
-                : createCatalogModification(input);
+                ? await updateCatalogModification({ ...input, modificationId: initialModification.id })
+                : await createCatalogModification(input, newModificationId.current ??= `mod_${crypto.randomUUID()}`);
         } catch (error: unknown) {
             setError(
                 error instanceof Error
@@ -320,6 +323,8 @@ export function useModificationForm({
             );
 
             return;
+        } finally {
+            setPending(false);
         }
 
         toast.success(initialModification ? 'Модификация обновлена' : 'Модификация добавлена');
@@ -350,6 +355,7 @@ export function useModificationForm({
         removeAttribute,
 
         error,
+        pending,
         submit
     };
 }

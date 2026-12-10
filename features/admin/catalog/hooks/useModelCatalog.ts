@@ -46,7 +46,7 @@ export function useModelCatalog(
     const [isPending, startTransition] = React.useTransition();
 
     const modelPath =
-        `/admin/catalog/${encodeURIComponent(brandSlug)}` +
+        `/wrkspacr/catalog/${encodeURIComponent(brandSlug)}` +
         `/${encodeURIComponent(modelSlug)}`;
 
     React.useEffect(() => {

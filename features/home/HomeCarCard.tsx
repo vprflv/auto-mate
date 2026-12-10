@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Car } from '@/types';
-import { CarIcon } from 'lucide-react';
+import CarPhotoPlaceholder from '@/features/garage/components/CarPhotoPlaceholder';
 
 type Props = {
     car: Car;
@@ -23,9 +23,7 @@ export default function HomeCarCard({ car }: Props) {
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition duration-300"
                     />
                 ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                        <CarIcon className="w-8 h-8 text-[var(--text-dim)]" />
-                    </div>
+                    <CarPhotoPlaceholder bodyClass={car.bodyClass} />
                 )}
             </div>
 

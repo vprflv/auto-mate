@@ -5,6 +5,7 @@ import { useGarage } from '@/features/garage/hooks/useGarage';
 import { GarageLoadError } from '@/features/garage/components/GarageAccountBoundary';
 import GarageEmpty from '@/features/garage/components/GarageEmpty';
 import HomeCarCard from '@/features/home/HomeCarCard';
+import HomeBrandName from '@/features/home/HomeBrandName';
 import { brand } from '@/features/lib/brand';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -21,7 +22,7 @@ export default function Home() {
     };
 
     return (
-        <div className={`${styles.root} min-h-screen bg-[var(--bg)] text-[var(--text)] relative w-full overflow-x-hidden`}>
+        <div data-carr-light-palette className={`${styles.root} min-h-screen bg-[var(--bg)] text-[var(--text)] relative w-full overflow-x-hidden`}>
             <div className="fixed inset-0 z-0 [html[data-theme=light]_&]:hidden pointer-events-none" aria-hidden="true">
                 <div
                     className="absolute inset-0 bg-cover bg-center bg-no-repeat"
@@ -30,35 +31,23 @@ export default function Home() {
                 <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/55 to-[#0A0A0A]" />
             </div>
 
-            <div className={styles.trackBackdrop} aria-hidden="true">
-                <div className={styles.ambient}>
-                    <div className={styles.leftEdge} />
-                </div>
-            </div>
-
             <main className={`${styles.main} relative z-10 max-w-5xl mx-auto px-6 py-12 bg-transparent`}>
                 <div className={styles.hero}>
-                    <div>
-                        <p className={styles.eyebrow}>AUTO-MATE / ТВОЯ ТЕРРИТОРИЯ</p>
-                        <p className="text-[var(--text-muted)] text-lg mb-10 max-w-xl">
-                            <button
-                                type="button"
-                                onClick={scrollToFaq}
-                                className={`${styles.aboutButton} mt-5 inline-flex items-center gap-2 text-sm text-[var(--link)] border border-[var(--border)] rounded-full px-4 py-1.5 transition hover:border-[var(--accent)] hover:bg-[var(--input)]`}
-                            >
-                                Что такое {brand.name}?
-                            </button>
-                        </p>
-                        <h1 className={`text-4xl sm:text-5xl font-bold [html[data-theme=dark]_&]:drop-shadow-[0_0_15px_rgba(57,255,20,0.25)]`}>
-                            Твой гараж
-                        </h1>
-                        <p className={`${styles.subtitle} text-[var(--text-muted)] text-lg mt-3 max-w-xl`}>
-                            Автомобили, каталог запчастей и история ТО — в одном месте.
-                        </p>
-                    </div>
-                    <div className={styles.heroArtwork} aria-hidden="true">
-                        <img src="/images/decor/home-car-grunge-v1.png" alt="" />
-                    </div>
+                    <p className={`${styles.aboutIntro} text-[var(--text-muted)] text-lg mb-10 max-w-xl`}>
+                        <button
+                            type="button"
+                            onClick={scrollToFaq}
+                            className="mt-5 inline-flex items-center gap-2 text-sm text-[var(--text)] border border-[var(--border)] rounded-full px-4 py-1.5 transition hover:border-[var(--accent)] hover:bg-[var(--input)]"
+                        >
+                            <span>Что такое <HomeBrandName />?</span>
+                        </button>
+                    </p>
+                    <h1 className="text-4xl sm:text-5xl font-bold [html[data-theme=dark]_&]:drop-shadow-[0_0_15px_rgba(57,255,20,0.25)]">
+                        Твой гараж
+                    </h1>
+                    <p className={`${styles.subtitle} text-[var(--text-muted)] text-lg mt-3 max-w-xl`}>
+                        Автомобили, каталог запчастей и&nbsp;история&nbsp;ТО&nbsp;— в одном месте.
+                    </p>
                 </div>
 
                 {loading ? (
@@ -68,10 +57,10 @@ export default function Home() {
                 ) : cars.length === 0 ? (
                     <div className={styles.empty}><GarageEmpty /></div>
                 ) : (
-                    <section className={styles.garage}>
+                    <section>
                         <div className={styles.sectionHeading}>
                             <h2 className="text-2xl font-semibold mb-5 text-[var(--text)]">Добавленные авто</h2>
-                            <Link href="/garage" className={styles.garageLink}>Весь гараж <span aria-hidden="true">↗</span></Link>
+                            <Link href="/garage" className={styles.garageLink}>Весь гараж</Link>
                         </div>
                         <div className={`${styles.carGrid} grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4`}>
                             {cars.map(car => <HomeCarCard key={car.id} car={car} />)}
@@ -85,7 +74,7 @@ export default function Home() {
                                         <span className="text-sm font-medium">Добавить автомобиль</span>
                                     </div>
                                 </div>
-                                <div className="px-4 py-3">
+                                <div className={`${styles.addCardCaption} px-4 py-3`}>
                                     <p className="text-sm font-medium text-[var(--text-muted)]">Новый автомобиль</p>
                                     <p className="mt-0.5 text-xs text-[var(--text-dim)]">Добавить в гараж</p>
                                 </div>
@@ -99,7 +88,7 @@ export default function Home() {
                 <FaqSection />
             </div>
             <footer className={`${styles.footer} relative z-10 py-10 text-center text-[var(--text-dim)] text-sm bg-transparent`}>
-                {brand.name} © 2026 — Твой автомобильный помощник
+                <HomeBrandName /> © 2026 — {brand.tagline}
             </footer>
         </div>
     );

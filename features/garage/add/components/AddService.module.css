@@ -1,0 +1,85 @@
+:global(html[data-theme='light']) .content {
+    padding-block: 24px 40px;
+}
+
+:global(html[data-theme='light']) .content h1 {
+    font-size: clamp(2rem, 5vw, 2.5rem);
+    line-height: 1.12;
+}
+
+:global(html[data-theme='light']) .intro {
+    margin-bottom: 20px;
+}
+
+:global(html[data-theme='light']) .form > div:not(.actions) {
+    min-width: 0;
+    padding: clamp(16px, 4vw, 24px);
+    border-color: var(--border);
+    border-radius: 16px;
+    background: var(--card);
+}
+
+:global(html[data-theme='light']) .form :is(
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']),
+    textarea,
+    button[aria-haspopup='dialog'],
+    button[data-slot='select-trigger']
+) {
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-width: 2px;
+    border-color: var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+}
+
+:global(html[data-theme='light']) .form :is(input, textarea, button[aria-haspopup='dialog'], button[data-slot='select-trigger']):focus {
+    border-color: var(--accent);
+}
+
+:global(html[data-theme='light']) .form button[data-slot='select-trigger'] > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:global(html[data-theme='light']) .actions {
+    gap: 12px;
+}
+
+:global(html[data-theme='light']) .actions > :is(button, a) {
+    min-height: 48px;
+    padding: 12px;
+    border-radius: 10px;
+}
+
+:global(html[data-theme='light']) .actions > a {
+    border: 1px solid var(--border);
+    background: var(--card);
+}
+
+:global(html[data-theme='light']) .actions > a:hover {
+    border-color: var(--accent);
+    background: var(--bg-elevated);
+    color: var(--link);
+}
+
+:global(html[data-theme='light']) .calendar {
+    --btn-primary-text: var(--accent-text);
+
+    border-color: var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgb(23 37 45 / 12%);
+}
+
+:global(html[data-theme='light']) .calendar > div {
+    width: min(280px, calc(var(--radix-popover-content-available-width, 100vw) - 26px));
+}
+
+@media (max-width: 400px) {
+    :global(html[data-theme='light']) .actions {
+        flex-direction: column;
+    }
+}

@@ -51,7 +51,7 @@ export function useCatalogCarSelection({
                                            onChange,
                                            allowAllModifications = false
                                        }: Props) {
-    const catalog = useCarCatalog();
+    const catalog = useCarCatalog(form.catalogBrandSlug, form.catalogModelSlug, form.catalogModificationId);
     const [showAllModifications, setShowAllModifications] = useState(false);
 
     const brand =
@@ -302,7 +302,7 @@ export function useCatalogCarSelection({
                 };
             }),
             disabled: !catalog.loaded || (!model && !needsModificationChoice),
-            required: !showAll && needsModificationChoice,
+            required: !allowAllModifications && needsModificationChoice,
             showAll,
             selectionNeedsReview,
             canShowAll: allowAllModifications && modifications.length > 0,

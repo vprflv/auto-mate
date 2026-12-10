@@ -171,7 +171,7 @@ export default function SaveToCatalogModal({
                 {catalogPath.length > 0 && (
                     <button type="button" onClick={form.applyCatalogPath}
                         className="text-sm font-medium text-[var(--link)] hover:underline">
-                        Как в ИИ‑каталоге
+                        Как в общем каталоге
                     </button>
                 )}
 

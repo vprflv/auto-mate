@@ -1,6 +1,6 @@
 import {PartInstallation, PartInstallationMap} from "@/types/partInstallation";
 
-import type { CatalogBranch } from '@/types';
+import type { CatalogBranch, FluidProductVersion } from '@/types';
 import type { FluidCategory, FluidFillCapacities } from '@/types/oil';
 
 export interface AppUser {
@@ -193,6 +193,7 @@ export interface StoredPartItem {
     fluidAnalogDetached?: boolean;
     fluidSpec?: string;
     packageVolumeLiters?: number;
+    importedFluidVersions?: FluidProductVersion[];
     installationsCount: number;
     compatibilityScore: number;
     compatibilityScoresByModification?: Record<string, number>;
@@ -227,6 +228,7 @@ export interface StoredMasterModel {
 }
 
 export interface SystemState {
+    catalogImportHistory?: import('./catalogImportHistory').CatalogImportHistory;
     catalogPartHistory?: import('./catalogPartHistory').CatalogPartChange[];
     catalogFluidCapacityHistory?: import('./catalogPartHistory').CatalogFluidCapacityChange[];
     users: AppUser[];

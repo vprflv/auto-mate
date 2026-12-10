@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useAuth } from '@/features/auth/components/AuthProvider';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import { brand } from '@/features/lib/brand';
 import ThemeToggle from '@/components/layout/ThemeToggle'; // Импортируем наш тоггл тем
 
@@ -63,7 +64,7 @@ const nav = [
             return () => document.removeEventListener('mousedown', onClickOutside);
         }, []);
 
-        if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+        if (pathname === '/wrkspacr' || pathname.startsWith('/wrkspacr/')) {
             return null;
         }
 
@@ -73,24 +74,39 @@ const nav = [
           Делаем шапку полностью прозрачной bg-transparent, чтобы она сливалась с фоном страницы
         */
             <header className="sticky top-0 z-40 w-full bg-[var(--bg)]/95 backdrop-blur-md">
-                <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
+                <div className="mx-auto flex max-w-5xl items-center justify-between gap-x-2 gap-y-2 px-3 py-3 max-[380px]:flex-wrap sm:gap-4 sm:px-6 sm:py-4">
 
                 {/* Логотип */}
                 <Link
                     href="/"
-                    className="text-xl font-bold text-[var(--text)] transition-colors duration-200 hover:text-[var(--link)] active:scale-95"
+                    className="flex shrink-0 flex-col items-center text-[var(--text)] transition-colors hover:text-[var(--link)] active:scale-95"
+                    aria-label={brand.name + ' — ' + brand.tagline}
                 >
-                    {brand.name}
+                    <Image
+                        src="/images/carr-light-cyan.png"
+                        width={432}
+                        height={161}
+                        alt=""
+                        loading="eager"
+                        unoptimized
+                        className="h-9 w-[106px] object-contain [html[data-theme=dark]_&]:hidden sm:h-12 sm:w-36"
+                    />
+                    <span aria-hidden="true" className="hidden h-9 items-center text-[28px] leading-none font-black tracking-tight italic [html[data-theme=dark]_&]:flex sm:h-12 sm:text-4xl">
+                        {brand.name}
+                    </span>
+                    <span aria-hidden="true" className="text-[9px] leading-tight font-medium whitespace-nowrap text-[var(--text-muted)] sm:text-[11px]">
+                        {brand.tagline}
+                    </span>
                 </Link>
 
                 {/* ИНТЕРФЕЙС ГОСТЯ */}
                 {!loading && !user && (
-                    <nav className="flex items-center gap-3 sm:gap-5 text-sm">
+                    <nav aria-label="Основная навигация" className="flex items-center gap-2 text-xs max-[380px]:w-full max-[380px]:justify-between sm:gap-5 sm:text-sm">
                         {nav.map((item) => (
                             <Link
                                 key={item.href}
                                 href={item.href}
-                                className={`transition-colors duration-200 font-semibold ${
+                                className={`transition-colors duration-200 font-semibold ${item.href === '/' ? 'hidden sm:block' : ''} ${
                                     isActive(item.href)
                                         ? 'text-[var(--link)]'
                                         : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -109,7 +125,7 @@ const nav = [
                         */}
                         <Link
                             href="/login"
-                            className="bg-[var(--btn-primary)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-text)] font-bold px-4 py-2 rounded-xl transition-all duration-200 active:scale-95 shadow-sm [html[data-theme=dark]_&]:shadow-[0_0_12px_rgba(57,255,20,0.15)]"
+                            className="bg-[var(--btn-primary)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-text)] font-bold px-2.5 py-2 sm:px-4 rounded-xl transition-all duration-200 active:scale-95 shadow-sm [html[data-theme=dark]_&]:shadow-[0_0_12px_rgba(57,255,20,0.15)]"
                         >
                             Войти
                         </Link>
@@ -181,7 +197,7 @@ const nav = [
                     </div>
                 )}
             </div>
-                <div className="mx-auto h-px w-1/3 bg-[var(--border)]/40" />
+                <div className="mx-auto h-px w-1/3 scale-y-50 bg-[var(--light-accent-cyan)] [html[data-theme=dark]_&]:bg-[var(--btn-primary)]" />
         </header>
     );
 }

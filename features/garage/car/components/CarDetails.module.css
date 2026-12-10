@@ -1,0 +1,56 @@
+:global(html[data-theme='light']) .page {
+    --text-accent: var(--link);
+}
+
+:global(html[data-theme='light']) .page > header > div,
+:global(html[data-theme='light']) .main {
+    max-width: 64rem;
+}
+
+:global(html[data-theme='light']) .page > header > div {
+    padding-block: 16px 0;
+}
+
+:global(html[data-theme='light']) .main {
+    padding-block: 16px 36px;
+}
+
+:global(html[data-theme='light']) .main h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+:global(html[data-theme='light']) .panel :global(.rounded-3xl) {
+    border-radius: 16px;
+}
+
+:global(html[data-theme='light']) .overview section {
+    border-color: var(--border);
+}
+
+:global(html[data-theme='light']) .details {
+    gap: 16px;
+}
+
+:global(html[data-theme='light']) .details > section {
+    min-width: 0;
+    padding: 18px;
+}
+
+@media (min-width: 900px) {
+    :global(html[data-theme='light']) .overview {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        align-items: start;
+        gap: 16px;
+    }
+
+    :global(html[data-theme='light']) .overview > * {
+        margin-block: 0;
+    }
+
+    :global(html[data-theme='light']) .details {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

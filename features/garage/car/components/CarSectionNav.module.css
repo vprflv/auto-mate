@@ -154,6 +154,16 @@
     stroke-width: 1.5;
 }
 
+.overviewMask {
+    display: block;
+    width: 94%;
+    aspect-ratio: 2 / 1;
+    background-color: currentColor;
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+}
+
 .label {
     position: relative;
     left: 50%;
@@ -243,6 +253,91 @@
 }
 
 /* Учитываем настройку уменьшения анимаций */
+
+:global(html[data-theme='light']) .root {
+    display: block;
+    padding: 0;
+}
+
+:global(html[data-theme='light']) .arrow,
+:global(html[data-theme='light']) .viewport::before {
+    display: none;
+}
+
+:global(html[data-theme='light']) .viewport {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    height: auto;
+    overflow: visible;
+}
+
+:global(html[data-theme='light']) .tab {
+    position: static;
+    display: inline-flex;
+    width: auto;
+    min-height: 44px;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text-muted);
+    opacity: 1;
+    transform: none;
+    transition: background-color 180ms, border-color 180ms, color 180ms;
+}
+
+:global(html[data-theme='light']) .tab:hover {
+    border-color: var(--btn-primary);
+    color: var(--text);
+}
+
+:global(html[data-theme='light']) .tab[aria-selected='true'] {
+    border-color: var(--btn-primary);
+    background-color: var(--btn-primary);
+    color: var(--btn-primary-text);
+}
+
+:global(html[data-theme='light']) .tab[data-danger='true'] {
+    color: var(--danger);
+}
+
+:global(html[data-theme='light']) .tab[data-danger='true'][aria-selected='true'] {
+    border-color: #efcaca;
+    background-color: #fff0f0;
+}
+
+:global(html[data-theme='light']) .tab .tile,
+:global(html[data-theme='light']) .tab[aria-selected='true'] .tile {
+    height: auto;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+}
+
+:global(html[data-theme='light']) .icon {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.75;
+}
+
+:global(html[data-theme='light']) .overviewMask {
+    width: 32px;
+}
+
+:global(html[data-theme='light']) .label {
+    position: static;
+    width: auto;
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transform: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
     .arrow,

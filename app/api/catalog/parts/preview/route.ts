@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
+import { adminAccountResponse, getAdministratorAccess } from '@/features/admin/lib/adminAccountAccess';
 
 export const runtime = 'nodejs';
 
@@ -25,6 +26,13 @@ async function readPreviewInput(request: Request): Promise<string> {
 }
 
 export async function POST(request: Request) {
+    try {
+        const access = await getAdministratorAccess(request.headers);
+        if (access.status !== 200) return adminAccountResponse({ error: access.message }, access.status);
+    } catch {
+        return adminAccountResponse({ error: 'Админка временно недоступна.' }, 503);
+    }
+
     let input: string;
     try {
         input = await readPreviewInput(request);

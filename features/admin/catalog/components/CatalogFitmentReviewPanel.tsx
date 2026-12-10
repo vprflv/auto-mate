@@ -14,13 +14,13 @@ import type { StoredCatalogNode } from '@/features/admin/lib/system-store/types'
 const inputClass = 'rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2';
 const modelKey = (model: { brandSlug: string; modelSlug: string }) => JSON.stringify([model.brandSlug, model.modelSlug]);
 
-function recentBranches(state: SystemState, since: string, section: CatalogSection) {
+function recentBranches(state: SystemState, since: string | null, section: CatalogSection) {
     const branches = new Map<string, { model: string; path: string; latest: string; added: number; updated: number; removed: number; volumes: number; mods: Set<string> }>();
     function record(
         placement: Pick<StoredCatalogNode, 'brandSlug' | 'modelSlug' | 'category' | 'title' | 'assembly'> | undefined,
         at: string, kind: 'added' | 'updated' | 'removed' | 'volumes', ids: string[],
     ) {
-        if (!placement || at < since || getCatalogSection(placement.category) !== section) return;
+        if (!placement || (since !== null && at < since) || getCatalogSection(placement.category) !== section) return;
         const model = modelKey(placement);
         const path = [getCatalogCategoryLabel(placement.category, state.catalogCategoryLabels), placement.title, placement.assembly].filter(Boolean).join(' → ');
         const key = JSON.stringify([model, placement.category, placement.title, placement.assembly]);
@@ -49,7 +49,7 @@ export function CatalogFitmentReviewPanel({ section = 'parts' }: { section?: Cat
     const [state, setState] = useState<SystemState | null>(null);
     const [selectedModel, setSelectedModel] = useState('');
     const [selectedModification, setSelectedModification] = useState('');
-    const [days, setDays] = useState(30);
+    const [days, setDays] = useState<number | 'all'>(30);
     const [asOf, setAsOf] = useState(0);
     const [error, setError] = useState('');
 
@@ -71,7 +71,7 @@ export function CatalogFitmentReviewPanel({ section = 'parts' }: { section?: Cat
     const labels = new Map(models.map(model => [modelKey(model), `${model.brandName} ${model.modelName}`]));
     const model = models.find(model => modelKey(model) === selectedModel);
     const modification = model?.modifications.find(modification => modification.id === selectedModification);
-    const since = new Date(asOf - days * 86_400_000).toISOString();
+    const since = days === 'all' ? null : new Date(asOf - days * 86_400_000).toISOString();
     const recent = state ? recentBranches(state, since, section) : [];
 
     function selectModel(value: string) {
@@ -93,7 +93,8 @@ export function CatalogFitmentReviewPanel({ section = 'parts' }: { section?: Cat
             const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8' }));
             const link = document.createElement('a');
             link.href = url;
-            link.download = `auto-mate-review-${isFluids ? 'fluids-' : ''}${model.brandSlug}-${model.modelSlug}-${modification.id}-${changesOnly ? `${days}d` : 'full'}.json`;
+            const period = days === 'all' ? 'all-time' : `${days}d`;
+            link.download = `auto-mate-review-${isFluids ? 'fluids-' : ''}${model.brandSlug}-${model.modelSlug}-${modification.id}-${changesOnly ? period : 'full'}.json`;
             document.body.appendChild(link);
             try { link.click(); } finally {
                 link.remove();
@@ -129,8 +130,12 @@ export function CatalogFitmentReviewPanel({ section = 'parts' }: { section?: Cat
                         </select>
                     </label>
                     <label className="grid gap-1">Период изменений
-                        <select className={inputClass} value={days} onChange={event => setDays(Number(event.currentTarget.value))}>
+                        <select className={inputClass} value={days} onChange={event => {
+                            const value = event.currentTarget.value;
+                            setDays(value === 'all' ? 'all' : Number(value));
+                        }}>
                             {[7, 30, 90].map(days => <option key={days} value={days}>{days} дней</option>)}
+                            {!isFluids && <option value="all">За всё время</option>}
                         </select>
                     </label>
                 </div>
@@ -141,7 +146,7 @@ export function CatalogFitmentReviewPanel({ section = 'parts' }: { section?: Cat
                 {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
                 {!isFluids && state && model && <CatalogRootCleanup key={selectedModel} state={state} model={model} />}
                 <div className="space-y-2">
-                    <h3 className="font-semibold">Недавние изменения по веткам</h3>
+                    <h3 className="font-semibold">{days === 'all' ? 'Изменения по веткам за всё время' : 'Недавние изменения по веткам'}</h3>
                     <p className="text-[var(--text-muted)]">Полный отчёт включает {isFluids ? 'все жидкости и текущие заправочные объёмы' : 'старые детали'}. Журнал хранит до {catalogHistoryLimit} изменений каждого типа с момента включения проверки.</p>
                     {recent.length ? <ul className="max-h-72 space-y-2 overflow-y-auto">
                         {recent.map(branch => <li key={JSON.stringify([branch.model, branch.path])} className="rounded-lg border border-[var(--border)] p-2">

@@ -17,6 +17,7 @@ import ServiceHistory from './ServiceHistory';
 import DangerZone from './DangerZone';
 import CarPersonalCatalog from './CarPersonalCatalog';
 import CarSectionAction from './CarSectionAction';
+import styles from './CarDetails.module.css';
 
 import CarFluidsCard from '@/features/garage/oil/components/CarFluidsCard';
 import CarPartsCard from '@/features/garage/components/CarPartsCard';
@@ -59,13 +60,13 @@ export default function CarSectionContent({
 
     if (section === 'overview') {
         return (
-            <div className="space-y-6 bg-transparent">
+            <div className={`${styles.overview} space-y-6 bg-transparent`}>
                 <CarPhotosGallery
                     photos={car.photos || []}
                     onUpdatePhotos={updatePhotos}
                 />
 
-                <div className="relative z-10 grid grid-cols-1 gap-6 bg-transparent sm:grid-cols-2">
+                <div className={`${styles.details} relative z-10 grid grid-cols-1 gap-6 bg-transparent sm:grid-cols-2`}>
                     <CarSpecs car={car} />
                     <CarExtraInfo key={car.id} car={car} onUpdateCar={onUpdateCar} />
                 </div>
@@ -101,10 +102,10 @@ export default function CarSectionContent({
     if (section === 'ai-catalog') {
         return (
             <CarSectionAction
-                title="ИИ-каталог"
+                title="Общий каталог"
                 description="Каталог запчастей и технических жидкостей для этого автомобиля. Найденные позиции можно добавлять в личный каталог."
                 href={`/garage/${car.id}/catalog`}
-                actionLabel="Открыть ИИ-каталог"
+                actionLabel="Открыть общий каталог"
                 icon={Sparkles}
             />
         );

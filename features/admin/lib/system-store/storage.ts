@@ -13,7 +13,9 @@ import { catalogBranchKey, getCatalogBranches, getCatalogPartPlacements, normali
 import { getGarageCars } from '@/features/garage/add/lib/storage';
 import { refreshCatalogRegistrationCounts } from '@/features/catalog/lib/carCatalogIdentity';
 import { updateCatalogFluidCapacityHistory, updateCatalogPartHistory } from './catalogPartHistory';
+import { recordCatalogImport } from './catalogImportHistory';
 import { reconcileSharedSs11CarReviews } from './belgeeCarReview';
+import { addFluidProductVersion } from './fluidProductVersions';
 
 function refreshRegistrationCounts(state: SystemState, reconcileInbox = false): SystemState {
     let cars;
@@ -287,8 +289,9 @@ function addPartToCatalogBranch(
 
         targetNode.items[existingPartIndex] = {
             ...existingPart,
-            ...fluidFields,
-            name: part.name.trim(),
+            ...(payload.keepFluidVersion && targetNode.category === FLUID_CATALOG_CATEGORY
+                ? { importedFluidVersions: addFluidProductVersion(existingPart, { name: part.name.trim(), ...fluidFields }) }
+                : { name: part.name.trim(), ...fluidFields }),
             isOem: part.isOem,
 
             oemCrosses: mergedOemCrosses,
@@ -444,6 +447,103 @@ function applyPartOemCrosses(state: SystemState, nodeId: string, partId: string,
     return true;
 }
 
+export function applyCatalogPartsClear(
+    current: SystemState,
+    brandSlug: string,
+    modelSlug: string,
+): SystemState {
+    return {
+        ...current,
+        catalogNodes: current.catalogNodes.map(node => {
+            if (
+                node.brandSlug === brandSlug &&
+                node.modelSlug === modelSlug &&
+                node.category !== FLUID_CATALOG_CATEGORY &&
+                node.items.length > 0
+            ) {
+                return { ...node, items: [] };
+            }
+
+            return node;
+        }),
+    };
+}
+
+export function applyCatalogPartsImport(
+    current: SystemState,
+    brandSlug: string,
+    modelSlug: string,
+    rows: { catalogPartPayload: CatalogPartPayload; oemCrossesToAdd?: string[] }[],
+): SystemState {
+    if (!rows.length) throw new Error('Партия не содержит запчастей.');
+
+    const state = {
+        ...current,
+        catalogNodes: structuredClone(current.catalogNodes),
+    };
+    const prepared = rows.map(row => ({
+        ...row,
+        branches: normalizeCatalogBranches(row.catalogPartPayload.nodes),
+    }));
+    const categories = new Set<string>();
+
+    for (const { branches, catalogPartPayload } of prepared) {
+        for (const branch of branches) {
+            state.catalogNodes = addPartToCatalogBranch(
+                state,
+                brandSlug,
+                modelSlug,
+                branch,
+                catalogPartPayload,
+                0,
+            );
+            categories.add(branch.category);
+        }
+    }
+
+    // Сначала создаём все карточки партии, затем добавляем OEM-связи.
+    for (const { branches, catalogPartPayload: { part }, oemCrossesToAdd } of prepared) {
+        if (!part.isOem || !oemCrossesToAdd?.length) continue;
+
+        const productKey = catalogProductKey(part.brand, part.article);
+        for (const branch of branches) {
+            const node = state.catalogNodes.find(item =>
+                item.brandSlug === brandSlug &&
+                item.modelSlug === modelSlug &&
+                catalogBranchKey(item) === catalogBranchKey(branch)
+            );
+            const stored = node?.items.find(item =>
+                item.isOem && catalogProductKey(item.brand, item.article) === productKey
+            );
+            if (!node || !stored) {
+                throw new Error('Не удалось найти оригинал ' + part.article + '.');
+            }
+
+            const existingCrosses = getCatalogPartPlacements(state.catalogNodes, node, stored)
+                .filter(({ part }) => !part.fluidAnalogDetached)
+                .flatMap(({ part }) => getOemCrosses(part));
+
+            applyPartOemCrosses(state, node.id, stored.id, [
+                ...existingCrosses,
+                ...oemCrossesToAdd,
+            ]);
+        }
+    }
+
+    const kind = categories.size === 1 && categories.has(FLUID_CATALOG_CATEGORY)
+        ? 'fluids'
+        : 'parts';
+
+    return {
+        ...state,
+        hiddenCatalogCategories: state.hiddenCatalogCategories?.filter(key => !categories.has(key)),
+        catalogImportHistory: recordCatalogImport(state.catalogImportHistory, kind, rows.length),
+    };
+}
+
+
+
+
 export const storage = {
     getState(): SystemState {
         if (typeof window === 'undefined') return initialDefaultState;
@@ -569,34 +669,9 @@ export const storage = {
         modelSlug: string,
         rows: { catalogPartPayload: CatalogPartPayload; oemCrossesToAdd?: string[] }[],
     ) {
-        if (!rows.length) throw new Error('Партия не содержит запчастей.');
-        const current = this.getState();
-        const state = { ...current, catalogNodes: structuredClone(current.catalogNodes) };
-        const prepared = rows.map(row => ({ ...row, branches: normalizeCatalogBranches(row.catalogPartPayload.nodes) }));
-        const categories = new Set<string>();
-        for (const { branches, catalogPartPayload } of prepared) {
-            for (const branch of branches) {
-                state.catalogNodes = addPartToCatalogBranch(state, brandSlug, modelSlug, branch, catalogPartPayload, 0);
-                categories.add(branch.category);
-            }
-        }
-
-        // All target cards exist before the shared OEM editor expands links.
-        for (const { branches, catalogPartPayload: { part }, oemCrossesToAdd } of prepared) {
-            if (!part.isOem || !oemCrossesToAdd?.length) continue;
-            const productKey = catalogProductKey(part.brand, part.article);
-            for (const branch of branches) {
-                const node = state.catalogNodes.find(item => item.brandSlug === brandSlug && item.modelSlug === modelSlug &&
-                    catalogBranchKey(item) === catalogBranchKey(branch));
-                const stored = node?.items.find(item => item.isOem && catalogProductKey(item.brand, item.article) === productKey);
-                if (!node || !stored) throw new Error('Не удалось найти оригинал ' + part.article + '.');
-                const existingCrosses = getCatalogPartPlacements(state.catalogNodes, node, stored)
-                    .filter(({ part }) => !part.fluidAnalogDetached).flatMap(({ part }) => getOemCrosses(part));
-                applyPartOemCrosses(state, node.id, stored.id, [...existingCrosses, ...oemCrossesToAdd]);
-            }
-        }
-
-        this.saveState({ ...state, hiddenCatalogCategories: state.hiddenCatalogCategories?.filter(key => !categories.has(key)) });
+        this.saveState(
+            applyCatalogPartsImport(this.getState(), brandSlug, modelSlug, rows),
+        );
     },
 
     rejectTicket(ticketId: string) {

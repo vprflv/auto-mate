@@ -51,7 +51,7 @@ export default function CatalogPageView({
         closeSaveModal,
         finishSavingPart,
     } = useCatalogPage(carId, section);
-    const [choiceMode, setChoiceMode] = useState<'list' | 'all' | 'waiting' | null>(null);
+    const [choiceMode, setChoiceMode] = useState<'list' | 'all' | null>(null);
     const [choiceError, setChoiceError] = useState('');
     const { models, loaded: catalogLoaded } = useCarCatalog();
     const readyModels = models.filter(model => model.verified && model.modifications?.length);
@@ -61,9 +61,9 @@ export default function CatalogPageView({
         setChoiceMode(mode);
     }
 
-    function choose(preference: CarCatalogPreference) {
+    async function choose(preference: CarCatalogPreference) {
         try {
-            if (!saveCarCatalogPreference(carId, preference)) {
+            if (!await saveCarCatalogPreference(carId, preference)) {
                 toast.warning('Модификация сохранена. Отправить заявку на проверку не удалось. Повторите выбор этой карточки, чтобы отправить её снова.');
             }
             setSearch('');
@@ -74,12 +74,12 @@ export default function CatalogPageView({
         }
     }
 
-    function waitForReview() {
+    async function waitForReview() {
         if (!car) return;
         try {
-            requestCarCatalogReview(car.id);
+            await requestCarCatalogReview(car.id);
             setChoiceError('');
-            setChoiceMode('waiting');
+            setChoiceMode(null);
         } catch (error) {
             setChoiceError(error instanceof Error ? error.message : 'Не удалось отправить данные на модерацию.');
         }
@@ -94,7 +94,7 @@ export default function CatalogPageView({
 
     const selectedModification = catalog?.selectedModification;
     const options = catalog?.modificationOptions ?? [];
-    const waiting = choiceMode === 'waiting' || Boolean(car?.catalogAwaitingReview && car.catalogAwaitingReview === catalogReviewVersion(car));
+    const waiting = Boolean(car?.catalogAwaitingReview && car.catalogAwaitingReview === catalogReviewVersion(car));
     const selectedYears = [...new Set([selectedModification?.year, selectedModification?.yearEnd].filter(Boolean))].join('–');
     const oemCards = filteredArticles.filter(article =>
         article.isOem || article.canSave === false
@@ -128,7 +128,7 @@ export default function CatalogPageView({
         return (
             <div className="p-6">
                 {choiceError && <p role="alert" className="mx-auto mb-4 max-w-3xl text-sm text-[var(--danger)]">{choiceError}</p>}
-                <CatalogModificationPicker models={readyModels} reason="skip" backLabel="Вернуться к ИИ-каталогу"
+                <CatalogModificationPicker models={readyModels} reason="skip" backLabel="Вернуться к общему каталогу"
                     onBack={() => openChoice(null)} onChoose={match => choose(catalogPreferenceFor(match))}
                     onNoMatch={catalog?.source === 'master' || catalog?.source === 'master-selected' ? undefined : waitForReview} />
             </div>
@@ -138,7 +138,7 @@ export default function CatalogPageView({
     if (choiceMode === 'list' || (!waiting && catalog?.source === 'master-choice')) {
         return (
             <div className="mx-auto max-w-2xl space-y-5 p-6 text-[var(--text)]">
-                <h1 className="text-2xl font-semibold">Выберите модификацию для ИИ-каталога</h1>
+                <h1 className="text-2xl font-semibold">Выберите модификацию для общего каталога</h1>
                 <p className="text-sm text-[var(--text-muted)]">Выбор сохранится для этого автомобиля. Сверьте двигатель, КПП и годы выпуска.</p>
                 {choiceError && <p role="alert" className="text-sm text-[var(--danger)]">{choiceError}</p>}
                 <ul className="space-y-2">
@@ -170,7 +170,7 @@ export default function CatalogPageView({
     if (catalog?.source === 'master-pending' || (waiting && catalog?.source === 'master-choice')) {
         return (
             <div className="mx-auto max-w-xl space-y-4 p-6 text-[var(--text)]">
-                <h1 className="text-2xl font-semibold">{waiting || !readyModels.length ? 'Подходящей модификации пока нет' : 'Выберите модификацию для ИИ-каталога'}</h1>
+                <h1 className="text-2xl font-semibold">{waiting || !readyModels.length ? 'Подходящей модификации пока нет' : 'Выберите модификацию для общего каталога'}</h1>
                 <p className="text-[var(--text-muted)]">
                     {waiting || !readyModels.length
                         ? 'Подбор совместимых деталей появится, когда модератор добавит подходящую карточку или свяжет автомобиль с существующей.'
@@ -236,7 +236,7 @@ export default function CatalogPageView({
 
             {selectedModification && (
                 <div role="status" className="space-y-1 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-sm md:px-6">
-                    <p className="font-semibold">Выбрано вами · {selectedModification.name}{selectedYears ? ` · ${selectedYears}` : ''}</p>
+                    <p className="font-semibold">{car.catalogModeratorApproval ? 'Подтверждена модератором' : 'Выбрано вами'} · {selectedModification.name}{selectedYears ? ` · ${selectedYears}` : ''}</p>
                     {selectedModification.differences.length > 0 && (
                         <ul className="list-disc space-y-1 pl-5 text-[var(--text-muted)]">
                             {selectedModification.differences.map(difference => <li key={difference}>{difference}</li>)}

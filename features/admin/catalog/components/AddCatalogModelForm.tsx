@@ -16,15 +16,19 @@ const inputClassName =
 export function AddCatalogModelForm({ onCancel, onCreated }: Props) {
     const [error, setError] = useState('');
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    const [pending, setPending] = useState(false);
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (pending) return;
         setError('');
 
         const fields = new FormData(event.currentTarget);
         let model: StoredMasterModel;
 
+        setPending(true);
         try {
-            model = addCatalogModel({
+            model = await addCatalogModel({
                 brandName: String(fields.get('brandName') ?? ''),
                 modelName: String(fields.get('modelName') ?? ''),
                 years: String(fields.get('years') ?? ''),
@@ -36,6 +40,8 @@ export function AddCatalogModelForm({ onCancel, onCreated }: Props) {
                     : 'Не удалось добавить модель.'
             );
             return;
+        } finally {
+            setPending(false);
         }
 
         onCreated(model);
@@ -90,15 +96,17 @@ export function AddCatalogModelForm({ onCancel, onCreated }: Props) {
                 <button
                     type="button"
                     onClick={onCancel}
+                    disabled={pending}
                     className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm"
                 >
                     Отмена
                 </button>
                 <button
                     type="submit"
+                    disabled={pending}
                     className="rounded-xl bg-blue-500 px-4 py-2 text-sm font-semibold text-white"
                 >
-                    Добавить модель
+                    {pending ? 'Сохранение…' : 'Добавить модель'}
                 </button>
             </div>
         </form>

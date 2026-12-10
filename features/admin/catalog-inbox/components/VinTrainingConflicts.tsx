@@ -51,7 +51,7 @@ export function VinTrainingConflicts({
                             const common = [...incomingMask].map((char, index) =>
                                 char !== '*' && char === storedMask[index] ? char : '·'
                             ).join('');
-                            const path = `/admin/catalog/${encodeURIComponent(model.brandSlug)}/${encodeURIComponent(model.modelSlug)}`;
+                            const path = `/wrkspacr/catalog/${encodeURIComponent(model.brandSlug)}/${encodeURIComponent(model.modelSlug)}`;
                             return (
                                 <li key={JSON.stringify([model.brandSlug, model.modelSlug, modification.id, storedMask])}
                                     className="space-y-2 border-t border-[var(--border)] pt-3">

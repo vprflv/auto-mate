@@ -1,6 +1,9 @@
 
 import { Tooltip } from 'radix-ui';
 import { CircleHelp } from 'lucide-react';
+import { CatalogAutocompleteField } from './CatalogAutocompleteField';
+import { findServiceArticles, type ServiceArticleMatch } from '../lib/serviceArticleMatches';
+import { detectSubcategory } from '@/features/garage/lib/detectSubcategory';
 import { PartForm } from '@/features/garage/add/types/serviceForm';
 import { formatFluidVolume } from '@/features/garage/add/lib/formatFluidVolume';
 import {PartInstallationFields} from "@/features/garage/components/PartInstallationFields";
@@ -9,6 +12,7 @@ import { FLUID_FILL_CAPACITY_NOTICE } from '@/features/catalog/lib/fluidFillCapa
 
 type Props = {
     part: PartForm;
+    articles: ServiceArticleMatch[];
     referenceFillCapacity?: string;
     recommendedFillCapacity?: string;
     onChange: (
@@ -26,10 +30,30 @@ const labelClass =
 
 export default function ServicePartDetails({
     part,
+    articles,
     referenceFillCapacity,
     recommendedFillCapacity,
     onChange,
 }: Props) {
+    const matches = findServiceArticles(articles, part.oemNumber, part.itemType);
+    const selectArticle = (key: string) => {
+        const match = matches.find(article => article.key === key);
+        if (!match) return;
+
+        onChange(part.id, 'itemType', match.itemType);
+        if (match.itemType === 'fluid') {
+            onChange(part.id, 'fluidCategory', match.fluidCategory ?? 'otherFluid');
+            if (match.spec) onChange(part.id, 'spec', match.spec);
+        } else {
+            const category = match.partCategory ?? 'other';
+            onChange(part.id, 'partCategory', category);
+            onChange(part.id, 'subcategory', match.subcategory ?? detectSubcategory(category, match.name));
+        }
+        onChange(part.id, 'oemNumber', match.oemNumber);
+        onChange(part.id, 'brand', match.brand);
+        onChange(part.id, 'name', match.name);
+    };
+
     const formatVolumeField = (field: 'volume' | 'fillCapacity', value: string) => {
         const formatted = formatFluidVolume(value);
         if (formatted !== value) onChange(part.id, field, formatted);
@@ -38,24 +62,19 @@ export default function ServicePartDetails({
     return (
         <div className="border-t border-[var(--border)]/20 pt-4">
             <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <label className={labelClass}>
-                        Артикул
-                    </label>
-
-                    <input
-                        value={part.oemNumber}
-                        onChange={(e) =>
-                            onChange(
-                                part.id,
-                                'oemNumber',
-                                e.target.value
-                            )
-                        }
-                        placeholder="Например, W 610/6"
-                        className={fieldClass}
-                    />
-                </div>
+                <CatalogAutocompleteField
+                    label="Артикул"
+                    value={part.oemNumber}
+                    suggestions={matches.map(match => ({
+                        value: match.key,
+                        label: [match.oemNumber, match.brand, match.name].filter(Boolean).join(' · '),
+                    }))}
+                    onChange={value => onChange(part.id, 'oemNumber', value)}
+                    onSelect={selectArticle}
+                    placeholder="Например, W 610/6"
+                    inputClassName={fieldClass}
+                    labelClassName="block text-xs font-medium text-[var(--text-muted)]"
+                />
 
                 <div>
                     <label className={labelClass}>

@@ -1,15 +1,25 @@
 'use client';
 
+import { useId } from 'react';
 import { CatalogAutocompleteField } from './CatalogAutocompleteField';
+import { CatalogSelect } from './CatalogSelect';
 
 import type { useCatalogCarSelection } from '../hooks/useCatalogCarSelection';
 
 interface Props {
     selection: ReturnType<typeof useCatalogCarSelection>;
     fromVinMatch?: boolean;
+    styledSelects?: boolean;
+    selectsDisabled?: boolean;
 }
 
-export function CarCatalogFields({ selection, fromVinMatch = false }: Props) {
+const selectClassName = 'w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-[var(--text)]';
+
+export function CarCatalogFields({ selection, fromVinMatch = false, styledSelects, selectsDisabled }: Props) {
+    const selectId = useId();
+    const modificationPlaceholder = selection.modification.required
+        ? 'Выберите одну из совпавших модификаций'
+        : 'Моей модификации нет / укажу характеристики';
     const { start, end } = selection.productionYears ?? {};
     const yearRange = start === end ? start : [start, end].filter(Boolean).join('–');
     return (
@@ -71,16 +81,20 @@ export function CarCatalogFields({ selection, fromVinMatch = false }: Props) {
             </div>
 
             {selection.facelift.options.length > 0 && (
-                <label className="block space-y-2">
-                    <span className="text-sm font-medium text-[var(--text)]">Версия кузова (необязательно)</span>
-                    <select value={selection.facelift.value} onChange={event => selection.facelift.onChange(event.target.value)}
-                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-[var(--text)]">
-                        <option value="">Не определено</option>
-                        {selection.facelift.legacyValue && (
-                            <option value={selection.facelift.legacyValue.value} disabled>{selection.facelift.legacyValue.label}</option>
-                        )}
-                        {selection.facelift.options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                    </select>
+                <label className="block space-y-2" htmlFor={selectId + '-facelift'}>
+                    <span className="block text-sm font-medium text-[var(--text)]">Версия кузова (необязательно)</span>
+                    <CatalogSelect
+                        id={selectId + '-facelift'}
+                        value={selection.facelift.value}
+                        onChange={selection.facelift.onChange}
+                        placeholder="Не определено"
+                        nativeClassName={selectClassName}
+                        styled={styledSelects}
+                        disabled={selectsDisabled}
+                        options={selection.facelift.legacyValue
+                            ? [{ ...selection.facelift.legacyValue, disabled: true }, ...selection.facelift.options]
+                            : selection.facelift.options}
+                    />
                     {fromVinMatch && selection.modification.value && !selection.facelift.value && (
                         <span className="block text-xs text-[var(--text-muted)]">
                             Укажите версию кузова, если знаете.
@@ -89,28 +103,21 @@ export function CarCatalogFields({ selection, fromVinMatch = false }: Props) {
                 </label>
             )}
 
-            <label className="block space-y-2">
-                <span className="text-sm font-medium text-[var(--text)]">
+            <label className="block space-y-2" htmlFor={selectId + '-modification'}>
+                <span className="block text-sm font-medium text-[var(--text)]">
                     Проверенная модификация
                 </span>
-                <select
+                <CatalogSelect
+                    id={selectId + '-modification'}
                     value={selection.modification.value}
-                    disabled={selection.modification.disabled}
+                    onChange={selection.modification.onChange}
+                    disabled={selectsDisabled || selection.modification.disabled}
                     required={selection.modification.required}
-                    onChange={event => selection.modification.onChange(event.target.value)}
-                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-[var(--text)]"
-                >
-                    <option value="">
-                        {selection.modification.required
-                            ? 'Выберите одну из совпавших модификаций'
-                            : 'Моей модификации нет / укажу характеристики'}
-                    </option>
-                    {selection.modification.options.map(option => (
-                        <option key={option.value} value={option.value}>
-                            {option.label}
-                        </option>
-                    ))}
-                </select>
+                    placeholder={modificationPlaceholder}
+                    nativeClassName={selectClassName}
+                    styled={styledSelects}
+                    options={selection.modification.options}
+                />
                 {selection.modification.total > 0 && (
                     <span className="block text-xs text-[var(--text-muted)]">
                         Найдено модификаций: {selection.modification.options.length} из {selection.modification.total}
@@ -120,10 +127,10 @@ export function CarCatalogFields({ selection, fromVinMatch = false }: Props) {
                     {selection.modification.selectionNeedsReview
                         ? 'Год или код кузова отличаются от выбранной карточки. Каталог откроется по вашему выбору, а расхождение попадёт на проверку.'
                         : selection.modification.value
-                            ? 'ИИ-каталог будет доступен сразу после сохранения автомобиля.'
+                            ? 'Общий каталог будет доступен сразу после сохранения автомобиля.'
                         : selection.modification.required
                             ? 'Подходят несколько модификаций. Укажите код кузова или выберите вариант из списка.'
-                            : 'Укажите характеристики. Пока автомобиль на проверке, в ИИ-каталоге можно выбрать готовую модификацию или посмотреть ближайшую.'}
+                            : 'Укажите характеристики. Пока автомобиль на проверке, в общем каталоге можно выбрать готовую модификацию или посмотреть ближайшую.'}
                 </span>
             </label>
 

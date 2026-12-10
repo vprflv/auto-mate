@@ -1,0 +1,13 @@
+.illustration {
+    display: block;
+    width: min(15rem, 100%);
+    height: auto;
+    margin: 0 auto 1rem;
+    color: var(--link);
+}
+
+:global(html[data-theme='light']) .illustration {
+    width: min(14rem, 100%);
+    margin-bottom: 0.75rem;
+    color: #0099d6;
+}

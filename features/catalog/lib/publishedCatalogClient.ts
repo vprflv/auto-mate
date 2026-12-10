@@ -1,9 +1,9 @@
 import type { StoredMasterModel } from '@/features/admin/lib/system-store/types';
 import type { CarCatalogPreference } from '@/types';
 import type { CatalogSection } from '@/types/catalog/catalog';
-import { publishedCatalogKey, type CatalogContent, type PublishedModel } from './publishedCatalogTypes';
+import { publishedCatalogKey, type ArchiveCatalogMatch, type CatalogContent, type PublishedModel } from './publishedCatalogTypes';
 
-type CatalogIndex = { revision: string | null; models: PublishedModel[] };
+type CatalogIndex = { revision: string | null; models: PublishedModel[]; additional?: { key: string; revision: string } };
 let index: CatalogIndex = { revision: null, models: [] };
 let request: Promise<CatalogIndex> | undefined;
 
@@ -20,6 +20,31 @@ export function loadPublishedCatalogIndex(): Promise<CatalogIndex> {
         })().finally(() => { request = undefined; });
     }
     return request;
+}
+
+export async function loadVehicleCatalogIndex(preference?: CarCatalogPreference, signal?: AbortSignal): Promise<CatalogIndex> {
+    const current = await loadPublishedCatalogIndex();
+    if (!preference || publishedModification(preference, current.models) || signal?.aborted) return current;
+
+    const { brandSlug, modelSlug, modificationId } = preference;
+    const query = new URLSearchParams({ brand: brandSlug, model: modelSlug, modification: modificationId });
+    const timeout = AbortSignal.timeout(4_000);
+    try {
+        const response = await fetch('/api/catalog/index?' + query, {
+            cache: 'no-cache', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        });
+        if (!response.ok) return current;
+        const { models: [target], revision } = await response.json() as CatalogIndex;
+        if (!target || !revision) return current;
+        const existing = current.models.find(model => model.brandSlug === brandSlug && model.modelSlug === modelSlug);
+        const models = existing
+            ? current.models.map(model => model === existing
+                ? { ...model, modifications: [...model.modifications, ...target.modifications] } : model)
+            : [...current.models, target];
+        return { ...current, models, additional: { key: publishedCatalogKey(preference), revision } };
+    } catch {
+        return current;
+    }
 }
 
 export function effectiveCatalogModels(local: StoredMasterModel[], published = index.models): StoredMasterModel[] {
@@ -46,17 +71,18 @@ export function hasPublishedModification(preference: CarCatalogPreference) {
     return Boolean(publishedModification(preference));
 }
 
-export function getPublishedServiceFillOptions(preference: CarCatalogPreference) {
-    return publishedModification(preference)?.serviceFillOptions;
+export function getPublishedServiceFillOptions(preference: CarCatalogPreference, catalog = index) {
+    return publishedModification(preference, catalog.models)?.serviceFillOptions;
 }
 
 export async function fetchPublishedCatalogSection(
     preference: CarCatalogPreference, section: CatalogSection, selected: boolean, catalog: CatalogIndex,
 ): Promise<CatalogContent | 'outdated' | undefined> {
-    if (!catalog.revision || !publishedModification(preference, catalog.models)) return undefined;
+    const revision = catalog.additional?.key === publishedCatalogKey(preference) ? catalog.additional.revision : catalog.revision;
+    if (!revision || !publishedModification(preference, catalog.models)) return undefined;
     const query = new URLSearchParams({
         brand: preference.brandSlug, model: preference.modelSlug, modification: preference.modificationId,
-        section, mode: selected ? 'selected' : 'confirmed', revision: catalog.revision,
+        section, mode: selected ? 'selected' : 'confirmed', revision,
     });
     const response = await fetch('/api/catalog/section?' + query);
     if (response.status === 409) return 'outdated';
@@ -71,10 +97,10 @@ type FrameMatch = CarCatalogPreference & {
 type FrameResult = {
     identifier: { frameNumber: string; frameCode?: string };
     matches: FrameMatch[];
+    archiveMatches?: ArchiveCatalogMatch[];
 };
 
 export async function lookupPublishedFrame(value: string, signal: AbortSignal): Promise<FrameResult | 'limited' | undefined> {
-    if (!index.revision) return undefined;
     const response = await fetch('/api/catalog/frame', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ value }), signal,

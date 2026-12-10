@@ -16,6 +16,12 @@ export type CarCatalogSelection = {
 
 export type CatalogBranch = { category: string; assembly?: string; title: string };
 
+export type FluidProductVersion = {
+    name: string;
+    fluidSpec?: string;
+    packageVolumeLiters?: number;
+};
+
 export type CatalogPartPayload = {
     part: {
         brand: string;
@@ -31,6 +37,7 @@ export type CatalogPartPayload = {
     };
     nodes: CatalogBranch[];
     compatibleModifications: string[];
+    keepFluidVersion?: boolean;
     installationsByModification?: PartInstallationMap;
     fillCapacitiesByModification?: Record<string, import('@/types/oil').StoredFluidFillAmount>;
 };
@@ -44,6 +51,8 @@ export type Car = CarCatalogSelection & {
     catalogPreference?: CarCatalogPreference;
     catalogAwaitingReview?: string;
     catalogYearApproval?: string;
+    catalogProposedModificationId?: string;
+    catalogModeratorApproval?: true;
     initialPartCategories?: { id: string; label: string }[];
     id: string;
     vin: string;

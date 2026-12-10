@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ListChecks, Pencil } from 'lucide-react';
+import { CatalogSelect } from './CatalogSelect';
 import type { StoredMasterModel } from '@/features/admin/lib/system-store/types';
 import { compareCatalogModificationAttributes } from '@/features/catalog/lib/sortCatalogModifications';
 import type { CatalogVinMatch } from '../lib/catalogVinRules';
@@ -19,15 +20,17 @@ interface Props {
     onManual?: (model?: StoredMasterModel) => void;
     onNoMatch?: () => void;
     backLabel?: string;
+    styledSelects?: boolean;
 }
 
 const selectClass = 'w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-3 text-[var(--text)] focus-visible:outline-2 focus-visible:outline-[var(--link)] disabled:opacity-50';
 
-export function CatalogModificationPicker({ correctedVin, models, reason, identifier, hint, onBack, onChoose, onManual, onNoMatch, backLabel = 'К поиску автомобиля' }: Props) {
+export function CatalogModificationPicker({ correctedVin, models, reason, identifier, hint, onBack, onChoose, onManual, onNoMatch, backLabel = 'К поиску автомобиля', styledSelects = false }: Props) {
     const [brandSlug, setBrandSlug] = useState('');
     const [modelSlug, setModelSlug] = useState('');
     const [showAll, setShowAll] = useState(false);
     const heading = useRef<HTMLHeadingElement>(null);
+    const selectId = useId();
 
     useEffect(() => { heading.current?.focus(); }, []);
 
@@ -79,22 +82,33 @@ export function CatalogModificationPicker({ correctedVin, models, reason, identi
                 )}
                 {models.length > 0 && showCatalog && (
                     <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                        <label className="space-y-1 text-sm font-medium">
+                        <label className="min-w-0 space-y-1 text-sm font-medium" htmlFor={selectId + '-brand'}>
                             <span>Марка</span>
-                            <select className={selectClass} value={brandSlug} onChange={event => {
-                                setBrandSlug(event.target.value);
-                                setModelSlug('');
-                            }}>
-                                <option value="">Выберите марку</option>
-                                {brands.map(([slug, name]) => <option key={slug} value={slug}>{name}</option>)}
-                            </select>
+                            <CatalogSelect
+                                id={selectId + '-brand'}
+                                placeholder="Выберите марку"
+                                options={brands.map(([value, label]) => ({ value, label }))}
+                                value={brandSlug}
+                                onChange={value => {
+                                    setBrandSlug(value);
+                                    setModelSlug('');
+                                }}
+                                nativeClassName={selectClass}
+                                styled={styledSelects}
+                            />
                         </label>
-                        <label className="space-y-1 text-sm font-medium">
+                        <label className="min-w-0 space-y-1 text-sm font-medium" htmlFor={selectId + '-model'}>
                             <span>Модель</span>
-                            <select className={selectClass} value={modelSlug} disabled={!brandSlug} onChange={event => setModelSlug(event.target.value)}>
-                                <option value="">Выберите модель</option>
-                                {brandModels.map(item => <option key={item.modelSlug} value={item.modelSlug}>{item.modelName}</option>)}
-                            </select>
+                            <CatalogSelect
+                                id={selectId + '-model'}
+                                placeholder="Выберите модель"
+                                options={brandModels.map(item => ({ value: item.modelSlug, label: item.modelName }))}
+                                value={modelSlug}
+                                onChange={setModelSlug}
+                                disabled={!brandSlug}
+                                nativeClassName={selectClass}
+                                styled={styledSelects}
+                            />
                         </label>
                     </div>
                 )}

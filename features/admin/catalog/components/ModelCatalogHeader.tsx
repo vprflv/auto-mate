@@ -7,7 +7,6 @@ import { toast } from 'sonner';
 import {
     ChevronLeft,
     CarFront,
-    Users,
     CheckCircle2,
     Trash2,
 } from 'lucide-react';
@@ -44,7 +43,7 @@ export function ModelCatalogHeader({ model }: Props) {
             return false;
         }
         toast.success('Модель удалена из каталога');
-        router.replace('/admin/catalog');
+        router.replace('/wrkspacr/catalog');
         return true;
     }
 
@@ -52,7 +51,7 @@ export function ModelCatalogHeader({ model }: Props) {
         <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <Link
-                    href="/admin/catalog"
+                    href="/wrkspacr/catalog"
                     className="inline-flex items-center gap-1 text-sm font-medium text-[var(--text-muted)] transition hover:text-[var(--link)]"
                 >
                     <ChevronLeft className="h-4 w-4" />
@@ -112,19 +111,6 @@ export function ModelCatalogHeader({ model }: Props) {
                                 {model.years}
                             </span>
                         </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-4 rounded-2xl border border-[var(--border)]/50 bg-[var(--bg-elevated)]/60 px-5 py-3">
-                        <Users className="h-5 w-5 text-[var(--link)]" />
-
-                        <div>
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)]">
-                                В гаражах пользователей
-                            </p>
-                            <p className="text-xl font-black text-[var(--text)]">
-                                {model.registeredCount || 0} авто
-                            </p>
-                        </div>
                     </div>
                 </div>
             </div>

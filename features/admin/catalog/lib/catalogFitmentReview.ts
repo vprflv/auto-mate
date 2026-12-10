@@ -11,8 +11,10 @@ import type { CatalogSection } from '@/types/catalog/catalog';
 import type { CatalogVinMatch } from '@/features/garage/add/lib/catalogVinRules';
 
 export function buildCatalogFitmentReview(
-    state: SystemState, { model, modification }: CatalogVinMatch, since?: string, catalogSection?: CatalogSection,
+    state: SystemState, { model, modification }: CatalogVinMatch, since?: string | null, catalogSection?: CatalogSection,
 ) {
+    // A null cutoff includes the entire journal in a changes-only report.
+    const changesOnly = since !== undefined;
     const inScope = (category: string) => !catalogSection || getCatalogSection(category) === catalogSection;
     const pathFor = ({ category, title, assembly }: Pick<StoredCatalogNode, 'category' | 'title' | 'assembly'>) =>
         [getCatalogCategoryLabel(category, state.catalogCategoryLabels), title, assembly].filter(Boolean);
@@ -106,7 +108,7 @@ export function buildCatalogFitmentReview(
         if (!changedKeys.has(key(part))) continue;
         for (const number of [...part.oemCrosses, ...part.shownWithOem]) contextNumbers.add(originalKey(part.section, number));
     }
-    const selectedParts = since ? parts.filter(part => {
+    const selectedParts = changesOnly ? parts.filter(part => {
         if (changedKeys.has(key(part))) return true;
         if (part.isOem) return contextNumbers.has(originalKey(part.section, part.article));
         return part.inheritedFrom.some(original => changedKeys.has(key({ ...original, isOem: true, section: part.section })));
@@ -135,14 +137,14 @@ export function buildCatalogFitmentReview(
         schemaVersion: 1,
         ...(catalogSection && { catalogSection }),
         exportedAt: new Date().toISOString(),
-        scope: since ? { mode: 'changes', since } : { mode: 'full' },
+        scope: changesOnly ? { mode: 'changes', since } : { mode: 'full' },
         modification: {
             brandSlug: model.brandSlug, modelSlug: model.modelSlug, make: model.brandName, model: model.modelName,
             id: modificationId, name: modification.name, attributes: modification.attributes,
         },
         reviewTask: partReviewTask + (includeFluids ? fluidReviewTask : ''),
-        parts: selectedParts.map(part => ({ ...part, ...(since && !changedKeys.has(key(part)) ? { context: true } : {}) })),
-        needsReview: since ? needsReview.filter(part => changedKeys.has(key(part))) : needsReview,
+        parts: selectedParts.map(part => ({ ...part, ...(changesOnly && !changedKeys.has(key(part)) ? { context: true } : {}) })),
+        needsReview: changesOnly ? needsReview.filter(part => changedKeys.has(key(part))) : needsReview,
         changes,
         ...(includeFluids && { fillCapacities, fillCapacityChanges }),
     };

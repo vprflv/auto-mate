@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Car } from '@/types';
-import { CarIcon, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import CarPhotoPlaceholder from './CarPhotoPlaceholder';
+import styles from './CarCard.module.css';
 
 type Props = {
     car: Car;
@@ -35,10 +37,10 @@ export default function CarCard({ car, onRemove }: Props) {
           bg-[var(--card)] теперь примет мягкий песочный оттенок в светлой теме.
           Сделали деликатную полупрозрачную рамку border-[var(--border)]/20, чтобы она смотрелась утонченно.
         */
-        <div className="group relative bg-[var(--card)] border border-[var(--border)]/20 rounded-3xl p-6 transition-all duration-300 h-full flex flex-col outline-none hover:border-[var(--btn-primary)]/40 hover:shadow-[0_10px_30px_rgba(74,35,0,0.03)] [html[data-theme=dark]_&]:hover:shadow-[0_0_30px_rgba(57,255,20,0.03)] focus-within:ring-2 focus-within:ring-[var(--btn-primary)]/40">
+        <div className={`${styles.card} group relative bg-[var(--card)] border border-[var(--border)]/20 rounded-3xl p-6 transition-all duration-300 h-full flex flex-col outline-none hover:border-[var(--btn-primary)]/40 hover:shadow-[0_10px_30px_rgba(74,35,0,0.03)] [html[data-theme=dark]_&]:hover:shadow-[0_0_30px_rgba(57,255,20,0.03)] focus-within:ring-2 focus-within:ring-[var(--btn-primary)]/40`}>
 
             {/* Изображение / Заглушка */}
-            <div className="aspect-[16/10] bg-[var(--bg-elevated)] rounded-2xl overflow-hidden mb-5 relative border border-[var(--border)]/20 transition-colors">
+            <div className={`${styles.photo} aspect-[16/10] bg-[var(--bg-elevated)] rounded-2xl overflow-hidden mb-5 relative border border-[var(--border)]/20 transition-colors`}>
                 {car.photos?.[0] ? (
                     <img
                         src={car.photos[0]}
@@ -46,9 +48,7 @@ export default function CarCard({ car, onRemove }: Props) {
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     />
                 ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-b from-[var(--bg-elevated)] to-[var(--bg)]">
-                        <CarIcon className="w-12 h-12 text-[var(--text-dim)] transition-all duration-500 group-hover:text-[var(--btn-primary)]/40 group-hover:scale-110" />
-                    </div>
+                    <CarPhotoPlaceholder bodyClass={car.bodyClass} />
                 )}
             </div>
 
@@ -80,7 +80,7 @@ export default function CarCard({ car, onRemove }: Props) {
             </div>
 
             {/* Характеристики автомобиля */}
-            <div className="space-y-2.5 text-sm mb-6 border-t border-[var(--border)]/20 pt-4">
+            <div className={`${styles.specifications} space-y-2.5 text-sm mb-6 border-t border-[var(--border)]/20 pt-4`}>
                 {car.bodyClass && (
                     <div className="flex justify-between gap-3 items-baseline">
                         <span className="text-[var(--text-dim)] font-medium">Кузов</span>
@@ -117,7 +117,7 @@ export default function CarCard({ car, onRemove }: Props) {
             </div>
 
             {/* Кнопки действий */}
-            <div className="mt-auto pt-5 border-t border-[var(--border)]/20 flex gap-3">
+            <div className={`${styles.actions} mt-auto pt-5 border-t border-[var(--border)]/20 flex gap-3`}>
                 <Link
                     href={`/garage/${car.id}`}
                     className="flex-1 text-center bg-[var(--bg-elevated)] text-[var(--text)] py-3 rounded-xl text-sm font-semibold border border-[var(--border)]/30 transition-all duration-200 cursor-pointer hover:bg-[var(--border)]/60 active:scale-[0.98]"

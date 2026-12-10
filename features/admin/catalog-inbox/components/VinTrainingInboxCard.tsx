@@ -84,6 +84,7 @@ function VinTrainingReviewForm({ item, models, onReject, draft }: Props & { draf
     const yearFields = useRef(new Map<string, HTMLInputElement>());
     const [removed, setRemoved] = useState<{ vin: string; years: Record<string, string> }>();
     const [error, setError] = useState('');
+    const [approving, setApproving] = useState(false);
     const specs = item.carSpecs;
     const garageFields = [
         ['VIN автомобиля', item.carVin],
@@ -198,9 +199,9 @@ function VinTrainingReviewForm({ item, models, onReject, draft }: Props & { draf
         setError('');
     }
 
-    function approve(event: FormEvent<HTMLFormElement>) {
+    async function approve(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!duplicate && (blocked || needsTarget)) return;
+        if (approving || (!duplicate && (blocked || needsTarget))) return;
         setError('');
         if (!parsed.success) {
             if (advanced.current) advanced.current.open = true;
@@ -210,17 +211,20 @@ function VinTrainingReviewForm({ item, models, onReject, draft }: Props & { draf
             setError(label ? `Проверьте поле «${label}». ${issue.message}` : issue.message);
             return;
         }
+        setApproving(true);
         try {
             if (duplicate) {
                 skipDuplicateVinTraining(item.id, parsed.data);
                 toast.success('Дубль пропущен. Данные уже есть в каталоге.');
                 return;
             }
-            const linked = approveVinTraining(item.id, parsed.data, targetId || undefined, action);
+            const linked = await approveVinTraining(item.id, parsed.data, targetId || undefined, action);
             toast.success(frameRules.length && !rules.length ? 'Правила Frame сохранены в каталоге.' : !rules.length ? 'Модификация одобрена.' : linked
                 ? `VIN-правила сохранены. Привязано машин: ${linked}.` : frameRules.length ? 'Правила VIN и Frame сохранены в каталоге.' : 'VIN-правила сохранены в каталоге.');
         } catch (error) {
             setError(error instanceof Error ? error.message : 'Не удалось одобрить заявку.');
+        } finally {
+            setApproving(false);
         }
     }
 
@@ -483,9 +487,9 @@ function VinTrainingReviewForm({ item, models, onReject, draft }: Props & { draf
                             Закрыть без сохранения
                         </button>
                     </Dialog.Close>
-                    <button type="submit" disabled={!duplicate && (blocked || needsTarget)}
+                    <button type="submit" disabled={approving || (!duplicate && (blocked || needsTarget))}
                         className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                        {duplicate ? 'Пропустить дубль' : blocked ? 'Исправьте пересечения' : needsTarget ? 'Выберите действие' : action === 'update' ? 'Объединить с карточкой'
+                        {approving ? 'Сохранение…' : duplicate ? 'Пропустить дубль' : blocked ? 'Исправьте пересечения' : needsTarget ? 'Выберите действие' : action === 'update' ? 'Объединить с карточкой'
                             : action === 'replace' ? 'Заменить данные карточки' : action === 'separate' ? 'Сохранить отдельно' : target
                             ? (rules.length || frameRules.length ? 'Добавить правила' : 'Подтвердить модификацию') : 'Создать модификацию'}
                     </button>

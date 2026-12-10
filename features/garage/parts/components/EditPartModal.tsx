@@ -12,6 +12,7 @@ type Props = {
     carId: string;
     item: CarPartItem | null;
     open: boolean;
+    isCreating: boolean;
     onClose: () => void;
     onSave: (item: CarPartItem) => void;
     onDelete?: (id: string) => void;
@@ -21,6 +22,7 @@ export default function EditPartModal({
                                           carId,
                                           item,
                                           open,
+                                          isCreating,
                                           onClose,
                                           onSave,
                                           onDelete,
@@ -45,6 +47,8 @@ export default function EditPartModal({
 
     if (!open || !form) return null;
 
+    const articleField = item?.analogNumber?.trim() ? 'analogNumber' : 'oemNumber';
+
     return (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
             <div
@@ -55,7 +59,7 @@ export default function EditPartModal({
             <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl border border-[var(--border)]/30 bg-[var(--card)] p-5 space-y-4 shadow-[0_20px_60px_rgba(0,0,0,0.25)] sm:rounded-3xl">
                 <div className="flex items-center justify-between">
                     <h3 className="text-lg font-semibold text-[var(--text)]">
-                        Редактировать
+                        {isCreating ? 'Добавить запчасть' : 'Редактировать'}
                     </h3>
 
                     <button
@@ -216,42 +220,14 @@ export default function EditPartModal({
                     </div>
                 </div>
 
-                {/* OEM / аналог */}
-                <div className="grid grid-cols-2 gap-3">
-                    <div>
-                        <label className="mb-1 block text-xs text-[var(--text-muted)]">
-                            Ориг. номер
-                        </label>
-
-                        <input
-                            value={form.oemNumber || ''}
-                            onChange={(e) =>
-                                set({
-                                    oemNumber:
-                                    e.target.value,
-                                })
-                            }
-                            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text)] outline-none transition focus:border-[var(--btn-primary)]"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="mb-1 block text-xs text-[var(--text-muted)]">
-                            Аналог
-                        </label>
-
-                        <input
-                            value={form.analogNumber || ''}
-                            onChange={(e) =>
-                                set({
-                                    analogNumber:
-                                    e.target.value,
-                                })
-                            }
-                            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text)] outline-none transition focus:border-[var(--btn-primary)]"
-                        />
-                    </div>
-                </div>
+                <label className="block">
+                    <span className="mb-1 block text-xs text-[var(--text-muted)]">Артикул</span>
+                    <input
+                        value={form[articleField] ?? ''}
+                        onChange={(event) => set({ [articleField]: event.target.value })}
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text)] outline-none transition focus:border-[var(--btn-primary)]"
+                    />
+                </label>
 
                 {/* Заметка */}
                 <div>
@@ -298,7 +274,7 @@ export default function EditPartModal({
                         onClick={handleSave}
                         className="flex-1 rounded-2xl bg-[var(--btn-primary)] py-3 text-sm text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)] active:scale-[0.98]"
                     >
-                        Сохранить
+                        {isCreating ? 'Добавить' : 'Сохранить'}
                     </button>
                 </div>
             </div>

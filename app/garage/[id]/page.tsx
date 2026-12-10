@@ -12,6 +12,7 @@ import CarSectionNav from '@/features/garage/car/components/CarSectionNav';
 import CarSectionContent from '@/features/garage/car/components/CarSectionContent';
 
 import type { CarSection } from '@/features/garage/car/types/types';
+import styles from '@/features/garage/car/components/CarDetails.module.css';
 
 const CONTENT_ID = 'car-section-content';
 
@@ -41,7 +42,7 @@ export default function CarPage() {
 
     if (loading) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--text)]">
+            <div data-carr-light-palette className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--text)]">
                 <p className="animate-pulse text-lg font-medium text-[var(--text-muted)]">
                     Загрузка...
                 </p>
@@ -51,7 +52,7 @@ export default function CarPage() {
 
     if (!car) {
         return (
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--bg)] text-[var(--text)]">
+            <div data-carr-light-palette className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--bg)] text-[var(--text)]">
                 <p className="text-lg text-[var(--text-muted)]">
                     Автомобиль не найден
                 </p>
@@ -67,10 +68,10 @@ export default function CarPage() {
     }
 
     return (
-        <div className="relative min-h-screen w-full bg-[var(--bg)] text-[var(--text)] transition-colors duration-200">
+        <div data-carr-light-palette className={`${styles.page} relative min-h-screen w-full bg-[var(--bg)] text-[var(--text)] transition-colors duration-200`}>
             <CarHeader />
 
-            <main className="relative z-10 mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8">
+            <main className={`${styles.main} relative z-10 mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8`}>
                 <div className="mb-4 sm:mb-6">
                     <CarTitle car={car} />
                 </div>
@@ -85,7 +86,7 @@ export default function CarPage() {
                     id={CONTENT_ID}
                     role="tabpanel"
                     aria-labelledby={`${CONTENT_ID}-tab-${section}`}
-                    className="mt-4 min-w-0 sm:mt-6"
+                    className={`${styles.panel} mt-4 min-w-0 sm:mt-6`}
                 >
                     <CarSectionContent
                         section={section}

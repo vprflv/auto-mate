@@ -94,7 +94,7 @@ export function CarInboxCard({ item, onApprove, onReject }: Props) {
                     <Dialog.Portal>
                         <Dialog.Overlay className="fixed inset-0 z-[300] bg-black/60" />
                         <Dialog.Content className="fixed left-1/2 top-1/2 z-[301] max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-[var(--text)]">
-                            <Dialog.Title className="text-lg font-semibold">Проверка привязки к ИИ-каталогу</Dialog.Title>
+                            <Dialog.Title className="text-lg font-semibold">Проверка привязки к общему каталогу</Dialog.Title>
                             <Dialog.Description className="text-sm text-[var(--text-muted)]">Каталог уже открыт. Закрытие проверки сохраняет выбор пользователя.</Dialog.Description>
                             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
                                 <dt className="text-[var(--text-muted)]">Автомобиль</dt><dd>{item.carBrand} {item.carModel} · {item.carYear}</dd>

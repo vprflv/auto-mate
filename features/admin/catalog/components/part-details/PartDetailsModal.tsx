@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { FLUID_CATALOG_CATEGORY } from '@/features/catalog/lib/catalogSections';
+import { sameFluidProductVersion } from '@/features/admin/lib/system-store/fluidProductVersions';
 
 import type {
     StoredPartItem,
@@ -55,6 +56,8 @@ export function PartDetailsModal({
 
     if (!isOpen || !part || !node) return null;
 
+    const versions = part.importedFluidVersions?.filter(version => !sameFluidProductVersion(part, version)) ?? [];
+
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm sm:p-6">
             <div
@@ -71,6 +74,21 @@ export function PartDetailsModal({
 
                 <div className="custom-scrollbar flex-1 space-y-6 overflow-y-auto p-6">
                     <PartIdentity part={part} />
+                    {versions.length > 0 && (
+                        <section aria-label="Версии из импорта" className="space-y-2 rounded-2xl border border-[var(--border)]/40 p-4 text-sm">
+                            <h3 className="font-semibold">Версии из импорта</h3>
+                            <ul className="space-y-3">
+                                {versions.map(version => (
+                                    <li key={JSON.stringify([version.name, version.fluidSpec, version.packageVolumeLiters])}>
+                                        <p className="break-words font-medium">{version.name}</p>
+                                        {version.fluidSpec && <p className="text-[var(--text-muted)]">Вязкость или допуск · {version.fluidSpec}</p>}
+                                        {version.packageVolumeLiters !== undefined &&
+                                            <p className="text-[var(--text-muted)]">Упаковка · {version.packageVolumeLiters} л</p>}
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                     <PartOriginalityEditor key={part.id} nodeId={node.id} part={part} />
 
                     {nameDraft === null ? (

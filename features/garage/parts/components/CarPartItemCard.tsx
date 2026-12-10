@@ -17,6 +17,8 @@ export default function CarPartItemCard({
                                             item,
                                             onEdit,
                                         }: Props) {
+    const article = item.analogNumber?.trim() || item.oemNumber;
+
     return (
         <div
             className="
@@ -87,9 +89,9 @@ export default function CarPartItemCard({
 
 
 
-                    {item.oemNumber && (
+                    {article && (
                         <p className="mt-2 truncate font-mono text-xs font-medium text-[var(--text-dim)]">
-                            {item.oemNumber}
+                            {article}
                         </p>
                     )}
                 </div>
@@ -116,7 +118,7 @@ export default function CarPartItemCard({
                     Изменить
                 </button>
 
-                <BuyPartAction carId={carId} name={item.name} brand={item.brand} article={item.analogNumber || item.oemNumber} />
+                <BuyPartAction carId={carId} name={item.name} brand={item.brand} article={article} />
             </div>
         </div>
     );

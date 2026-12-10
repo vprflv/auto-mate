@@ -1,11 +1,11 @@
 import HomeAuthForm from '@/features/auth/components/HomeAuthForm';
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ mode?: string | string[] }> }) {
-    const { mode } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ mode?: string | string[], next?: string | string[] }> }) {
+    const { mode, next } = await searchParams;
     const initialMode = mode === 'register' ? 'register' : 'login';
     return (
-        <div className="min-h-screen bg-[#0A0A0A] text-[#F5F5F5] relative">
-            <div className="fixed inset-0 z-0">
+        <div data-carr-light-palette className="min-h-screen bg-[var(--bg)] text-[var(--text)] relative">
+            <div aria-hidden="true" className="fixed inset-0 z-0 pointer-events-none [html[data-theme=light]_&]:hidden">
                 <div
                     className="absolute inset-0 bg-cover bg-center bg-no-repeat"
                     style={{
@@ -17,7 +17,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </div>
 
             <div className="relative z-10">
-                <HomeAuthForm key={initialMode} initialMode={initialMode} />
+                <HomeAuthForm key={initialMode} initialMode={initialMode} destination={next === 'wrkspacr' ? '/wrkspacr' : '/garage'} />
             </div>
         </div>
     );

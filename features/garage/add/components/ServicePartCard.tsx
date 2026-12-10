@@ -2,6 +2,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { ServiceArticleMatch } from '../lib/serviceArticleMatches';
 
 import { PartForm } from '@/features/garage/add/types/serviceForm';
 import { PartCategory } from '@/types';
@@ -19,6 +20,7 @@ import {addUserFluidCategory} from "@/features/garage/lib/userFluidCategories";
 type Props = {
     carId: string;
     part: PartForm;
+    articles: ServiceArticleMatch[];
     index: number;
     referenceFillCapacity?: string;
     recommendedFillCapacity?: string;
@@ -33,6 +35,7 @@ type Props = {
 export default function ServicePartCard({
     carId,
     part,
+    articles,
     index,
     referenceFillCapacity,
     recommendedFillCapacity,
@@ -138,6 +141,7 @@ export default function ServicePartCard({
 
             <ServicePartDetails
                 part={part}
+                articles={articles}
                 referenceFillCapacity={referenceFillCapacity}
                 recommendedFillCapacity={recommendedFillCapacity}
                 onChange={onChange}

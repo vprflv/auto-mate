@@ -1,16 +1,15 @@
 'use client';
 
 import { useRef } from 'react';
-import type { CSSProperties, KeyboardEvent } from 'react';
+import type { ComponentProps, ComponentType, CSSProperties, KeyboardEvent, ReactNode } from 'react';
 
 import {
-    BookOpen,
-    CarFront,
     ChevronLeft,
-    ChevronRight, ClipboardPlus,
-    Component,
-    Droplets,
-    History, Pencil, Sparkles,
+    ChevronRight,
+    ClipboardPlus,
+    History,
+    Pencil,
+    Settings,
     Trash2,
 } from 'lucide-react';
 
@@ -18,21 +17,73 @@ import type { CarSection } from '@/features/garage/car/types/types';
 
 import styles from './CarSectionNav.module.css';
 
+type SectionIconProps = Pick<ComponentProps<'svg'>, 'className' | 'aria-hidden'>;
+
+function OverviewCarIcon({ 'aria-hidden': ariaHidden }: SectionIconProps) {
+    return (
+        <span
+            aria-hidden={ariaHidden}
+            className={styles.overviewMask}
+            style={{ maskImage: 'url("/images/garage-overview-icon.png")' }}
+        />
+    );
+}
+
+function CatalogGearIcon({ children, ...props }: SectionIconProps & { children: ReactNode }) {
+    return (
+        <svg
+            {...props}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="M10.2 4.2V1.7h3.6v2.5l2.4 1 1.8-1.8L20.6 6l-1.8 1.8 1 2.4h2.5v3.6h-2.5
+                l-1 2.4 1.8 1.8-2.6 2.6-1.8-1.8-2.4 1v2.5h-3.6v-2.5l-2.4-1L6 20.6 3.4 18l1.8-1.8-1-2.4H1.7v-3.6h2.5
+                l1-2.4L3.4 6 6 3.4l1.8 1.8Z"
+            />
+            <g fill="currentColor" stroke="none">{children}</g>
+        </svg>
+    );
+}
+
+function PersonalCatalogIcon(props: SectionIconProps) {
+    return (
+        <CatalogGearIcon {...props}>
+            <circle cx="12" cy="9.3" r="2.3" />
+            <path d="M8 16.8v-.7a4 4 0 0 1 8 0v.7Z" />
+        </CatalogGearIcon>
+    );
+}
+
+function SharedCatalogIcon(props: SectionIconProps) {
+    return (
+        <svg {...props} viewBox="0 0 24 24" fill="currentColor" overflow="visible">
+            <Settings size={12} x={6} y={-1.5} strokeWidth={2.25} />
+            <circle cx="5.3" cy="14.2" r="1.85" />
+            <circle cx="12" cy="14.2" r="1.85" />
+            <circle cx="18.7" cy="14.2" r="1.85" />
+            <path d="M2.6 22v-2a2.7 2.7 0 0 1 5.4 0v2Zm6.7 0v-2a2.7 2.7 0 0 1 5.4 0v2Zm6.7 0v-2a2.7 2.7 0 0 1 5.4 0v2Z" />
+        </svg>
+    );
+}
+
 const MENU = [
     {
         id: 'overview',
         label: 'Обзор',
-        icon: CarFront,
+        icon: OverviewCarIcon,
     },
     {
         id: 'catalog',
         label: 'Мой каталог',
-        icon: BookOpen,
+        icon: PersonalCatalogIcon,
     },
     {
         id: 'ai-catalog',
-        label: 'ИИ-каталог',
-        icon: Sparkles,
+        label: 'Общий каталог',
+        icon: SharedCatalogIcon,
     },
     {
         id: 'service',
@@ -57,7 +108,7 @@ const MENU = [
 ] satisfies {
     id: CarSection;
     label: string;
-    icon: typeof CarFront;
+    icon: ComponentType<SectionIconProps>;
 }[];
 type Props = {
     section: CarSection;

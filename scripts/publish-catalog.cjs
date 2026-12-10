@@ -5,8 +5,10 @@ const { loadCatalogTypescript } = require('./load-catalog-typescript.cjs');
 
 async function main() {
     const { gzipSync } = await import('node:zlib');
-    const [input, output, ...extra] = process.argv.slice(2);
-    if (!input || extra.length) throw Error('Usage: node scripts/publish-catalog.cjs <catalog-export.json> [catalog-dir]');
+    const [input, output, mode, ...extra] = process.argv.slice(2);
+    if (!input || extra.length || (mode !== undefined && (mode !== '--archive' || !output))) {
+        throw Error('Usage: node scripts/publish-catalog.cjs <catalog-export.json> [catalog-dir] [--archive]');
+    }
     const root = path.resolve(output || process.env.AUTO_MATE_CATALOG_DIR || 'data/catalog/published');
     const load = loadCatalogTypescript(path.resolve(__dirname, '..'));
     const { parseCatalogSnapshot } = load('features/admin/catalog/lib/parseCatalogSnapshot.ts');
@@ -16,8 +18,7 @@ async function main() {
     const { fillFluidAnalogBranches } = load('features/admin/lib/system-store/fluidAnalogFamily.ts');
     const { publishedCatalogFileKey } = load('features/catalog/lib/publishedCatalogServer.ts');
     const { publishedCatalogSections } = load('features/catalog/lib/publishedCatalogTypes.ts');
-    const { snapshot, counts } = parseCatalogSnapshot(await fs.readFile(input, 'utf8'));
-    if (!counts.modifications) throw Error('В выгрузке нет модификаций.');
+    const { snapshot } = parseCatalogSnapshot(await fs.readFile(input, 'utf8'));
     const revision = randomUUID().replace(/-/g, '');
     const directory = path.join(root, 'versions', revision);
     const brands = new Map();
@@ -63,6 +64,14 @@ async function main() {
     for (const [brand, masterModels] of brands) {
         await writeGzip(path.join(brandDirectory, brand + '.json.gz'), { schemaVersion: 1, masterModels });
     }
+
+    await fs.writeFile(
+        path.join(directory, 'source.json'),
+        JSON.stringify(snapshot),
+        { flag: 'wx' },
+    );
+
+
     const manifest = { schemaVersion: 1, compression: 'gzip', revision, brands: [...brands.keys()].sort() };
     const pending = path.join(root, 'current.' + revision + '.json');
     await fs.writeFile(pending, JSON.stringify(manifest), { flag: 'wx' });

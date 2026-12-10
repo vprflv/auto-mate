@@ -18,11 +18,13 @@ interface Props {
     item: InboxItem;
     isOpen: boolean;
     onClose: () => void;
-    onApprove: (id: string, payload?: ApproveCarModelPayload) => void;
-    onReject: (id: string) => void;
+    onApprove: (id: string, payload?: ApproveCarModelPayload) => void | Promise<void>;
+    onReject?: (id: string) => void;
+    approveLabel?: string;
+    requireModification?: boolean;
 }
 
-export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject }: Props) {
+export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject, approveLabel, requireModification = false }: Props) {
     const vinMismatch = item.vinMismatch;
     const catalogOpen = vinMismatch?.catalogOpen ?? false;
     const specs = item.carSpecs || (item as any).specs || {};
@@ -72,6 +74,7 @@ export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject 
         ? checkCarReviewModification(item, existingModification)
         : null;
     const [approvalError, setApprovalError] = React.useState('');
+    const [submitting, setSubmitting] = React.useState(false);
     const [createMod, setCreateMod] = React.useState(true);
     const [modName, setModName] = React.useState<string>('');
     const [isModNameEdited, setIsModNameEdited] = React.useState(false);
@@ -128,11 +131,11 @@ export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject 
         setTimeout(() => setCopiedVin(false), 2000);
     };
 
-    const handleApprove = () => {
+    const handleApprove = async () => {
         setApprovalError('');
         if (catalogOpen) {
             try {
-                onApprove(item.id);
+                await onApprove(item.id);
             } catch (error: unknown) {
                 setApprovalError(error instanceof Error ? error.message : 'Не удалось сохранить VIN-исключение.');
             }
@@ -153,8 +156,8 @@ export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject 
             years: years.trim(),
             existingModificationId: existingModificationId || undefined,
             approveYearMismatch: Boolean(modificationCheck?.yearConflicts.length),
-            modification: !existingModificationId && createMod && modName.trim() ? {
-                id: `mod_${Date.now().toString(36)}`,
+            modification: existingModificationId ? (requireModification ? existingModification : undefined) : createMod && modName.trim() ? {
+                id: requireModification ? `mod_${crypto.randomUUID()}` : `mod_${Date.now().toString(36)}`,
                 name: modName.trim(),
                 attributes: {
                     ...customObj,
@@ -183,14 +186,17 @@ export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject 
                 assertRequiredModificationAttributes({ fuel: modFuel, bodyClass: modBodyClass });
                 if (!payload.modification) throw new Error('Укажите название модификации.');
             }
-            onApprove(item.id, payload);
+            setSubmitting(true);
+            await onApprove(item.id, payload);
         } catch (error: unknown) {
             setApprovalError(error instanceof Error ? error.message : 'Не удалось одобрить заявку.');
+        } finally {
+            setSubmitting(false);
         }
     };
 
     const handleReject = () => {
-        onReject(item.id);
+        onReject?.(item.id);
     };
 
     return (
@@ -303,13 +309,13 @@ export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject 
                                 </div>
 
                                 <label className="mt-4 block space-y-2 text-sm text-[var(--text)]">
-                                    <span>Модификация для ИИ-каталога</span>
+                                    <span>Модификация для общего каталога</span>
                                     <select
                                         value={existingModification?.id ?? ''}
                                         onChange={event => setSelectedModificationId(event.target.value)}
                                         className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] p-3"
                                     >
-                                        <option value="">Создать новую / одобрить только модель</option>
+                                        <option value="">{requireModification ? 'Создать новую модификацию' : 'Создать новую / одобрить только модель'}</option>
                                         {sortCatalogModifications(existingModel?.modifications ?? []).map(modification => {
                                             const { year, yearEnd, bodyCode } = modification.attributes;
                                             const years = yearEnd && yearEnd !== year ? `${year ?? '…'}–${yearEnd}` : year;
@@ -325,7 +331,7 @@ export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject 
                                             : 'Выбранная пользователем модификация отсутствует в этой модели.'}
                                     </span>}
                                     {existingModification && <span className="block text-xs text-[var(--text-muted)]">
-                                        ИИ-каталог откроется для выбранной модификации. Год автомобиля сохранится.
+                                        Общий каталог откроется для выбранной модификации. Год автомобиля сохранится.
                                     </span>}
                                 </label>
 
@@ -343,6 +349,7 @@ export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject 
                                 {!existingModification && <div className={`mt-4 rounded-2xl border transition-colors p-5 ${createMod ? 'border-[var(--link)]/50 bg-[var(--link)]/5' : 'border-[var(--border)]/40 bg-[var(--bg-elevated)]/20'}`}>
                                     <button
                                         type="button"
+                                        disabled={requireModification}
                                         onClick={() => setCreateMod(!createMod)}
                                         className="flex w-full items-center justify-between text-left cursor-pointer outline-none group"
                                     >
@@ -494,13 +501,13 @@ export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject 
                 {/* Футер с кнопками */}
                 {approvalError && <p role="alert" className="px-6 py-2 text-sm text-[var(--danger)]">{approvalError}</p>}
                 <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-[var(--border)]/40 bg-[var(--bg-elevated)]/30 px-6 py-4">
-                    <button
+                    {onReject && <button
                         type="button"
                         onClick={handleReject}
                         className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-5 py-2.5 text-sm font-semibold text-rose-500 transition hover:bg-rose-500 hover:text-white"
                     >
                         {catalogOpen ? 'Отклонить заявку' : 'Отклонить мусор'}
-                    </button>
+                    </button>}
                     <button
                         type="button"
                         onClick={onClose}
@@ -511,10 +518,10 @@ export function CarModerationModal({ item, isOpen, onClose, onApprove, onReject 
                     <button
                         type="button"
                         onClick={handleApprove}
-                        disabled={!catalogOpen && (!catalog.loaded || Boolean(modificationCheck?.conflicts.length))}
+                        disabled={submitting || (!catalogOpen && (!catalog.loaded || Boolean(modificationCheck?.conflicts.length)))}
                         className="rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-600 disabled:opacity-50"
                     >
-                        {catalogOpen ? 'Сохранить VIN как исключение' : existingModification ? 'Одобрить каталог для модификации' : 'Одобрить в эталон'}
+                        {approveLabel ?? (catalogOpen ? 'Сохранить VIN как исключение' : existingModification ? 'Одобрить каталог для модификации' : 'Одобрить в эталон')}
                     </button>
                 </div>
             </div>

@@ -1,0 +1,61 @@
+:global(html[data-theme='light']) .card {
+    min-width: 0;
+    padding: 16px;
+    border-color: var(--border);
+    border-radius: 16px;
+}
+
+:global(html[data-theme='light']) .card:hover {
+    border-color: var(--btn-primary);
+    box-shadow: 0 0 0 1px var(--btn-primary);
+}
+
+:global(html[data-theme='light']) .card h2 {
+    font-size: 1.375rem;
+    font-weight: 650;
+}
+
+:global(html[data-theme='light']) .photo {
+    margin-bottom: 16px;
+    border-color: var(--border);
+    border-radius: 10px;
+}
+
+:global(html[data-theme='light']) .specifications {
+    margin-bottom: 16px;
+    border-color: var(--border);
+}
+
+:global(html[data-theme='light']) .specifications:empty {
+    display: none;
+}
+
+:global(html[data-theme='light']) .actions {
+    gap: 8px;
+    padding-top: 12px;
+    border-color: var(--border);
+}
+
+:global(html[data-theme='light']) .actions a {
+    min-width: 0;
+    border-radius: 10px;
+}
+
+:global(html[data-theme='light']) .actions a:first-child {
+    color: var(--btn-primary-text);
+    background-color: var(--btn-primary);
+}
+
+:global(html[data-theme='light']) .actions a:first-child:hover {
+    background-color: var(--btn-primary-hover);
+}
+
+:global(html[data-theme='light']) .actions a ~ a {
+    color: var(--link);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border);
+}
+
+:global(html[data-theme='light']) .actions a ~ a:hover {
+    border-color: var(--btn-primary);
+}

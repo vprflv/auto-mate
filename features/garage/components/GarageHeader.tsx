@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useAuth } from '@/features/auth/components/AuthProvider';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import {brand} from "@/features/lib/brand";
 
 export default function GarageHeader() {

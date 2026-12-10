@@ -1,6 +1,7 @@
 'use client';
 
-import { effectiveCatalogModels, loadPublishedCatalogIndex } from '@/features/catalog/lib/publishedCatalogClient';
+import { effectiveCatalogModels, loadVehicleCatalogIndex } from '@/features/catalog/lib/publishedCatalogClient';
+import { storedCatalogTarget } from '@/features/catalog/lib/publishedCatalogTypes';
 import { catalogReviewVersion } from '@/features/catalog/lib/catalogVehicleSelection';
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
@@ -16,6 +17,7 @@ import {
 import {
     createEmptyManualForm,
     getManualFormError,
+    isEngineDisplacementInput,
     mapDecodedToManualForm,
     mapManualFormToCar,
 } from '@/features/garage/add/lib/manualForm';
@@ -113,7 +115,7 @@ export function useEditCar() {
 
         if (
             field === 'displacementL' &&
-            /[-−–—﹣－]/.test(value)
+            !isEngineDisplacementInput(value)
         ) {
             return;
         }
@@ -214,8 +216,8 @@ export function useEditCar() {
                 updatedAt: new Date().toISOString(),
             };
 
-            await loadPublishedCatalogIndex();
-            const masterModels = effectiveCatalogModels(storage.getState().masterModels);
+            const index = await loadVehicleCatalogIndex(storedCatalogTarget(candidate));
+            const masterModels = effectiveCatalogModels(storage.getState().masterModels, index.models);
             const keepsApprovedLink = Boolean(existingCar.catalogModificationId) &&
                 existingCar.catalogModificationId === candidate.catalogModificationId &&
                 existingCar.catalogBrandSlug === candidate.catalogBrandSlug &&

@@ -108,7 +108,7 @@ export default function CarPersonalCatalog({
                         aria-hidden="true"
                     />
 
-                    {tab === 'fluids' ? 'Открыть общий каталог жидкостей' : 'Открыть ИИ-каталог'}
+                    {tab === 'fluids' ? 'Открыть общий каталог жидкостей' : 'Открыть общий каталог'}
 
                     <ArrowUpRight
                         size={16}

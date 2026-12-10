@@ -1,5 +1,5 @@
 import type { Car } from '@/types';
-import type { CatalogModification } from '../types';
+import type { CatalogModification, SystemState } from '../types';
 import { storage } from '../storage';
 import { assertRequiredModificationAttributes } from './modifications';
 import { getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
@@ -25,6 +25,31 @@ export interface ApproveCarModelPayload {
     existingModificationId?: string;
     approveYearMismatch?: boolean;
     modification?: Pick<CatalogModification, 'id' | 'name' | 'attributes'>;
+}
+
+function addApprovedCatalogModel(
+    state: SystemState, brandName: string, modelName: string, years: string,
+    modification?: Pick<CatalogModification, 'id' | 'name' | 'attributes'>,
+) {
+    const brandSlug = normalizeSlug(brandName);
+    const modelSlug = normalizeSlug(modelName);
+    let model = state.masterModels.find(item => item.brandSlug === brandSlug && item.modelSlug === modelSlug);
+    if (!model) {
+        model = { brandSlug, brandName, modelSlug, modelName, years, verified: true, registeredCount: 0, modifications: [] };
+        state.masterModels.push(model);
+    }
+    model.verified = true;
+    model.modifications ??= [];
+    if (modification && !model.modifications.some(item => item.id === modification.id)) {
+        model.modifications.push({ ...modification, registeredCount: 0 });
+    }
+    return model;
+}
+
+export function syncModeratedCatalogModel({ brandName, modelName, years, modification }: ApproveCarModelPayload) {
+    const state = storage.getState();
+    addApprovedCatalogModel(state, brandName, modelName, years, modification);
+    storage.saveState(state);
 }
 
 export function approveCarModel(id: string, payload?: ApproveCarModelPayload) {
@@ -78,11 +103,11 @@ export function approveCarModel(id: string, payload?: ApproveCarModelPayload) {
     const bSlug = normalizeSlug(finalBrand);
     const mSlug = normalizeSlug(finalModel);
 
-    let masterModel = state.masterModels.find(
+    const existingModel = state.masterModels.find(
         (m) => m.brandSlug === bSlug && m.modelSlug === mSlug
     );
 
-    const existingModification = masterModel?.modifications?.find(
+    const existingModification = existingModel?.modifications?.find(
         modification => modification.id === (payload?.existingModificationId ?? payload?.modification?.id)
     );
     if (payload?.existingModificationId && !existingModification) {
@@ -100,40 +125,8 @@ export function approveCarModel(id: string, payload?: ApproveCarModelPayload) {
         assertRequiredModificationAttributes(payload.modification.attributes);
     }
 
-    // --- УРОВЕНЬ 1: КУЗОВ ---
-    if (!masterModel) {
-        masterModel = {
-            brandSlug: bSlug,
-            brandName: finalBrand,
-            modelSlug: mSlug,
-            modelName: finalModel,
-            years: finalYears,
-            verified: true,
-            registeredCount: 0,
-            modifications: [],
-        };
-        state.masterModels.push(masterModel);
-    }
-
-    masterModel.verified = true;
-
-    // --- УРОВЕНЬ 2: МОДИФИКАЦИЯ ---
     const requestedModification = existingModification ?? payload?.modification;
-    if (requestedModification) {
-        if (!masterModel.modifications) masterModel.modifications = [];
-
-        const existingMod = masterModel.modifications.find(
-            (mod) => mod.id === requestedModification.id
-        );
-
-        if (!existingMod) {
-            // Админ создал новую модификацию (например, SiR) прямо при одобрении
-            masterModel.modifications.push({
-                ...requestedModification,
-                registeredCount: 0,
-            });
-        }
-    }
+    const masterModel = addApprovedCatalogModel(state, finalBrand, finalModel, finalYears, requestedModification);
 
     const approvedModification = masterModel.modifications.find(
         modification => modification.id === requestedModification?.id

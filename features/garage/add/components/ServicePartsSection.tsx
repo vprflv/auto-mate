@@ -1,16 +1,19 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { ServiceRecord } from '@/types';
+import { useEffect, useMemo, useState } from 'react';
+import type { Car, ServiceRecord } from '@/types';
+import { useVehicleCatalog } from '@/features/catalog/hooks/useVehicleCatalog';
+import { collectServiceArticles } from '../lib/serviceArticleMatches';
 import { getRecommendedFillCapacity } from '@/features/garage/add/lib/getRecommendedFillCapacity';
 import ServicePartCard from './ServicePartCard';
 import { PartForm } from '@/features/garage/add/types/serviceForm';
 
 import { storage } from '@/features/admin/lib/system-store/storage';
 import { getGarageCars, getServiceRecords } from '@/features/garage/add/lib/storage';
-import { catalogPreferenceFor } from '@/features/catalog/lib/catalogVehicleSelection';
-import { effectiveCatalogModels, getPublishedServiceFillOptions, loadPublishedCatalogIndex } from '@/features/catalog/lib/publishedCatalogClient';
+import { catalogPreferenceFor, catalogReviewVersion, resolveCatalogPreference } from '@/features/catalog/lib/catalogVehicleSelection';
+import { effectiveCatalogModels, getPublishedServiceFillOptions, loadVehicleCatalogIndex } from '@/features/catalog/lib/publishedCatalogClient';
+import { storedCatalogTarget } from '@/features/catalog/lib/publishedCatalogTypes';
 import { resolveCarCatalogIdentity } from '@/features/catalog/lib/carCatalogIdentity';
 import { formatFluidFillOption, getServiceFillCapacities, type ServiceFluidFillOptions } from '@/features/catalog/lib/fluidFillCapacities';
 
@@ -43,15 +46,25 @@ export default function ServicePartsSection({
     onChange,
     onRemove,
 }: Props) {
-    const [history, setHistory] = useState<{ carId: string; records: ServiceRecord[] } | null>(null);
+    const [history, setHistory] = useState<{ carId: string; records: ServiceRecord[]; car?: Car } | null>(null);
 
     useEffect(() => {
-        try {
-            const records = getServiceRecords();
-            setHistory({ carId, records: records.filter(record => record.carId === carId) });
-        } catch {
-            setHistory(null);
-        }
+        const loadHistory = () => {
+            try {
+                const records = getServiceRecords().filter(record => record.carId === carId);
+                const car = getGarageCars().find(item => item.id === carId);
+                setHistory({ carId, records, car });
+            } catch {
+                setHistory(null);
+            }
+        };
+        loadHistory();
+        window.addEventListener('garage-updated', loadHistory);
+        window.addEventListener('storage', loadHistory);
+        return () => {
+            window.removeEventListener('garage-updated', loadHistory);
+            window.removeEventListener('storage', loadHistory);
+        };
     }, [carId]);
 
     const [reference, setReference] = useState<{ carId: string; capacities?: ServiceFluidFillOptions } | null>(null);
@@ -59,15 +72,18 @@ export default function ServicePartsSection({
     useEffect(() => {
         let cancelled = false;
         const loadReference = async () => {
-            await loadPublishedCatalogIndex();
-            if (cancelled) return;
             try {
                 const car = getGarageCars().find(item => item.id === carId);
+                const target = car && (car.catalogPreference ?? storedCatalogTarget(car));
+                const index = await loadVehicleCatalogIndex(target);
+                if (cancelled) return;
                 const state = storage.getState();
-                const identity = car && resolveCarCatalogIdentity(car, effectiveCatalogModels(state.masterModels));
+                const models = effectiveCatalogModels(state.masterModels, index.models);
+                const identity = car && (car.catalogPreference
+                    ? resolveCatalogPreference(car.catalogPreference, models) : resolveCarCatalogIdentity(car, models));
                 setReference({
                     carId,
-                    capacities: identity ? getPublishedServiceFillOptions(catalogPreferenceFor(identity)) ??
+                    capacities: identity ? getPublishedServiceFillOptions(catalogPreferenceFor(identity), index) ??
                         getServiceFillCapacities(state.catalogNodes, identity.model, identity.modification) : undefined,
                 });
             } catch {
@@ -87,7 +103,26 @@ export default function ServicePartsSection({
         };
     }, [carId]);
 
-    const records = history?.carId === carId ? history.records : [];
+    const saved = history?.carId === carId ? history : null;
+    const records = saved?.records ?? [];
+    const car = saved?.car;
+    const catalogParams = {
+        carId,
+        make: car?.make ?? '',
+        model: car?.model ?? '',
+        year: car?.year ?? 0,
+        vin: car?.vin,
+        catalogRevision: car ? catalogReviewVersion(car) : undefined,
+        enabled: Boolean(car && parts.length),
+    };
+    const { catalog: partsCatalog } = useVehicleCatalog({ ...catalogParams, section: 'parts' });
+    const { catalog: fluidsCatalog } = useVehicleCatalog({ ...catalogParams, section: 'fluids' });
+    const articles = useMemo(() => collectServiceArticles(
+        saved?.car?.partsCatalog?.items ?? [],
+        saved?.records ?? [],
+        { parts: partsCatalog, fluids: fluidsCatalog },
+        excludedRecordId,
+    ), [saved, partsCatalog, fluidsCatalog, excludedRecordId]);
     const capacities = reference?.carId === carId ? reference.capacities : undefined;
 
     return (
@@ -125,6 +160,7 @@ export default function ServicePartsSection({
                         carId={carId}
                         key={part.id}
                         part={part}
+                        articles={articles}
                         index={index}
                         referenceFillCapacity={getReferenceFillCapacity(part, capacities)}
                         recommendedFillCapacity={getRecommendedFillCapacity(part, records, serviceDate, excludedRecordId)}

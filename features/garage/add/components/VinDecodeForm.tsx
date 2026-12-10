@@ -1,9 +1,6 @@
-import { getIdentifierCyrillicWarning, normalizeVinInput, VIN_LENGTH } from '../lib/config/vin';
-import { normalizeVehicleIdentifierInput } from '../lib/catalogFrameRules';
-
-function canEnterIdentifier(value: string): boolean {
-    return value.length <= VIN_LENGTH * 2 && normalizeVinInput(value).length <= VIN_LENGTH && /^[A-Z0-9\p{Script=Cyrillic}-]*$/u.test(value);
-}
+import { getIdentifierCyrillicWarning } from '../lib/config/vin';
+import { canEnterVehicleIdentifier, normalizeVehicleIdentifierInput } from '../lib/catalogFrameRules';
+import styles from './AddCar.module.css';
 
 type Props = {
     vin: string;
@@ -25,7 +22,7 @@ export default function VinDecodeForm({
     const cyrillicWarning = getIdentifierCyrillicWarning(vin);
 
     return (
-        <form onSubmit={onSubmit} className="mb-8 space-y-6">
+        <form onSubmit={onSubmit} className={`${styles.identifier} mb-8 space-y-6`}>
             <div>
                 <label htmlFor="vehicle-identifier" className="mb-2 block text-sm font-medium text-[var(--text)]">
                     VIN или номер кузова
@@ -37,7 +34,7 @@ export default function VinDecodeForm({
                     value={vin}
                     onChange={event => {
                         const value = normalizeVehicleIdentifierInput(event.target.value);
-                        if (canEnterIdentifier(value)) onVinChange(value);
+                        if (canEnterVehicleIdentifier(value)) onVinChange(value);
                     }}
                     onPaste={event => {
                         event.preventDefault();
@@ -46,7 +43,7 @@ export default function VinDecodeForm({
                         if (!pasted) return;
                         const next = normalizeVehicleIdentifierInput(value.slice(0, selectionStart ?? value.length) + pasted +
                             value.slice(selectionEnd ?? value.length));
-                        if (canEnterIdentifier(next)) onVinChange(next);
+                        if (canEnterVehicleIdentifier(next)) onVinChange(next);
                     }}
                     autoComplete="off"
                     spellCheck={false}

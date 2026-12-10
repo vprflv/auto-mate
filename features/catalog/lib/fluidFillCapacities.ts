@@ -59,7 +59,7 @@ export function formatFillCapacity(liters: number): string {
     return `${litersFormatter.format(liters)} л`;
 }
 
-export function getNodeFluidCategory(node: StoredCatalogNode): FluidCategory | null {
+export function getNodeFluidCategory(node: Pick<StoredCatalogNode, 'fluidCategory' | 'title'>): FluidCategory | null {
     if (node.fluidCategory !== undefined) return node.fluidCategory;
     const title = node.title.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
     if (title === 'трансмиссия' || title === 'трансмиссионное масло') return 'gearboxOil';

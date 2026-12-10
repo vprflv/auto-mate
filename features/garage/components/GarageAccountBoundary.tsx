@@ -2,9 +2,10 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { useAuth } from '@/features/auth/components/AuthProvider';
+import LoadingScreen from '@/components/layout/LoadingScreen';
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import { loadPublishedCatalogIndex } from '@/features/catalog/lib/publishedCatalogClient';
-import { openGarageScope } from '@/features/garage/lib/accountGarage';
+import { openGarageScope, refreshAccountGarage } from '@/features/garage/lib/accountGarage';
 import { guestGarageTransferRequested } from '@/features/garage/lib/guestGarageTransfer';
 import { linkTransferredGarageCars } from '@/features/admin/lib/system-store/actions/cars';
 
@@ -55,11 +56,37 @@ export function GarageAccountBoundary({ children }: { children: ReactNode }) {
     const matches = result?.accountId === accountId && result.attempt === attempt;
     const loading = authLoading || !matches;
     const error = !loading ? result.error : '';
+    useEffect(() => {
+        if (!accountId || loading || error || !/^\/garage(?:\/[^/]+(?:\/catalog(?:\/fluids)?)?)?$/.test(pathname)) return;
+        const controller = new AbortController();
+        let refreshing = false;
+        const refresh = async () => {
+            if (document.visibilityState !== 'visible' || refreshing) return;
+            refreshing = true;
+            try {
+                await refreshAccountGarage(accountId, controller.signal);
+            } catch {
+                // A failed refresh keeps the current garage available.
+            } finally {
+                refreshing = false;
+            }
+        };
+        void refresh();
+        window.addEventListener('focus', refresh);
+        document.addEventListener('visibilitychange', refresh);
+        const timer = window.setInterval(refresh, 20_000);
+        return () => {
+            controller.abort();
+            window.clearInterval(timer);
+            window.removeEventListener('focus', refresh);
+            document.removeEventListener('visibilitychange', refresh);
+        };
+    }, [accountId, error, loading, pathname]);
     const retry = () => setAttempt(value => value + 1);
     const garage = pathname === '/garage' || pathname.startsWith('/garage/');
 
     return <GarageAccountContext.Provider value={{ loading, error, scopeKey: JSON.stringify([accountId, attempt]), retry }}>
-        {garage && loading ? <p role="status" className="mx-auto max-w-5xl px-6 py-10 text-[var(--text-muted)]">Загрузка гаража…</p>
+        {garage && loading ? <LoadingScreen message="Загрузка гаража…" />
             : garage && error ? <GarageLoadError error={error} retry={retry} />
             : children}
     </GarageAccountContext.Provider>;

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import LoadingScreen from '@/components/layout/LoadingScreen';
 
 import ServiceFormHeader from './ServiceFormHeader';
 import ServiceMainFields from './ServiceMainFields';
@@ -9,6 +10,7 @@ import ServicePartsSection from './ServicePartsSection';
 import { useAddService } from '@/features/garage/add/hooks/useAddService';
 
 import ServicePhotosSection from '@/features/garage/add/components/ServicePhotosSection';
+import styles from './AddService.module.css';
 
 type Props = {
     carId: string;
@@ -40,19 +42,11 @@ export default function AddServiceForm({
         setPhotos,
     } = useAddService(carId);
 
-    if (loading) {
-        return (
-            <div className="flex min-h-[60vh] items-center justify-center">
-                <p className="text-[var(--text-muted)]">
-                    Загрузка...
-                </p>
-            </div>
-        );
-    }
+    if (loading) return <LoadingScreen message="Загрузка…" />;
 
     if (!car) {
         return (
-            <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+            <div data-carr-light-palette className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
                 <p className="text-[var(--text-muted)]">
                     Автомобиль не найден
                 </p>
@@ -68,23 +62,24 @@ export default function AddServiceForm({
     }
 
     return (
-        <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <div data-carr-light-palette className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
             <ServiceFormHeader carId={carId} />
 
-            <main className="mx-auto max-w-2xl px-6 py-10">
+            <main className={`${styles.content} mx-auto max-w-2xl px-6 py-10`}>
                 <h1 className="mb-2 text-3xl font-bold text-[var(--text)]">
                     Добавить ТО
                 </h1>
 
-                <p className="mb-8 text-[var(--text-muted)]">
+                <p className={`${styles.intro} mb-8 text-[var(--text-muted)]`}>
                     {car.make} {car.model} • {car.year}
                 </p>
 
                 <form
                     onSubmit={submit}
-                    className="space-y-6"
+                    className={`${styles.form} space-y-6`}
                 >
                     <ServiceMainFields
+                        calendarClassName={styles.calendar}
                         title={title}
                         date={date}
                         mileage={mileage}
@@ -113,7 +108,7 @@ export default function AddServiceForm({
                         onChange={setPhotos}
                     />
 
-                    <div className="flex gap-4 pt-2">
+                    <div className={`${styles.actions} flex gap-4 pt-2`}>
                         <button
                             type="submit"
                             disabled={saving}

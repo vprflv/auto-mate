@@ -2,6 +2,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { getAuth } from '@/features/auth/lib/authServer';
 import { getDatabase } from '@/features/auth/lib/database';
+import { catalogPreferenceKey, catalogReviewVersion } from '@/features/catalog/lib/catalogVehicleSelection';
+import { getAccountCarReviewSnapshot } from '@/features/admin/lib/accountCarReviewFields';
+import { garageCatalogCarSelect, readGarageCarData, readGarageCatalogCar } from '@/features/garage/lib/garageCatalogCar';
 import type { Prisma } from '@/generated/prisma/client';
 import { splitGarageMedia } from '@/features/garage/lib/media';
 import type { GarageSnapshot } from '@/features/garage/lib/garageTypes';
@@ -50,10 +53,13 @@ export async function GET(request: Request) {
             const cars = await tx.car.findMany({ where: { userId: accountId }, orderBy: { addedAt: 'asc' } });
             const records = await tx.serviceRecord.findMany({ where: { car: { userId: accountId } }, orderBy: { createdAt: 'asc' } });
             return { accountId, revision: user.garageRevision,
-                cars: cars.map(item => ({ id: item.id, make: item.make, model: item.model, year: item.year,
-                    vin: item.vin ?? '', frameNumber: item.frameNumber ?? undefined, nickname: item.nickname ?? undefined,
-                    currentMileage: item.currentMileage ?? undefined, notes: item.notes ?? undefined,
-                    addedAt: item.addedAt.toISOString(), updatedAt: item.updatedAt.toISOString(), ...item.data as object })),
+                cars: cars.map(item => {
+                    const { catalogReviewPrevious: _, ...data } = readGarageCarData(item.data);
+                    return { id: item.id, make: item.make, model: item.model, year: item.year,
+                        vin: item.vin ?? '', frameNumber: item.frameNumber ?? undefined, nickname: item.nickname ?? undefined,
+                        currentMileage: item.currentMileage ?? undefined, notes: item.notes ?? undefined,
+                        addedAt: item.addedAt.toISOString(), updatedAt: item.updatedAt.toISOString(), ...data };
+                }),
                 records: records.map(item => ({ id: item.id, carId: item.carId, date: item.date.toISOString().slice(0, 10),
                     title: item.title, description: item.description ?? undefined, mileage: item.mileage ?? undefined,
                     cost: item.cost?.toNumber(), parts: [], createdAt: item.createdAt.toISOString(), ...item.data as object })),
@@ -115,20 +121,41 @@ export async function PUT(request: Request) {
         const saved = await db.$transaction(async tx => {
             const owner = await tx.user.updateMany({ where: { id: accountId, garageRevision: revision }, data: { garageRevision: { increment: 1 } } });
             if (owner.count !== 1) return false;
-            const storedCars = await tx.car.findMany({ where: { userId: accountId }, select: { id: true, data: true } });
-            const carData = new Map(storedCars.map(item => [item.id, item.data]));
-            if (cars.length > accountCarLimit && cars.some(item => !carData.has(item.id))) throw new GarageCapacityError();
+            const storedCars = await tx.car.findMany({ where: { userId: accountId }, select: { ...garageCatalogCarSelect, catalogReviewRequestedAt: true } });
+            const storedById = new Map(storedCars.map(item => [item.id, item]));
+            if (cars.length > accountCarLimit && cars.some(item => !storedById.has(item.id))) throw new GarageCapacityError();
             await tx.serviceRecord.deleteMany({ where: { car: { userId: accountId }, id: { notIn: [...recordIds] } } });
             await tx.car.deleteMany({ where: { userId: accountId, id: { notIn: [...carIds] } } });
             const storedRecords = await tx.serviceRecord.findMany({ where: { car: { userId: accountId } }, select: { id: true, data: true } });
             const recordData = new Map(storedRecords.map(item => [item.id, item.data]));
             for (const item of cars) {
-                if (isDeepStrictEqual(carData.get(item.id), item)) continue;
+                const stored = storedById.get(item.id);
+                const { catalogReviewPrevious: previousReview, ...storedData } = readGarageCarData(stored?.data);
+                if (stored && isDeepStrictEqual(storedData, item)) continue;
                 const data = { make: item.make, model: item.model, year: item.year, vin: item.vin || null,
                     frameNumber: item.frameNumber ?? null, nickname: item.nickname ?? null, currentMileage: item.currentMileage ?? null,
                     notes: item.notes ?? null, addedAt: new Date(item.addedAt), data: item as Prisma.InputJsonValue };
+                const before = stored && readGarageCatalogCar(stored);
+                const next = readGarageCatalogCar({ id: item.id, ...data, data: item as unknown as Prisma.JsonValue });
+                const version = catalogReviewVersion(next);
+                const previousVersion = before && catalogReviewVersion(before);
+                const approvedPreference = before?.catalogModeratorApproval && before.catalogPreference;
+                const keepsModeratorApproval = approvedPreference && next.catalogPreference &&
+                    catalogPreferenceKey(approvedPreference) === catalogPreferenceKey(next.catalogPreference);
+                const queue = !before || previousVersion !== version ||
+                    before.catalogProposedModificationId !== next.catalogProposedModificationId ||
+                    (next.catalogAwaitingReview === version && before.catalogAwaitingReview !== version);
+                const { catalogModeratorApproval: _, catalogReviewDraft: _draft, catalogReviewPrevious: _previous, ...userData } =
+                    readGarageCarData(item as unknown as Prisma.JsonValue);
+                const previousDraft = storedData.catalogReviewDraft;
+                const oldFields = before && (queue || stored?.catalogReviewRequestedAt) && getAccountCarReviewSnapshot(before);
+                const baseline = previousReview ?? (oldFields && !isDeepStrictEqual(oldFields, getAccountCarReviewSnapshot(next)) ? oldFields : undefined);
+                data.data = { ...userData, ...(keepsModeratorApproval ? { catalogModeratorApproval: true } : {}),
+                    ...(previousDraft && previousVersion === version ? { catalogReviewDraft: previousDraft } : {}),
+                    ...(baseline ? { catalogReviewPrevious: baseline } : {}) } as Prisma.InputJsonValue;
                 await tx.car.upsert({ where: { id: item.id, userId: accountId },
-                    create: { id: item.id, userId: accountId, ...data }, update: data });
+                    create: { id: item.id, userId: accountId, ...data },
+                    update: { ...data, ...(queue ? { catalogReviewRequestedAt: new Date() } : {}) } });
             }
             for (const item of records) {
                 if (isDeepStrictEqual(recordData.get(item.id), item)) continue;

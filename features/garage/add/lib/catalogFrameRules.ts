@@ -21,6 +21,14 @@ export function normalizeVehicleIdentifierInput(value: string): string {
         ? compact : normalizeFrameNumber(value);
 }
 
+export function canEnterVehicleIdentifier(value: string): boolean {
+    return value.length <= VIN_LENGTH * 2 && normalizeVinInput(value).length <= VIN_LENGTH && /^[A-Z0-9\p{Script=Cyrillic}-]*$/u.test(value);
+}
+
+export function isCompactFrameCandidate(value: string): boolean {
+    return /^[A-Z][A-Z0-9]{1,7}\d{5,8}$/.test(value);
+}
+
 export function getFrameCode(value: string): string | undefined {
     const [code, serial, extra] = normalizeFrameNumber(value).split('-');
     return extra === undefined && frameCode.test(code) && /^\d{5,8}$/.test(serial ?? '') ? code : undefined;

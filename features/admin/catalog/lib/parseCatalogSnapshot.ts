@@ -58,6 +58,11 @@ const partSchema = z.object({
     compatibilityScoresByModification: z.record(id, z.number().int().min(0).max(100)).optional(),
     priceRange: z.string().optional(),
     note: z.string().optional(),
+    importedFluidVersions: z.array(z.object({
+        name: id,
+        fluidSpec: z.string().optional(),
+        packageVolumeLiters: z.number().positive().optional(),
+    })).optional(),
 }).passthrough();
 
 const nodeSchema = z.object({

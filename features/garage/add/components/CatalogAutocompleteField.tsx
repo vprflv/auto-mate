@@ -10,7 +10,10 @@ export interface CatalogOption {
 interface Props {
     label: string;
     value: string;
-    options: CatalogOption[];
+    options?: CatalogOption[];
+    suggestions?: CatalogOption[];
+    inputClassName?: string;
+    labelClassName?: string;
 
     onChange: (value: string) => void;
     onSelect: (value: string) => void;
@@ -24,7 +27,10 @@ interface Props {
 export function CatalogAutocompleteField({
                                              label,
                                              value,
-                                             options,
+                                             options = [],
+                                             suggestions: resolvedSuggestions,
+                                             inputClassName = 'w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-[var(--text)] outline-none transition focus:border-[var(--link)] disabled:cursor-not-allowed disabled:opacity-50',
+                                             labelClassName = 'block text-sm font-medium text-[var(--text)]',
                                              onChange,
                                              onSelect,
                                              placeholder,
@@ -40,7 +46,7 @@ export function CatalogAutocompleteField({
 
     const query = value.trim().toLowerCase();
 
-    const suggestions = options
+    const suggestions = resolvedSuggestions ?? options
         .filter(option =>
             option.label.toLowerCase().includes(query)
         )
@@ -52,7 +58,9 @@ export function CatalogAutocompleteField({
         .slice(0, 5);
 
     const open = !disabled && activeIndex !== null &&
-        (query.length > 0 || (showOnEmpty && suggestions.length > 0));
+        (resolvedSuggestions
+            ? suggestions.length > 0
+            : query.length > 0 || (showOnEmpty && suggestions.length > 0));
 
     const activeOption = activeIndex !== null
         ? suggestions[activeIndex]
@@ -67,7 +75,7 @@ export function CatalogAutocompleteField({
         <div className="space-y-2">
             <label
                 htmlFor={id}
-                className="block text-sm font-medium text-[var(--text)]"
+                className={labelClassName}
             >
                 {label}{required && ' *'}
             </label>
@@ -132,7 +140,7 @@ export function CatalogAutocompleteField({
                             setActiveIndex(null);
                         }
                     }}
-                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-[var(--text)] outline-none transition focus:border-[var(--link)] disabled:cursor-not-allowed disabled:opacity-50"
+                    className={inputClassName}
                 />
 
                 {open && (

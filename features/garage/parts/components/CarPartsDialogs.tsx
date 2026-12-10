@@ -69,6 +69,7 @@ export default function CarPartsDialogs({
                                             deleteCategoryId,
                                             onCloseDeleteModal,
                                         }: Props) {
+    const isCreating = editItem !== null && !items.some((item) => item.id === editItem.id);
     const selectedCategory = categories.find(
         (item) => item.id === category
     );
@@ -165,9 +166,10 @@ export default function CarPartsDialogs({
                 carId={carId}
                 open={!!editItem}
                 item={editItem}
+                isCreating={isCreating}
                 onClose={() => setEditItem(null)}
                 onSave={saveItem}
-                onDelete={deleteItem}
+                onDelete={isCreating ? undefined : deleteItem}
             />
 
             <CategoryCreateModal

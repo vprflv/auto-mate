@@ -1,0 +1,84 @@
+:global(html[data-theme]) .trigger {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    padding-inline: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: none;
+}
+
+:global(html[data-theme]) .trigger[data-placeholder] {
+    color: var(--text-muted);
+}
+
+:global(html[data-theme]) .trigger > span {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:global(html[data-theme]) button.trigger[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
+    border-color: var(--accent);
+    outline: none;
+    box-shadow: none;
+}
+
+:global(html[data-theme]) .menu {
+    z-index: 100;
+    width: var(--radix-select-trigger-width);
+    min-width: 0;
+    max-width: var(--radix-select-content-available-width);
+    max-height: min(20rem, var(--radix-select-content-available-height));
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 8px 24px rgb(23 37 45 / 12%);
+}
+
+:global(html[data-theme]) .menu :global([data-position='popper']) {
+    height: auto;
+    min-width: 0;
+}
+
+:global(html[data-theme]) .option {
+    min-height: 36px;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+:global(html[data-theme]) .option[data-state='checked'] {
+    color: var(--link);
+    font-weight: 600;
+}
+
+:global(html[data-theme]) .option[data-highlighted] {
+    background: var(--bg-elevated);
+    color: var(--text);
+}
+
+:global(html[data-theme='dark']) button.trigger[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
+    border-color: var(--link);
+}
+
+:global(html[data-theme='dark']) .trigger > svg {
+    color: var(--text-muted);
+}
+
+:global(html[data-theme='dark']) .menu {
+    --accent-foreground: var(--text);
+
+    border-color: var(--dropdown-border);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+:global(html[data-theme='dark']) .menu :global(:is([data-slot='select-scroll-up-button'], [data-slot='select-scroll-down-button'])) {
+    background: var(--card);
+}

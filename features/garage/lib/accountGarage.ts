@@ -94,6 +94,19 @@ export async function openGarageScope(accountId: string | null, signal: AbortSig
     notifyGarageUpdated();
 }
 
+export async function refreshAccountGarage(accountId: string, signal: AbortSignal) {
+    const current = scope;
+    if (!current || current.accountId !== accountId || current.pending || current.saved !== current.current) return;
+    const revision = current.revision;
+    const latest = await loadAccount(accountId, signal);
+    if (signal.aborted || scope !== current || current.pending || current.saved !== current.current ||
+        current.revision !== revision || latest.revision <= revision) return;
+    current.revision = latest.revision;
+    current.saved = latest.snapshot;
+    current.current = latest.snapshot;
+    notifyGarageUpdated();
+}
+
 export function getGarageAccountId() {
     return scope?.accountId ?? null;
 }

@@ -1,15 +1,14 @@
 import { compareCatalogModificationAttributes } from '@/features/catalog/lib/sortCatalogModifications';
 import type {
     CarSpecs,
-    CatalogModification,
     InboxItem,
     SystemState,
 } from './types';
 import { storage } from './storage';
-import { getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
+import { flushGarageChanges, getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
+import { getGarageAccountId } from '@/features/garage/lib/accountGarage';
 import { effectiveCatalogModels } from '@/features/catalog/lib/publishedCatalogClient';
-import { carReviewVersion, getCatalogProductionYears, normalizeCode, resolveCarCatalogIdentity } from '@/features/catalog/lib/carCatalogIdentity';
-import { matchesFacelift } from '@/features/catalog/lib/facelift';
+import { carReviewVersion, normalizeCode, resolveCarCatalogIdentity } from '@/features/catalog/lib/carCatalogIdentity';
 import { normalizeSlug } from './utils';
 import {CarVariant, isSameCarVariant} from "@/features/admin/lib/carVariant";
 import type { Car, CarCatalogPreference } from '@/types';
@@ -19,27 +18,10 @@ import { findCatalogVinMatches } from '@/features/garage/add/lib/catalogVinRules
 import { formatTransmission } from '@/features/garage/add/lib/config/robotTransmission';
 import { normalizeVin } from '@/features/garage/add/lib/config/vin';
 import { buildVinTrainingDraftForCar } from './vinTrainingDraft';
-import { getSharedSs11CarReviewVin } from './belgeeCarReview';
+import { getCarReviewSpecs } from '../carReviewChecks';
 import { ensureModerationQuota, ModerationLimitError, showModerationLimit } from './moderationQuota';
 
-export function getCarReviewSpecs(car: Car): CarSpecs {
-    return {
-        vin: car.vin === 'UNKNOWN' ? undefined : car.vin,
-        frameNumber: car.frameNumber,
-        bodyCode: car.bodyCode,
-        bodyClass: car.bodyClass,
-        facelift: car.facelift,
-        displacementL: car.displacementL,
-        cylinders: car.cylinders,
-        fuel: car.fuel,
-        transmission: car.transmission,
-        driveType: car.driveType,
-        trim: car.trim,
-        doors: car.doors,
-        plantCountry: car.plantCountry,
-        color: car.color,
-    };
-}
+export { checkCarReviewModification, getCarReviewSpecs } from '../carReviewChecks';
 
 
 export interface CarCatalogReviewInput {
@@ -78,52 +60,6 @@ export function matchesCarReviewBody(
         normalizeCode(ticket.carSpecs?.bodyCode) === normalizeCode(bodyCode);
 }
 
-export function checkCarReviewModification(
-    ticket: InboxItem,
-    modification: CatalogModification
-) {
-    const conflicts: string[] = [];
-    const yearConflicts: string[] = [];
-    const warnings: string[] = [];
-    const attributes = modification.attributes;
-    if (getSharedSs11CarReviewVin(ticket)) {
-        const entered = formatTransmission(ticket.carSpecs?.transmission ?? ticket.transmission);
-        const stored = formatTransmission(attributes?.transmission);
-        if (entered && stored && entered !== stored && !entered.startsWith(`${stored} (`) && !stored.startsWith(`${entered} (`)) {
-            conflicts.push(`КПП в заявке — ${entered}, у модификации — ${stored}.`);
-        }
-    }
-    const ticketCode = ticket.carSpecs?.bodyCode;
-    const catalogCode = attributes?.bodyCode;
-    const requestedCode = normalizeCode(ticketCode);
-    const storedCode = normalizeCode(catalogCode);
-
-    if (requestedCode && storedCode && requestedCode !== storedCode) {
-        conflicts.push(`Код кузова в заявке — ${ticketCode}, у модификации — ${catalogCode}.`);
-    } else if (!requestedCode || !storedCode) {
-        warnings.push('Код кузова не указан в заявке или каталоге.');
-    }
-
-    if (!matchesFacelift(ticket.carSpecs?.facelift, attributes?.facelift)) {
-        conflicts.push('Версия кузова в заявке отличается от версии выбранной модификации.');
-    }
-
-    const year = ticket.carYear;
-    const { start, end } = getCatalogProductionYears(modification);
-
-    if (year && start && year < start) {
-        yearConflicts.push(`Год машины ${year} раньше начала выпуска модификации (${start}).`);
-    }
-    if (year && end && year > end) {
-        yearConflicts.push(`Год машины ${year} позже окончания выпуска модификации (${end}).`);
-    }
-    if (!year || start === undefined || end === undefined || end < start) {
-        warnings.push('Не хватает данных, чтобы полностью сверить годы выпуска.');
-    }
-
-    return { conflicts, yearConflicts, warnings };
-}
-
 export function removeCarFromOtherReviews(state: SystemState, carId: string, keepId?: string): boolean {
     let changed = false;
     state.inbox = state.inbox.filter(ticket => {
@@ -159,15 +95,20 @@ export function recordCatalogReviewHandled(state: SystemState, item: InboxItem, 
     }
 }
 
-export function saveCarCatalogPreference(carId: string, preference: CarCatalogPreference): boolean {
+export async function saveCarCatalogPreference(carId: string, preference: CarCatalogPreference): Promise<boolean> {
     const state = storage.getState();
     if (!resolveCatalogPreference(preference, effectiveCatalogModels(state.masterModels))) throw new Error('Модификация больше не доступна. Выберите другую.');
     const cars = getGarageCars();
     const car = cars.find(entry => entry.id === carId);
     if (!car) throw new Error('Автомобиль не найден.');
     if (!car.catalogPreference || catalogPreferenceKey(car.catalogPreference) !== catalogPreferenceKey(preference)) {
-        const updated: Car = { ...car, catalogPreference: preference, catalogAwaitingReview: undefined, updatedAt: new Date().toISOString() };
+        const updated: Car = { ...car, catalogPreference: preference, catalogAwaitingReview: undefined,
+            catalogProposedModificationId: undefined, catalogModeratorApproval: undefined, updatedAt: new Date().toISOString() };
         saveGarageCars(cars.map(entry => entry.id === carId ? updated : entry));
+    }
+    if (getGarageAccountId()) {
+        await flushGarageChanges();
+        return true;
     }
     try {
         const queued = queueCarCatalogReview(state, {
@@ -182,13 +123,17 @@ export function saveCarCatalogPreference(carId: string, preference: CarCatalogPr
     }
 }
 
-export function requestCarCatalogReview(carId: string): void {
+export async function requestCarCatalogReview(carId: string): Promise<void> {
     const cars = getGarageCars();
     const car = cars.find(entry => entry.id === carId);
     if (!car) throw new Error('Автомобиль не найден.');
     const revision = catalogReviewVersion(car);
     if (car.catalogAwaitingReview !== revision) {
         saveGarageCars(cars.map(entry => entry.id === carId ? { ...entry, catalogAwaitingReview: revision } : entry));
+    }
+    if (getGarageAccountId()) {
+        await flushGarageChanges();
+        return;
     }
     try {
         submitCarCatalogReview({ garageCarId: carId, brand: car.make, model: car.model, year: car.year,
@@ -243,6 +188,8 @@ export function queueCarCatalogReview(
         ? getGarageCars().find(car => car.id === input.garageCarId)
         : undefined;
 
+    // The account garage queues these reviews atomically when it saves the car.
+    if (garageCar && getGarageAccountId()) return false;
     const revision = garageCar ? catalogReviewVersion(garageCar) : undefined;
     if (garageCar && revision === state.reviewedCatalogVersions?.[garageCar.id]) return removeCarFromOtherReviews(state, garageCar.id);
     const candidates = garageCar && getCatalogCandidates(garageCar, models);

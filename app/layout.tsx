@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Onest } from 'next/font/google';
 import './globals.css';
 import { Providers } from './providers';
 import AppHeader from '@/components/layout/AppHeader';
@@ -8,7 +8,7 @@ import { GarageAccountBoundary } from '@/features/garage/components/GarageAccoun
 import { brand } from '@/features/lib/brand';
 import { defaultTheme, THEME_STORAGE_KEY, themes } from '@/features/lib/theme';
 
-const inter = Inter({ subsets: ['latin'] });
+const onest = Onest({ subsets: ['cyrillic', 'latin'], variable: '--font-onest' });
 
 const restoreTheme = `try {
     const saved = localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
@@ -24,11 +24,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
     return (
-        <html lang="ru" data-theme={defaultTheme} suppressHydrationWarning>
+        <html lang="ru" className={onest.variable} data-theme={defaultTheme} suppressHydrationWarning>
         <head>
             <script dangerouslySetInnerHTML={{ __html: restoreTheme }} />
         </head>
-        <body className={`${inter.className} bg-[var(--bg)] text-[var(--text)]`}>
+        <body className="bg-[var(--bg)] text-[var(--text)]">
         <Providers>
             <AppHeader />
             <GuestModeNotice />

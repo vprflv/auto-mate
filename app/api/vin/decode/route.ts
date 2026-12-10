@@ -1,17 +1,23 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { getPublishedCatalog } from '@/features/catalog/lib/publishedCatalogServer';
+import { archiveCatalogMatch, getArchiveLookupModels } from '@/features/catalog/lib/catalogArchiveLookup';
+import { getSharedCatalog } from '@/features/catalog/lib/sharedCatalogServer';
 import { consumeVinQuota } from '@/features/garage/add/lib/vinQuota';
 import { lookupLimitMessage } from '@/features/garage/add/lib/lookupPolicy';
+import { readLookupJson } from '@/features/garage/add/lib/readLookupJson';
 
 import { isValidVin, MAX_MODEL_YEAR, MIN_MODEL_YEAR, normalizeVin, VIN_LENGTH } from '@/features/garage/add/lib/config/vin';
 
 import { isUsableCatalogModel, isUsableCatalogModification } from '@/features/garage/add/lib/catalogDecoderRecords';
-import { isValidCatalogVinRule } from '@/features/garage/add/lib/catalogVinRules';
+import { findCatalogVinMatches, isValidCatalogVinRule } from '@/features/garage/add/lib/catalogVinRules';
 import { vinVersionHintSchema } from '@/features/garage/add/lib/vinVersionHint';
 
 export const runtime = 'nodejs';
+const maxRequestBytes = 2 * 1024 * 1024;
+const maxConcurrentDecoders = 2;
+const headers = { 'Cache-Control': 'no-store' };
+let activeDecoders = 0;
 
 const modelYear = z.number().int().min(MIN_MODEL_YEAR).max(MAX_MODEL_YEAR).nullish().transform(year => year ?? undefined);
 
@@ -73,12 +79,15 @@ const resultSchema = z.object({
 });
 
 function runDecoder(input: { vin: string; masterModels: unknown[] }, signal: AbortSignal) {
+    if (activeDecoders >= maxConcurrentDecoders) return undefined;
+    const payload = JSON.stringify({ schemaVersion: 1, ...input });
     return new Promise<string>((resolve, reject) => {
         const python = process.env.AUTO_MATE_PYTHON_EXECUTABLE || 'python';
         const script = join(process.cwd(), 'scripts', 'decode_vin.py');
         const child = execFile(python, [script, '--stdin'], {
             signal,
             timeout: 5_000,
+            killSignal: 'SIGKILL',
             windowsHide: true,
             encoding: 'utf8',
         }, (error, stdout) => {
@@ -86,25 +95,44 @@ function runDecoder(input: { vin: string; masterModels: unknown[] }, signal: Abo
             else resolve(stdout);
         });
 
+        activeDecoders++;
+        // An abort can reject the request before the child has actually closed.
+        child.once('close', () => { activeDecoders--; });
         child.stdin?.on('error', reject);
-        child.stdin?.end(JSON.stringify({ schemaVersion: 1, ...input }), 'utf8');
+        child.stdin?.end(payload, 'utf8');
+    });
+}
+
+function decoderBusy() {
+    return Response.json({ error: 'Декодер VIN занят. Попробуйте чуть позже.' }, {
+        status: 503, headers: { ...headers, 'Retry-After': '2' },
     });
 }
 
 export async function POST(request: Request) {
     const retryAfter = await consumeVinQuota(request);
     if (retryAfter !== null) return Response.json({ error: lookupLimitMessage }, {
-        status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' },
+        status: 429, headers: { ...headers, 'Retry-After': String(retryAfter) },
     });
-    const body: unknown = await request.json().catch(() => null);
-    const input = requestSchema.safeParse(body);
+    const requestJson = await readLookupJson(request, maxRequestBytes);
+    if (requestJson.status === 413) return Response.json({ error: 'Данные для проверки VIN превышают 2 МБ.' }, { status: 413, headers });
+    const input = requestSchema.safeParse(requestJson.status === 200 ? requestJson.body : null);
     if (!input.success) {
-        return Response.json({ error: 'Некорректные данные для проверки VIN.' }, { status: 400 });
+        return Response.json({ error: 'Некорректные данные для проверки VIN.' }, { status: 400, headers });
     }
 
     try {
-        const published = await getPublishedCatalog().catch(() => undefined);
+        const published = await getSharedCatalog().catch(() => undefined);
         const publishedModels = (published?.models ?? []).filter(model => model.verified);
+        const decoding = runDecoder({ vin: input.data.vin, masterModels: publishedModels }, request.signal);
+        if (!decoding) return decoderBusy();
+        const result = resultSchema.parse(JSON.parse(await decoding));
+        if (result.status !== 'no_match') return Response.json(result, { headers });
+
+        const archiveModels = await getArchiveLookupModels(publishedModels);
+        const archiveMatches = findCatalogVinMatches(input.data.vin, archiveModels).map(archiveCatalogMatch);
+        if (archiveMatches.length) return Response.json({ ...result, archiveMatches }, { headers });
+
         const fallback = input.data.masterModels.flatMap(model => {
             const current = publishedModels.find(item => item.brandSlug === model.brandSlug && item.modelSlug === model.modelSlug);
             if (!current) return [model];
@@ -112,9 +140,12 @@ export async function POST(request: Request) {
             const modifications = model.modifications.filter(item => !ids.has(item.id));
             return modifications.length ? [{ ...model, modifications }] : [];
         });
-        const stdout = await runDecoder({ ...input.data, masterModels: [...publishedModels, ...fallback] }, request.signal);
-        return Response.json(resultSchema.parse(JSON.parse(stdout)));
+        if (!fallback.length) return Response.json(result, { headers });
+
+        const localDecoding = runDecoder({ vin: input.data.vin, masterModels: fallback }, request.signal);
+        if (!localDecoding) return decoderBusy();
+        return Response.json(resultSchema.parse(JSON.parse(await localDecoding)), { headers });
     } catch {
-        return Response.json({ error: 'Python-декодер недоступен.' }, { status: 503 });
+        return Response.json({ error: 'Python-декодер недоступен.' }, { status: 503, headers });
     }
 }

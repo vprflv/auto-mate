@@ -28,6 +28,14 @@ export function createEmptyManualForm(vin = '', frameNumber = ''): ManualCarForm
     };
 }
 
+export function isEngineDisplacementInput(value: string): boolean {
+    return /^\d*(?:[.,]\d*)?$/.test(value);
+}
+
+function normalizeEngineDisplacement(value: string): string {
+    return value.trim().replace(',', '.');
+}
+
 export function mapManualFormToCar(form: ManualCarForm): Car {
     return {
         id: Date.now().toString(),
@@ -40,7 +48,7 @@ export function mapManualFormToCar(form: ManualCarForm): Car {
         trim: form.trim.trim() || undefined,
         bodyClass: form.bodyClass.trim() || undefined,
         facelift: knownFacelift(form.facelift),
-        displacementL: form.displacementL.trim() || undefined,
+        displacementL: normalizeEngineDisplacement(form.displacementL) || undefined,
         cylinders: form.cylinders.trim() || undefined,
         engine: form.engine.trim() || undefined,
         fuel: form.fuel.trim() || undefined,
@@ -88,7 +96,7 @@ export function getManualFormError(
 
     const vin = normalizeVin(form.vin);
     if (vin && !isValidVin(vin)) {
-        return 'Введите VIN из 17 латинских букв и цифр или оставьте поле пустым.';
+        return 'Введите VIN из 17 латинских букв и цифр или полный номер кузова, например NZE141-1234567.';
     }
 
     if (form.frameNumber.trim() && !getFrameCode(form.frameNumber)) {
@@ -101,6 +109,12 @@ export function getManualFormError(
 
     if (!form.model.trim()) {
         return 'Укажите модель автомобиля.';
+    }
+
+    const displacement = normalizeEngineDisplacement(form.displacementL);
+    const volume = Number(displacement);
+    if (displacement && (!/^\d+(?:\.\d+)?$/.test(displacement) || !Number.isFinite(volume) || volume <= 0)) {
+        return 'Введите объём двигателя числом больше нуля, например 1,6, или оставьте поле пустым.';
     }
 
     const yearText = form.year.trim();

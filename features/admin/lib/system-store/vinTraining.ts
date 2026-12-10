@@ -1,3 +1,4 @@
+import { saveCatalogModel } from '@/features/admin/catalog/lib/saveCatalogModel';
 import { EXACT_FRAME_SPECIFICITY, findCatalogFrameMatches, frameRuleKey, normalizeFrameNumber, uniqueFrameRules } from '@/features/garage/add/lib/catalogFrameRules';
 import { z } from 'zod';
 
@@ -19,6 +20,7 @@ import { catalogReviewVersion } from '@/features/catalog/lib/catalogVehicleSelec
 import { normalizeVin, VIN_LENGTH } from '@/features/garage/add/lib/config/vin';
 import { getCarReviewSpecs, isCurrentCatalogReview, queueCarCatalogReview, recordCatalogReviewHandled, removeCarFromOtherReviews } from './carCatalogReview';
 import { storage } from './storage';
+import { recordCatalogImport } from './catalogImportHistory';
 import type { CatalogModification, CatalogVinRule, InboxItem, StoredMasterModel, VinTrainingDraft } from './types';
 import { normalizeSlug } from './utils';
 import { buildVinTrainingDraft, getApplicableVinTrainingRules, getVinTrainingModificationName, vinTrainingInput, type VinTrainingInput } from './vinTrainingDraft';
@@ -97,7 +99,11 @@ export function submitVinTrainingWithReport(text: string) {
         return true;
     });
 
-    if (newItems.length) storage.saveState({ ...state, inbox: [...newItems, ...state.inbox] });
+    if (newItems.length) storage.saveState({
+        ...state,
+        inbox: [...newItems, ...state.inbox],
+        catalogImportHistory: recordCatalogImport(state.catalogImportHistory, 'identifiers', newItems.length),
+    });
     return { created: newItems.length, catalogDuplicates, queuedDuplicates };
 }
 
@@ -296,7 +302,7 @@ export function planVinTrainingCatalog(
     return { modification, model, masterModels };
 }
 
-export function approveVinTraining(id: string, input: VinTrainingInput, modificationId?: string, action?: CatalogReviewAction) {
+export async function approveVinTraining(id: string, input: VinTrainingInput, modificationId?: string, action?: CatalogReviewAction) {
     const state = storage.getState();
     const ticket = state.inbox.find(ticket => ticket.id === id);
     if (!ticket?.vinTraining) throw new Error('Заявка уже обработана или удалена.');
@@ -347,7 +353,7 @@ export function approveVinTraining(id: string, input: VinTrainingInput, modifica
     }
 
     const { modification, model, masterModels } = planVinTrainingCatalog(
-        item, draft, state.masterModels, target, `mod_${crypto.randomUUID()}`, action
+        item, draft, state.masterModels, target, `mod_${ticket.id.replace(/^inbox_vin_/, '')}`, action
     );
     const nextState = {
         ...state,
@@ -409,6 +415,7 @@ export function approveVinTraining(id: string, input: VinTrainingInput, modifica
         nextState.reviewedCatalogVersions = { ...nextState.reviewedCatalogVersions, [car.id]: catalogReviewVersion(car) };
         removeCarFromOtherReviews(nextState, car.id);
     }
+    await saveCatalogModel({ ...model, modifications: [modification] });
     if (linkedIds.length || updatedExistingCars) saveGarageCars(updatedCars);
     try {
         if (reviewedCar && !linkedIds.includes(reviewedCar.id) && !resolveCarCatalogIdentity(reviewedCar, masterModels)) {

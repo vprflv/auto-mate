@@ -21,7 +21,7 @@ export function InboxHeader({
         <div className="space-y-6">
             <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
                 <Link
-                    href="/admin/catalog"
+                    href="/wrkspacr/catalog"
                     className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--text)]"
                 >
                     <ArrowLeft className="h-4 w-4" />

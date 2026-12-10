@@ -9,7 +9,6 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 
-import { FLUID_CATEGORY_OPTIONS } from '@/features/garage/lib/config/serviceItemCategories';
 import { PartForm } from '@/features/garage/add/types/serviceForm';
 import { PartCategory } from '@/types';
 import { getSubcategoriesFor } from '@/features/garage/lib/getSubcategories';
@@ -98,6 +97,7 @@ export default function ServicePartClassification({
 
                 {part.itemType === 'fluid' ? (
                     <Select
+                        key="fluidCategory"
                         value={part.fluidCategory}
                         onValueChange={(value) => {
                             if (value === '__new_fluid_category__') {
@@ -132,6 +132,8 @@ export default function ServicePartClassification({
                                 </SelectItem>
                             ))}
 
+                            <SelectItem value="otherFluid" className={itemClass}>Другая жидкость</SelectItem>
+
                             <SelectItem
                                 value="__new_fluid_category__"
                                 className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-[var(--link)] outline-none transition-colors focus:bg-[var(--bg-elevated)] focus:text-[var(--link)]"
@@ -142,6 +144,7 @@ export default function ServicePartClassification({
                     </Select>
                 ) : (
                     <Select
+                        key="partCategory"
                         value={part.partCategory}
                         onValueChange={(value) => {
                             if (

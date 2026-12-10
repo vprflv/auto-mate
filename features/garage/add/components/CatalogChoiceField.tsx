@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { CatalogSelect } from './CatalogSelect';
 
 interface Option {
     value: string;
@@ -25,6 +26,7 @@ interface Props {
 
     required?: boolean;
     disabled?: boolean;
+    styledSelect?: boolean;
 }
 
 const CUSTOM_VALUE = '__custom__';
@@ -49,7 +51,8 @@ export function CatalogChoiceField({
                                        customOptionLabel = 'Добавить свой вариант',
                                        customPlaceholder = 'Введите свой вариант',
                                        required = false,
-                                       disabled = false
+                                       disabled = false,
+                                       styledSelect = false
                                    }: Props) {
     const id = useId();
 
@@ -63,39 +66,25 @@ export function CatalogChoiceField({
                 {required && ' *'}
             </label>
 
-            <select
-                id={`${id}-select`}
-                value={isCustom ? CUSTOM_VALUE : selectedValue}
-                disabled={disabled}
-                required={required}
-                onChange={event => {
-                    const value = event.target.value;
-
-                    if (value === CUSTOM_VALUE) {
-                        onCustomMode();
-                    } else {
-                        onSelect(value);
-                    }
-                }}
-                className={fieldClassName}
-            >
-                <option value="">
-                    {placeholder}
-                </option>
-
-                {options.map(option => (
-                    <option
-                        key={option.value}
-                        value={option.value}
-                    >
-                        {option.label}
-                    </option>
-                ))}
-
-                <option value={CUSTOM_VALUE}>
-                    + {customOptionLabel}
-                </option>
-            </select>
+            <div>
+                <CatalogSelect
+                    id={`${id}-select`}
+                    value={isCustom ? CUSTOM_VALUE : selectedValue}
+                    disabled={disabled}
+                    required={required}
+                    onChange={value => {
+                        if (value === CUSTOM_VALUE) {
+                            onCustomMode();
+                        } else {
+                            onSelect(value);
+                        }
+                    }}
+                    nativeClassName={fieldClassName}
+                    styled={styledSelect}
+                    placeholder={placeholder}
+                    options={[...options, { value: CUSTOM_VALUE, label: `+ ${customOptionLabel}` }]}
+                />
+            </div>
 
             {isCustom && (
                 <>

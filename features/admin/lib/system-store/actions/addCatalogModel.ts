@@ -1,3 +1,4 @@
+import { saveCatalogModel } from '@/features/admin/catalog/lib/saveCatalogModel';
 import { storage } from '../storage';
 import type { StoredMasterModel } from '../types';
 import { normalizeSlug } from '../utils';
@@ -8,9 +9,9 @@ type AddCatalogModelInput = {
     years: string;
 };
 
-export function addCatalogModel(
+export async function addCatalogModel(
     input: AddCatalogModelInput
-): StoredMasterModel {
+): Promise<StoredMasterModel> {
     const brandName = input.brandName.trim();
     const modelName = input.modelName.trim();
     const years = input.years.trim();
@@ -43,10 +44,11 @@ export function addCatalogModel(
         modifications: [],
     };
 
-    storage.saveState({
-        ...state,
-        masterModels: [...state.masterModels, model],
-    });
+    await saveCatalogModel(model);
+    const latest = storage.getState();
+    if (!latest.masterModels.some(item => item.brandSlug === brandSlug && item.modelSlug === modelSlug)) {
+        storage.saveState({ ...latest, masterModels: [...latest.masterModels, model] });
+    }
 
     return model;
 }

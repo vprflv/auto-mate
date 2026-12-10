@@ -2,8 +2,9 @@ import { storage } from '@/features/admin/lib/system-store/storage';
 import { getGarageCars } from '@/features/garage/add/lib/storage';
 import { buildOemCatalog } from '../buildOemCatalog';
 import { catalogPreferenceFor, getCatalogCandidates } from '../catalogVehicleSelection';
-import { effectiveCatalogModels, fetchPublishedCatalogSection, loadPublishedCatalogIndex } from '../publishedCatalogClient';
+import { effectiveCatalogModels, fetchPublishedCatalogSection, loadVehicleCatalogIndex } from '../publishedCatalogClient';
 
+import { storedCatalogTarget } from '../publishedCatalogTypes';
 import type { CatalogProvider } from '@/types/catalog/catalog';
 
 export const masterCatalogProvider: CatalogProvider = {
@@ -14,7 +15,7 @@ export const masterCatalogProvider: CatalogProvider = {
         );
 
         for (let attempt = 0; attempt < 2; attempt++) {
-            const index = await loadPublishedCatalogIndex();
+            const index = await loadVehicleCatalogIndex(car && (car.catalogPreference ?? storedCatalogTarget(car)));
             const state = { ...local, masterModels: effectiveCatalogModels(local.masterModels, index.models) };
             const candidates = car && getCatalogCandidates(car, state.masterModels);
             const choice = candidates && (candidates.preferred ?? candidates.confirmed);

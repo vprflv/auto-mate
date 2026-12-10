@@ -94,7 +94,7 @@ export function VinTrainingImport() {
                         className="px-2 py-2 text-sm text-[var(--link)] hover:underline">
                         Вставить пример Frame
                     </button>
-                    <Link href="/admin/catalog/inbox" className="px-2 py-2 text-sm text-[var(--link)] hover:underline">
+                    <Link href="/wrkspacr/catalog/inbox" className="px-2 py-2 text-sm text-[var(--link)] hover:underline">
                         Открыть модерацию
                     </Link>
                 </div>
