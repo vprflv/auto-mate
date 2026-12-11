@@ -1,4 +1,5 @@
 import { Search } from 'lucide-react';
+import styles from './CatalogPageView.module.css';
 import type { CatalogSection } from '@/types/catalog/catalog';
 
 type Props = {
@@ -13,7 +14,7 @@ export default function CatalogEmpty({
                                          onClear,
                                      }: Props) {
     return (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
+        <div className={`${styles.empty} flex flex-col items-center justify-center py-20 text-center`}>
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]">
                 <Search className="h-7 w-7 text-[var(--text-dim)]" />
             </div>

@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { cleanPartAssembly, partAssemblyKey } from '../utils/personalPartAssemblies';
 
 import {
     CarPartItem,
@@ -90,6 +91,7 @@ export function useCarPartsCard({
                                     onUpdateParts,
                                 }: Params) {
     const items = parts?.items ?? [];
+    const assemblies = parts?.assemblies ?? [];
 
     const targetCarId = carId || carInfo?.id || '';
 
@@ -200,7 +202,7 @@ export function useCarPartsCard({
 
     // Все существующие категории
     const allCategories = getCategoriesFor(targetCarId);
-    for (const part of items) {
+    for (const part of [...items, ...assemblies]) {
         if (!allCategories.some(item => item.id === part.category)) {
             allCategories.push({ id: part.category, label: getCategoryLabel(part.category, targetCarId), isCustom: false });
         }
@@ -218,6 +220,7 @@ export function useCarPartsCard({
             item.isCustom ||
             (item.isDefault && !activeEnabledCategories.includes(hiddenCategory(item.id))) ||
             activeEnabledCategories.includes(item.id) ||
+            assemblies.some(node => node.category === item.id) ||
             items.some(
                 (part) => part.category === item.id
             )
@@ -291,7 +294,7 @@ export function useCarPartsCard({
             )
             : [...items, updated];
 
-        onUpdateParts?.({ items: next });
+        onUpdateParts?.({ ...parts, items: next });
 
         const currentCarId = carId || carInfo?.id;
 
@@ -344,6 +347,7 @@ export function useCarPartsCard({
     // Удаление запчасти
     const deleteItem = (id: string) => {
         onUpdateParts?.({
+            ...parts,
             items: items.filter(
                 (item) => item.id !== id
             ),
@@ -409,7 +413,9 @@ export function useCarPartsCard({
         );
 
         onUpdateParts?.({
+            ...parts,
             items: nextItems,
+            assemblies: parts?.assemblies?.filter(node => node.category !== categoryId),
         });
 
         // Удаляем пользовательскую категорию
@@ -448,14 +454,48 @@ export function useCarPartsCard({
         }
     };
 
+    const createAssembly = (value: string) => {
+        const name = cleanPartAssembly(value);
+        if (!category || !sub || !name) return;
+
+        if (assemblies.some(node =>
+            node.category === category && node.subcategory === sub && partAssemblyKey(node.name) === partAssemblyKey(name)
+        )) return;
+
+        onUpdateParts?.({
+            ...parts,
+            items,
+            assemblies: [...assemblies, { category: category as PartCategory, subcategory: sub, name }],
+        });
+    };
+
+    const deleteAssembly = (key: string) => {
+        if (!category || !sub || !key || !onUpdateParts) return false;
+
+        onUpdateParts({
+            ...parts,
+            items: items.map(item =>
+                item.category === category && (item.subcategory || 'other') === sub && partAssemblyKey(item.assembly) === key
+                    ? { ...item, assembly: undefined }
+                    : item
+            ),
+            assemblies: assemblies.filter(node =>
+                !(node.category === category && node.subcategory === sub && partAssemblyKey(node.name) === key)
+            ),
+        });
+
+        return true;
+    };
+
     // Открытие формы добавления запчасти
-    const addItemToSection = () => {
+    const addItemToSection = (assembly?: string) => {
         if (!category) return;
 
         setEditItem({
             id: crypto.randomUUID(),
             category: category as PartCategory,
             subcategory: sub || 'other',
+            assembly,
             name: '',
             quantity: 1,
         });
@@ -463,6 +503,9 @@ export function useCarPartsCard({
 
     return {
         items,
+        assemblies,
+        createAssembly,
+        deleteAssembly,
 
         category,
         sub,

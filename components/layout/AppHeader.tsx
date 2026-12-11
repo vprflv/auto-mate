@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -20,6 +20,23 @@ const nav = [
         const { user, loading, signOut } = useAuth();
         const [open, setOpen] = useState(false);
         const menuRef = useRef<HTMLDivElement | null>(null);
+        const measureHeader = useCallback((header: HTMLElement | null) => {
+            if (!header) return;
+
+            const root = document.documentElement;
+            const updateHeight = () => {
+                root.style.setProperty('--app-header-height', `${header.getBoundingClientRect().height}px`);
+            };
+
+            updateHeight();
+            const observer = new ResizeObserver(updateHeight);
+            observer.observe(header);
+
+            return () => {
+                observer.disconnect();
+                root.style.removeProperty('--app-header-height');
+            };
+        }, []);
 
     const initials = (user?.name || user?.email || 'A')
         .trim()
@@ -73,7 +90,7 @@ const nav = [
           ИСПРАВЛЕНО 1: Убрали рамку border-b и матовую подложку.
           Делаем шапку полностью прозрачной bg-transparent, чтобы она сливалась с фоном страницы
         */
-            <header className="sticky top-0 z-40 w-full bg-[var(--bg)]/95 backdrop-blur-md">
+            <header ref={measureHeader} data-app-header className="sticky top-0 z-40 w-full bg-[var(--bg)]/95 backdrop-blur-md">
                 <div className="mx-auto flex max-w-5xl items-center justify-between gap-x-2 gap-y-2 px-3 py-3 max-[380px]:flex-wrap sm:gap-4 sm:px-6 sm:py-4">
 
                 {/* Логотип */}

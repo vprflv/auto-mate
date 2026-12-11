@@ -27,7 +27,7 @@ export function getCategoriesFor(carId?: string): CategoryOption[] {
         }
     }
 
-    for (const part of car?.partsCatalog?.items ?? []) {
+    for (const part of [...(car?.partsCatalog?.items ?? []), ...(car?.partsCatalog?.assemblies ?? [])]) {
         if (part.category.startsWith(catalogPrefix) && !system.some(item => item.id === part.category)) {
             system.push({ id: part.category, label: getCatalogCategoryLabel(part.category.slice(catalogPrefix.length)), isCustom: false });
         }

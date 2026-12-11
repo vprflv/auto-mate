@@ -22,6 +22,7 @@ type CardState = ReturnType<typeof useCarPartsCard>;
 type Props = Pick<
     CardState,
     | 'items'
+    | 'assemblies'
     | 'category'
     | 'categories'
     | 'subs'
@@ -50,6 +51,7 @@ const normalize = (value: string): string =>
 export default function CarPartsDialogs({
                                             carId,
                                             items,
+                                            assemblies,
                                             category,
                                             categories,
                                             subs,
@@ -155,7 +157,8 @@ export default function CarPartsDialogs({
                 hasItems ||
                 (!hiddenSubcategoryIds.includes(sub.id) &&
                     (sub.isCustom ||
-                        enabledSubcategoryIds.includes(sub.id)))
+                        enabledSubcategoryIds.includes(sub.id) ||
+                        assemblies.some(node => node.category === category && node.subcategory === sub.id)))
             );
         })
         .map((sub) => sub.label);
@@ -164,6 +167,8 @@ export default function CarPartsDialogs({
         <>
             <EditPartModal
                 carId={carId}
+                items={items}
+                assemblies={assemblies}
                 open={!!editItem}
                 item={editItem}
                 isCreating={isCreating}

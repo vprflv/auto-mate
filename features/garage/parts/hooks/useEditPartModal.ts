@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CarPartItem } from '@/types';
+import { cleanPartAssembly } from '../utils/personalPartAssemblies';
 import { learnKeywords } from '@/features/garage/lib/userSubcategories';
 import { getSubcategoriesFor } from '@/features/garage/lib/getSubcategories';
 import { formatPartNameWithInstallation, stripPartInstallationFromName, suggestServicePartName } from '@/features/garage/add/lib/suggestServicePartName';
@@ -102,6 +103,9 @@ export function useEditPartModal({
             if (!previous) return previous;
 
             const updated = { ...previous, ...patch };
+            if (updated.category !== previous.category || updated.subcategory !== previous.subcategory) {
+                updated.assembly = undefined;
+            }
 
             if ('axle' in patch || 'side' in patch) {
                 return {
@@ -165,6 +169,7 @@ export function useEditPartModal({
             brand: form.brand?.trim() || undefined,
             oemNumber: form.oemNumber?.trim() || undefined,
             analogNumber: form.analogNumber?.trim() || undefined,
+            assembly: cleanPartAssembly(form.assembly) || undefined,
             notes: form.notes?.trim() || undefined,
             quantity:
                 form.quantity && form.quantity > 0

@@ -156,12 +156,17 @@
 
 .overviewMask {
     display: block;
-    width: 94%;
+    width: 64%;
     aspect-ratio: 2 / 1;
     background-color: currentColor;
     mask-position: center;
     mask-repeat: no-repeat;
     mask-size: contain;
+}
+
+:global(html[data-theme='dark']) .overviewMask {
+    /* Компенсируем неравномерные прозрачные поля PNG. */
+    translate: -0.25% -2%;
 }
 
 .label {

@@ -15,16 +15,20 @@ import {
 
 import EditFluidModal from './EditFluidModal';
 import FluidCard from './FluidCard';
+import PersonalCatalogSearchResults from '@/features/garage/components/PersonalCatalogSearchResults';
+import { createPersonalCatalogMatcher } from '@/features/garage/lib/personalCatalogSearch';
 
 type Props = {
     carId: string;
     carInfo?: CarSummaryInfo;
     fluids?: CarFluids;
+    search?: string;
     onUpdateFluids?: (fluids: CarFluids) => void;
 };
 
 export default function CarFluidsCard(props: Props) {
     const card = useCarFluidsCard(props);
+    const search = props.search ?? '';
 
     const [createForCar, setCreateForCar] =
         useState<string | null>(null);
@@ -55,6 +59,23 @@ export default function CarFluidsCard(props: Props) {
             )
             : undefined;
 
+    const matchesSearch = createPersonalCatalogMatcher(search);
+    const results = search ? card.items.filter(item => matchesSearch(
+        [item.name, item.brand, item.spec],
+        [item.spec]
+    )) : [];
+
+    function renderFluid(item: (typeof card.items)[number]) {
+        return (
+            <FluidCard
+                key={item.id}
+                item={item}
+                onClick={() => card.openEdit(item)}
+                onDelete={id => setDeleteFluidTarget({ carId: props.carId, id })}
+            />
+        );
+    }
+
     return (
         <section className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)]">
             <div className="flex items-center gap-3 border-b border-[var(--border)] px-5 py-4">
@@ -75,7 +96,13 @@ export default function CarFluidsCard(props: Props) {
                 </div>
             </div>
 
-            <div className="flex min-h-[320px] flex-col md:flex-row">
+            {search && (
+                <PersonalCatalogSearchResults>
+                    {results.map(renderFluid)}
+                </PersonalCatalogSearchResults>
+            )}
+
+            <div className={search ? 'hidden' : 'flex min-h-[320px] flex-col md:flex-row'}>
                 <nav
                     aria-label="Категории жидкостей"
                     className="flex gap-2 overflow-x-auto border-b border-[var(--border)] p-3 md:w-56 md:shrink-0 md:flex-col md:overflow-visible md:border-b-0 md:border-r"
@@ -179,19 +206,7 @@ export default function CarFluidsCard(props: Props) {
                                 </p>
                             ) : (
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                    {card.displayItems.map((item) => (
-                                        <FluidCard
-                                            key={item.id}
-                                            item={item}
-                                            onClick={() => card.openEdit(item)}
-                                            onDelete={(id) =>
-                                                setDeleteFluidTarget({
-                                                    carId: props.carId,
-                                                    id,
-                                                })
-                                            }
-                                        />
-                                    ))}
+                                    {card.displayItems.map(renderFluid)}
                                 </div>
                             )}
                         </>

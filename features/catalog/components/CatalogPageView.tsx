@@ -21,6 +21,7 @@ import { CatalogPartRow } from './article-card/CatalogPartRow';
 import { useCatalogPage } from '@/features/catalog/hooks/useCatalogPage';
 import SaveToCatalogModal from "@/features/catalog/components/SaveToCatalogModal";
 import Link from "next/link";
+import styles from './CatalogPageView.module.css';
 
 export default function CatalogPageView({
                                             carId,
@@ -110,7 +111,7 @@ export default function CatalogPageView({
 
     if (!car) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--text-muted)]">
+            <div data-carr-light-palette className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--text-muted)]">
                 Машина не найдена
             </div>
         );
@@ -118,7 +119,7 @@ export default function CatalogPageView({
 
     if (isLoading || !catalogLoaded) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--text-muted)]">
+            <div data-carr-light-palette className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--text-muted)]">
                 Загружаем каталог...
             </div>
         );
@@ -126,7 +127,7 @@ export default function CatalogPageView({
 
     if (choiceMode === 'all') {
         return (
-            <div className="p-6">
+            <div data-carr-light-palette className="p-6">
                 {choiceError && <p role="alert" className="mx-auto mb-4 max-w-3xl text-sm text-[var(--danger)]">{choiceError}</p>}
                 <CatalogModificationPicker models={readyModels} reason="skip" backLabel="Вернуться к общему каталогу"
                     onBack={() => openChoice(null)} onChoose={match => choose(catalogPreferenceFor(match))}
@@ -137,7 +138,7 @@ export default function CatalogPageView({
 
     if (choiceMode === 'list' || (!waiting && catalog?.source === 'master-choice')) {
         return (
-            <div className="mx-auto max-w-2xl space-y-5 p-6 text-[var(--text)]">
+            <div data-carr-light-palette className={`${styles.state} mx-auto max-w-2xl space-y-5 p-6 text-[var(--text)]`}>
                 <h1 className="text-2xl font-semibold">Выберите модификацию для общего каталога</h1>
                 <p className="text-sm text-[var(--text-muted)]">Выбор сохранится для этого автомобиля. Сверьте двигатель, КПП и годы выпуска.</p>
                 {choiceError && <p role="alert" className="text-sm text-[var(--danger)]">{choiceError}</p>}
@@ -169,7 +170,7 @@ export default function CatalogPageView({
 
     if (catalog?.source === 'master-pending' || (waiting && catalog?.source === 'master-choice')) {
         return (
-            <div className="mx-auto max-w-xl space-y-4 p-6 text-[var(--text)]">
+            <div data-carr-light-palette className={`${styles.state} mx-auto max-w-xl space-y-4 p-6 text-[var(--text)]`}>
                 <h1 className="text-2xl font-semibold">{waiting || !readyModels.length ? 'Подходящей модификации пока нет' : 'Выберите модификацию для общего каталога'}</h1>
                 <p className="text-[var(--text-muted)]">
                     {waiting || !readyModels.length
@@ -185,7 +186,7 @@ export default function CatalogPageView({
 
     if (!catalog) {
         return (
-            <div className="mx-auto max-w-xl space-y-4 p-6 text-[var(--text)]">
+            <div data-carr-light-palette className={`${styles.state} mx-auto max-w-xl space-y-4 p-6 text-[var(--text)]`}>
                 <h1 className="text-xl font-semibold">
                     Не удалось загрузить каталог
                 </h1>
@@ -209,7 +210,7 @@ export default function CatalogPageView({
     }
 
     return (
-        <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <div data-carr-light-palette className={`${styles.page} min-h-screen bg-[var(--bg)] text-[var(--text)]`}>
             {partToSave && (
                 <SaveToCatalogModal
                     key={partToSave.article.id}
@@ -235,7 +236,7 @@ export default function CatalogPageView({
             />
 
             {selectedModification && (
-                <div role="status" className="space-y-1 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-sm md:px-6">
+                <div role="status" className={`${styles.modification} space-y-1 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-sm md:px-6`}>
                     <p className="font-semibold">{car.catalogModeratorApproval ? 'Подтверждена модератором' : 'Выбрано вами'} · {selectedModification.name}{selectedYears ? ` · ${selectedYears}` : ''}</p>
                     {selectedModification.differences.length > 0 && (
                         <ul className="list-disc space-y-1 pl-5 text-[var(--text-muted)]">
@@ -245,15 +246,15 @@ export default function CatalogPageView({
                 </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3 md:px-6">
+            <div className={`${styles.toolbar} flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3 md:px-6`}>
                 <CatalogSectionLinks section={section} partsHref={catalogPath} fluidsHref={`${catalogPath}/fluids`} />
                 <button type="button" onClick={() => openChoice(options.length ? 'list' : 'all')}
-                    className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-medium hover:border-[var(--link)]">
+                    className={`${styles.switchModification} rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-medium hover:border-[var(--link)]`}>
                     Сменить модификацию
                 </button>
                 <Link
                     href={`/garage/${carId}?section=catalog`}
-                    className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-[var(--link)] transition-colors hover:bg-[var(--bg-elevated)]"
+                    className={`${styles.personalLink} inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-[var(--link)] transition-colors hover:bg-[var(--bg-elevated)]`}
                 >
                     Открыть личный каталог
                     <span aria-hidden="true">→</span>
@@ -262,9 +263,9 @@ export default function CatalogPageView({
 
 
 
-            <div className="flex flex-col md:flex-row">
-                <aside className="max-h-[40vh] overflow-y-auto border-b border-[var(--border)] bg-[var(--bg)] p-4 md:max-h-none md:w-72 md:border-b-0 md:border-r">
-                    <p className="mb-3 text-xs uppercase tracking-wider text-[var(--text-dim)]">
+            <div className={`${styles.layout} flex flex-col md:flex-row`}>
+                <aside className={`${styles.sidebar} max-h-[40vh] overflow-y-auto border-b border-[var(--border)] bg-[var(--bg)] p-4 md:max-h-none md:w-72 md:border-b-0 md:border-r`}>
+                    <p className={`${styles.sidebarTitle} mb-3 text-xs uppercase tracking-wider text-[var(--text-dim)]`}>
                         Разделы
                     </p>
 
@@ -276,7 +277,7 @@ export default function CatalogPageView({
                     />
                 </aside>
 
-                <main className="flex-1 p-4 md:p-6">
+                <main className={`${styles.results} flex-1 p-4 md:p-6`}>
                     <CatalogArticlesHeader
                         title={
                             selectedNode?.name ||
@@ -337,7 +338,7 @@ export default function CatalogPageView({
                                     <h3 className="text-sm font-semibold text-[var(--text)]">
                                         {isFluids ? 'Масла и жидкости' : 'Аналоги и другие детали'}
                                     </h3>
-                                    <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                                    <div className={`${styles.partsGrid} grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4`}>
                                         {[...otherParts.values()].map(part => (
                                             <CatalogPartRow
                                                 key={part.id}

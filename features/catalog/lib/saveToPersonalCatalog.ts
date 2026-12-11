@@ -140,6 +140,7 @@ export function catalogArticleToCarPart(
     options?: {
         category?: PartCategory;
         subcategory?: string;
+        assembly?: string;
         nodeName?: string;
         installation?: PartInstallation;
     }
@@ -151,6 +152,7 @@ export function catalogArticleToCarPart(
         id: crypto.randomUUID(),
         category,
         subcategory: options?.subcategory || 'other',
+        assembly: options?.assembly,
         name: article.name,
         brand: article.brand,
         oemNumber: article.oem,
@@ -185,6 +187,7 @@ export function saveArticleToPersonalCatalog(
     options?: {
         category?: PartCategory;
         subcategory?: string;
+        assembly?: string;
         nodeName?: string;
         installation?: PartInstallation;
     }
@@ -217,6 +220,7 @@ export function saveArticleToPersonalCatalog(
         const newItem = catalogArticleToCarPart(article, options);
 
         const updatedParts: CarParts = {
+            ...car.partsCatalog,
             items: [...currentItems, newItem],
         };
 
@@ -262,7 +266,7 @@ export function removeArticleFromPersonalCatalog(
 
         cars[carIndex] = {
             ...car,
-            partsCatalog: { items: nextItems },
+            partsCatalog: { ...car.partsCatalog, items: nextItems },
             updatedAt: new Date().toISOString(),
         };
 

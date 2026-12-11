@@ -9,6 +9,9 @@ import { useCarPartsCard } from '@/features/garage/parts/hooks/useCarPartsCard';
 
 import CarPartsNavigation from '@/features/garage/parts/components/CarPartsNavigation';
 import CarPartsContent from '@/features/garage/parts/components/CarPartsContent';
+import PersonalCatalogSearchResults from '@/features/garage/components/PersonalCatalogSearchResults';
+import { createPersonalCatalogMatcher } from '@/features/garage/lib/personalCatalogSearch';
+import CarPartItemCard from '@/features/garage/parts/components/CarPartItemCard';
 import CarPartsDialogs from '@/features/garage/parts/components/CarPartsDialogs';
 
 // Оставляем экспорт здесь, чтобы существующие импорты работали.
@@ -29,6 +32,7 @@ type Props = {
     carId: string;
     carInfo?: CarSummaryInfo;
     parts?: CarParts;
+    search?: string;
     onUpdateParts?: (parts: CarParts) => void;
 };
 
@@ -36,6 +40,7 @@ export default function CarPartsCard({
                                          carId,
                                          carInfo,
                                          parts,
+                                         search = '',
                                          onUpdateParts,
                                      }: Props) {
     const card = useCarPartsCard({
@@ -53,6 +58,12 @@ export default function CarPartsCard({
 
     const [deleteCategoryId, setDeleteCategoryId] =
         useState<string | null>(null);
+
+    const matchesSearch = createPersonalCatalogMatcher(search);
+    const results = search ? card.items.filter(item => matchesSearch(
+        [item.name, item.brand, item.assembly],
+        [item.oemNumber, item.analogNumber]
+    )) : [];
 
     const openCategoryModal = () => {
         setCategoryModalOpen(true);
@@ -85,18 +96,17 @@ export default function CarPartsCard({
                 )}
             </div>
 
-            <CarPartsNavigation
-                variant="mobile"
-                categories={card.categories}
-                activeCategory={card.category}
-                onOpenCategory={card.openCategory}
-                onCreateCategory={openCategoryModal}
-                onDeleteCategory={setDeleteCategoryId}
-            />
+            {search && (
+                <PersonalCatalogSearchResults>
+                    {results.map(item => (
+                        <CarPartItemCard key={item.id} carId={carId} item={item} onEdit={card.setEditItem} />
+                    ))}
+                </PersonalCatalogSearchResults>
+            )}
 
-            <div className="flex min-h-[360px]">
+            <div hidden={Boolean(search)}>
                 <CarPartsNavigation
-                    variant="desktop"
+                    variant="mobile"
                     categories={card.categories}
                     activeCategory={card.category}
                     onOpenCategory={card.openCategory}
@@ -104,22 +114,36 @@ export default function CarPartsCard({
                     onDeleteCategory={setDeleteCategoryId}
                 />
 
-                <CarPartsContent
-                    carId={carId}
-                    category={card.category}
-                    sub={card.sub}
-                    categories={card.categories}
-                    subs={card.subs}
-                    inCategory={card.inCategory}
-                    inSub={card.inSub}
-                    openSubcategory={card.openSubcategory}
-                    setEditItem={card.setEditItem}
-                    addItemToSection={card.addItemToSection}
-                    back={card.back}
-                    onCreateSubcategory={() =>
-                        setSubcategoryModalOpen(true)
-                    }
-                />
+                <div className="flex min-h-[360px]">
+                    <CarPartsNavigation
+                        variant="desktop"
+                        categories={card.categories}
+                        activeCategory={card.category}
+                        onOpenCategory={card.openCategory}
+                        onCreateCategory={openCategoryModal}
+                        onDeleteCategory={setDeleteCategoryId}
+                    />
+
+                    <CarPartsContent
+                        carId={carId}
+                        category={card.category}
+                        sub={card.sub}
+                        categories={card.categories}
+                        subs={card.subs}
+                        inCategory={card.inCategory}
+                        inSub={card.inSub}
+                        assemblies={card.assemblies}
+                        createAssembly={card.createAssembly}
+                        deleteAssembly={card.deleteAssembly}
+                        openSubcategory={card.openSubcategory}
+                        setEditItem={card.setEditItem}
+                        addItemToSection={card.addItemToSection}
+                        back={card.back}
+                        onCreateSubcategory={() =>
+                            setSubcategoryModalOpen(true)
+                        }
+                    />
+                </div>
             </div>
 
             <CarPartsDialogs
@@ -128,6 +152,7 @@ export default function CarPartsCard({
                 subs={card.subs}
                 openSubcategory={card.openSubcategory}
                 items={card.items}
+                assemblies={card.assemblies}
                 categories={card.categories}
                 editItem={card.editItem}
                 setEditItem={card.setEditItem}

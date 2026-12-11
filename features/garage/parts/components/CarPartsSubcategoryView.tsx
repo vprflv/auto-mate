@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 
-import type { CarPartItem } from '@/types';
+import type { CarPartAssembly, CarPartItem } from '@/types';
 
 import { isSuggestedPartSubcategory } from '@/features/garage/lib/config/partSubcategorySuggestions';
 
@@ -25,6 +25,7 @@ type Props = {
     categoryId: string;
     subs: SubOption[];
     inCategory: CarPartItem[];
+    assemblies: readonly CarPartAssembly[];
     enabledSubcategoryIds?: string[];
     suggestedNames?: string[];
     onOpenSub: (id: string) => void;
@@ -57,6 +58,7 @@ export default function CarPartsSubcategoryView({
                                                     categoryId,
                                                     subs,
                                                     inCategory,
+                                                    assemblies,
                                                     enabledSubcategoryIds = [],
                                                     suggestedNames = [],
                                                     onOpenSub,
@@ -89,7 +91,7 @@ export default function CarPartsSubcategoryView({
         (sub) =>
             (counts.get(sub.id) ?? 0) > 0 ||
             (!hiddenIds.has(sub.id) &&
-                (sub.isCustom || enabledIds.has(sub.id)))
+                (sub.isCustom || enabledIds.has(sub.id) || assemblies.some(node => node.subcategory === sub.id)))
     );
 
     const target = subs.find(

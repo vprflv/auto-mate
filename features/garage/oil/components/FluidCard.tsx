@@ -35,16 +35,7 @@ export default function FluidCard({
                             className="h-full w-full object-contain"
                         />
                     ) : (
-                        <div className="flex flex-col items-center gap-2 text-[var(--text-dim)]">
-                            <Package
-                                className="h-10 w-10"
-                                aria-hidden="true"
-                            />
-
-                            <span className="text-xs">
-                                Нет фотографии
-                            </span>
-                        </div>
+                        <Package className="size-10 text-[var(--text-dim)]" aria-hidden="true" />
                     )}
                 </div>
 

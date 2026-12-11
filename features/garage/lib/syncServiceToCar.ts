@@ -173,12 +173,16 @@ function upsertPart(
         items[index] = {
             ...items[index],
             ...newItem,
+            ...(items[index].assembly && {
+                category: items[index].category,
+                subcategory: items[index].subcategory,
+            }),
         };
     } else {
         items.push(newItem);
     }
 
-    return { items };
+    return { ...parts, items };
 }
 
 export function syncServicePartsToCar(
@@ -209,6 +213,7 @@ export function syncServicePartsToCar(
     };
 
     let partsCatalog: CarParts = {
+        ...currentCar.partsCatalog,
         items: [
             ...(currentCar.partsCatalog
                 ?.items || []),

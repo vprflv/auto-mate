@@ -1,7 +1,9 @@
 'use client';
 
-import { Package } from 'lucide-react';
-import { CarPartItem } from '@/types';
+import Image from 'next/image';
+import { createPortal } from 'react-dom';
+import PartAssemblyField from './PartAssemblyField';
+import type { CarPartAssembly, CarPartItem } from '@/types';
 
 import { useEditPartModal } from '@/features/garage/parts/hooks/useEditPartModal';
 import PartCategorySelect from '@/features/garage/parts/components/PartCategorySelect';
@@ -10,6 +12,8 @@ import {PartInstallationFields} from "@/features/garage/components/PartInstallat
 
 type Props = {
     carId: string;
+    items: CarPartItem[];
+    assemblies: CarPartAssembly[];
     item: CarPartItem | null;
     open: boolean;
     isCreating: boolean;
@@ -20,6 +24,8 @@ type Props = {
 
 export default function EditPartModal({
                                           carId,
+                                          items,
+                                          assemblies,
                                           item,
                                           open,
                                           isCreating,
@@ -49,14 +55,16 @@ export default function EditPartModal({
 
     const articleField = item?.analogNumber?.trim() ? 'analogNumber' : 'oemNumber';
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    return createPortal(
+        <div
+            className="fixed inset-0 z-50 flex items-end justify-center pt-[calc(var(--app-header-height,0px)+0.75rem)] sm:items-center sm:pb-3"
+        >
             <div
                 className="absolute inset-0 bg-black/60"
                 onClick={onClose}
             />
 
-            <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl border border-[var(--border)]/30 bg-[var(--card)] p-5 space-y-4 shadow-[0_20px_60px_rgba(0,0,0,0.25)] sm:rounded-3xl">
+            <div className="relative max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-[var(--border)]/30 bg-[var(--card)] p-5 space-y-4 shadow-[0_20px_60px_rgba(0,0,0,0.25)] sm:rounded-3xl">
                 <div className="flex items-center justify-between">
                     <h3 className="text-lg font-semibold text-[var(--text)]">
                         {isCreating ? 'Добавить запчасть' : 'Редактировать'}
@@ -78,19 +86,14 @@ export default function EditPartModal({
                     </label>
 
                     <div className="flex items-center gap-4">
-                        <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]">
-                            {form.photo ? (
-                                <img
-                                    src={form.photo}
-                                    alt=""
-                                    className="h-full w-full object-cover"
-                                />
-                            ) : (
-                                <Package
-                                    className="h-8 w-8 text-[var(--text-dim)]"
-                                    strokeWidth={1.5}
-                                />
-                            )}
+                        <div className="relative size-20 shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]">
+                            <Image
+                                src={form.photo || '/images/parts-photo-placeholder.webp'}
+                                alt=""
+                                fill
+                                unoptimized
+                                className={form.photo ? 'object-cover' : 'object-contain p-1'}
+                            />
                         </div>
 
                         <div className="flex flex-col gap-2">
@@ -158,6 +161,15 @@ export default function EditPartModal({
                         onNewSubOpen={setNewSubOpen}
                     />
                 </div>
+
+                <PartAssemblyField
+                    items={items}
+                    assemblies={assemblies}
+                    category={form.category}
+                    subcategory={form.subcategory || 'other'}
+                    value={form.assembly ?? ''}
+                    onChange={assembly => set({ assembly })}
+                />
 
                 <PartInstallationFields
                     partName={form.name}
@@ -278,6 +290,7 @@ export default function EditPartModal({
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

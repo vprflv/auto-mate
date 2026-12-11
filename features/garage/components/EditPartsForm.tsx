@@ -65,7 +65,7 @@ export default function EditPartsForm({
             .filter((item) => item.name.length > 0);
 
         setSaving(true);
-        onSave({ items: cleaned });
+        onSave({ ...initialParts, items: cleaned });
         setSaving(false);
     };
 

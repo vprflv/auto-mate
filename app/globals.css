@@ -4,6 +4,38 @@
 
 @custom-variant dark (&:is(.dark *));
 
+:where(
+    a[href],
+    button,
+    select,
+    summary,
+    input:is([type='button'], [type='submit'], [type='reset'], [type='image'], [type='checkbox'], [type='radio'], [type='file']),
+    label[for],
+    label:has(input:is([type='checkbox'], [type='radio'], [type='file']):enabled),
+    [role='button'],
+    [role='link'],
+    [role='tab'],
+    [role='option'],
+    [role='menuitem'],
+    [role='menuitemcheckbox'],
+    [role='menuitemradio'],
+    [role='checkbox'],
+    [role='radio'],
+    [role='switch'],
+    [data-slot='select-scroll-up-button'],
+    [data-slot='select-scroll-down-button']
+):not(:disabled, [aria-disabled='true'], [data-disabled], [draggable='true']) {
+    cursor: pointer;
+}
+
+:where(:disabled, [aria-disabled='true'], [data-disabled]) {
+    cursor: not-allowed;
+}
+
+input[type='file']:enabled::file-selector-button {
+    cursor: pointer;
+}
+
 :root {
     --bg: #0a0a0a;
     --bg-elevated: #161616;

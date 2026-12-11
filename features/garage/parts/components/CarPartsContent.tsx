@@ -18,6 +18,9 @@ type Props = Pick<
     | 'subs'
     | 'inCategory'
     | 'inSub'
+    | 'assemblies'
+    | 'createAssembly'
+    | 'deleteAssembly'
     | 'openSubcategory'
     | 'setEditItem'
     | 'addItemToSection'
@@ -35,12 +38,16 @@ export default function CarPartsContent({
                                             subs,
                                             inCategory,
                                             inSub,
+                                            assemblies,
+                                            createAssembly,
+                                            deleteAssembly,
                                             openSubcategory,
                                             setEditItem,
                                             addItemToSection,
                                             back,
                                             onCreateSubcategory,
                                         }: Props) {
+    const categoryAssemblies = assemblies.filter(node => node.category === category);
     const selectedCategory = categories.find(
         (item) => item.id === category
     );
@@ -92,6 +99,7 @@ export default function CarPartsContent({
                         categoryId={category}
                         subs={subs}
                         inCategory={inCategory}
+                        assemblies={categoryAssemblies}
                         enabledSubcategoryIds={enabledSubcategoryIds}
                         suggestedNames={suggestedSubcategoryNames}
                         onOpenSub={openSubcategory}
@@ -100,8 +108,12 @@ export default function CarPartsContent({
                 </div>
             ) : (
                 <CarPartsItemsView
+                    key={JSON.stringify([carId, category, sub])}
                     carId={carId}
                     items={inSub}
+                    assemblies={categoryAssemblies.filter(node => node.subcategory === sub)}
+                    onCreateAssembly={createAssembly}
+                    onDeleteAssembly={deleteAssembly}
                     onEdit={setEditItem}
                     onAdd={addItemToSection}
                     onBack={back}

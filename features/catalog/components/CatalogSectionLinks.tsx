@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { CatalogSection } from '@/types/catalog/catalog';
+import styles from './CatalogPageView.module.css';
 
 type Props = {
     section: CatalogSection;
@@ -14,7 +15,7 @@ export function CatalogSectionLinks({ section, partsHref, fluidsHref }: Props) {
     ] as const;
 
     return (
-        <nav aria-label="Разделы общего каталога" className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Разделы общего каталога" className={`${styles.tabs} flex flex-wrap items-center gap-2`}>
             {links.map(link => (
                 <Link
                     key={link.section}

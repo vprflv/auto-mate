@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from 'react';
 
 import type { PartCategory } from '@/types';
 import type { CatalogArticle } from '@/types/catalog/catalog';
+import { cleanPartAssembly } from '@/features/garage/parts/utils/personalPartAssemblies';
 
 import {
     detectCategory,
@@ -77,6 +78,8 @@ export function useSaveToCatalogModal({
                                       }: Props) {
     const car = getGarageCars().find(item => item.id === carId);
     const items = car?.partsCatalog?.items ?? [];
+    const assemblies = car?.partsCatalog?.assemblies ?? [];
+    const placements = [...items, ...assemblies];
 
     const enabledCategoryIds = readIds(
         `automate-enabled-part-categories:${carId}`
@@ -87,12 +90,11 @@ export function useSaveToCatalogModal({
         category.isCustom ||
         (category.isDefault && !enabledCategoryIds.includes(`hidden:${category.id}`)) ||
         enabledCategoryIds.includes(category.id) ||
-        items.some(item => item.category === category.id)
+        placements.some(item => item.category === category.id)
     );
 
     const nodeName = catalogPath[catalogPath.length - 1];
-    const catalogCategory = catalogPath[0]?.trim();
-    const catalogSubcategory = catalogPath.length > 1 ? nodeName?.trim() : undefined;
+    const [catalogCategory, catalogSubcategory, catalogAssembly] = catalogPath.map(name => name.trim());
 
     function getCatalogDestination() {
         if (!catalogCategory) return null;
@@ -109,7 +111,7 @@ export function useSaveToCatalogModal({
             const existingSubcategory = getSubcategoriesFor(existingCategory.id as PartCategory).find(item =>
                 normalize(item.label) === normalize(catalogSubcategory) &&
                 (item.id === 'other' ||
-                    items.some(part => part.category === existingCategory.id && part.subcategory === item.id) ||
+                    placements.some(part => part.category === existingCategory.id && part.subcategory === item.id) ||
                     (!hiddenIds.includes(item.id) && (item.isCustom || enabledIds.includes(item.id))))
             );
             if (existingSubcategory) subcategory = existingSubcategory.id;
@@ -149,14 +151,14 @@ export function useSaveToCatalogModal({
                 .filter(subcategory => {
                     if (subcategory.id === 'other') return false;
 
-                    const hasItems = items.some(item =>
+                    const hasContents = placements.some(item =>
                         item.category === category.id &&
                         (item.subcategory || 'other') ===
                         subcategory.id
                     );
 
                     return (
-                        hasItems ||
+                        hasContents ||
                         (
                             !hiddenIds.includes(subcategory.id) &&
                             (
@@ -210,6 +212,8 @@ export function useSaveToCatalogModal({
 
     const [subcategory, setSubcategory] = useState(initialDestination.subcategory);
     const [newCategoryName, setNewCategoryName] = useState('');
+    const [assembly, setAssembly] = useState(catalogAssembly ?? '');
+    const assemblyName = cleanPartAssembly(assembly);
     const confirmedInstallations = article.installationOptions ?? [];
 
 
@@ -243,13 +247,13 @@ export function useSaveToCatalogModal({
         ? getSubcategoriesFor(
             existingCategoryId as PartCategory
         ).filter(sub => {
-            const hasItems = items.some(item =>
+            const hasContents = placements.some(item =>
                 item.category === existingCategoryId &&
                 (item.subcategory || 'other') === sub.id
             );
 
             return (
-                hasItems ||
+                hasContents ||
                 (
                     !hiddenSubcategoryIds.includes(sub.id) &&
                     (
@@ -294,7 +298,8 @@ export function useSaveToCatalogModal({
         'Запчасти',
         categoryLabel || 'Выберите категорию',
         subcategoryLabel || 'Выберите подкатегорию',
-    ].join(' → ');
+        assemblyName,
+    ].filter(Boolean).join(' → ');
 
     const changeCategory = (value: string) => {
         subcategoryChosenManually.current = false;
@@ -311,6 +316,7 @@ export function useSaveToCatalogModal({
     const changeSubcategory = (value: string) => {
         subcategoryChosenManually.current = true;
         setSubcategory(value);
+        setAssembly('');
         setError('');
     };
 
@@ -321,6 +327,7 @@ export function useSaveToCatalogModal({
         subcategoryChosenManually.current = true;
         setCategoryValue(destination.category);
         setSubcategory(destination.subcategory);
+        setAssembly(catalogAssembly ?? '');
         setError('');
     };
 
@@ -417,6 +424,7 @@ export function useSaveToCatalogModal({
                 {
                     category: typedCategory,
                     subcategory: subcategoryId,
+                    assembly: assemblyName || undefined,
                     nodeName,
                     ...(installation ? { installation } : {}),
                 }
@@ -439,7 +447,8 @@ export function useSaveToCatalogModal({
                         typedCategory,
                         subcategoryId
                     ),
-                ].join(' → '),
+                    assemblyName,
+                ].filter(Boolean).join(' → '),
             });
         } catch (error) {
             setError(
@@ -451,8 +460,12 @@ export function useSaveToCatalogModal({
     };
 
     return {
+        items,
+        assemblies,
         categories,
         subcategories,
+        assembly,
+        setAssembly,
         category,
         subcategory,
         creatingCategory,

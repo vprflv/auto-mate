@@ -12,6 +12,7 @@ import type {
     SavedPartDestination,
 } from '../hooks/useSaveToCatalogModal';
 import { PartInstallationBadge } from '@/features/garage/components/PartInstallationBadge';
+import PartAssemblyField from '@/features/garage/parts/components/PartAssemblyField';
 
 type Props = {
     carId: string;
@@ -165,8 +166,14 @@ export default function SaveToCatalogModal({
                     </select>
                 </label>
 
-
-
+                <PartAssemblyField
+                    items={form.items}
+                    assemblies={form.assemblies}
+                    category={form.category}
+                    subcategory={form.subcategory}
+                    value={form.assembly}
+                    onChange={form.setAssembly}
+                />
 
                 {catalogPath.length > 0 && (
                     <button type="button" onClick={form.applyCatalogPath}

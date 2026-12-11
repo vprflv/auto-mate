@@ -1,10 +1,11 @@
 'use client';
 
-import { BuyPartAction } from '@/features/price/components/BuyPartAction';
-import { Package } from 'lucide-react';
+import { Pencil } from 'lucide-react';
+import PartCardPhoto from '@/features/garage/components/PartCardPhoto';
 
-import { CarPartItem } from '@/types';
-import {PartInstallationBadge} from "@/features/garage/components/PartInstallationBadge";
+import { PartInstallationBadge } from '@/features/garage/components/PartInstallationBadge';
+import { BuyPartAction } from '@/features/price/components/BuyPartAction';
+import type { CarPartItem } from '@/types';
 
 type Props = {
     carId: string;
@@ -12,114 +13,55 @@ type Props = {
     onEdit: (item: CarPartItem) => void;
 };
 
-export default function CarPartItemCard({
-                                            carId,
-                                            item,
-                                            onEdit,
-                                        }: Props) {
-    const article = item.analogNumber?.trim() || item.oemNumber;
+export default function CarPartItemCard({ carId, item, onEdit }: Props) {
+    const article = item.analogNumber?.trim() || item.oemNumber?.trim();
+    const photo = item.photo?.trim();
+    const hasQuantity = item.quantity !== undefined && item.quantity > 1;
 
     return (
-        <div
-            className="
-                flex h-full flex-col overflow-hidden
-                rounded-2xl
-                border border-[var(--border)]
-                bg-[var(--card)]
-                text-left
-                transition
-                hover:border-[var(--btn-primary)]
-                hover:bg-[var(--bg-elevated)]
-                outline-none
-                focus-within:ring-2
-                focus-within:ring-[var(--link)]/40
-            "
-        >
-            {/* Карточка запчасти */}
-            <div
-                role="button"
-                tabIndex={0}
+        <article className="flex h-full min-w-0 flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-sm transition-colors hover:border-[var(--link)]">
+            <button
+                type="button"
                 onClick={() => onEdit(item)}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onEdit(item);
-                    }
-                }}
-                className="flex flex-1 cursor-pointer flex-col"
+                className="group flex w-full flex-1 flex-col rounded-2xl p-3 text-left"
             >
-                {/* Фото */}
-                <div className="flex aspect-[4/3] w-full shrink-0 items-center justify-center overflow-hidden bg-[var(--bg-elevated)]">
-                    {item.photo ? (
-                        <img
-                            src={item.photo}
-                            alt={item.name}
-                            className="
-                                h-full w-full
-                                object-contain
-                                transition-transform duration-500
-                                group-hover:scale-105
-                            "
-                        />
+                <span className="sr-only">Изменить запчасть</span>
+                <PartCardPhoto key={photo} src={photo}>
+                    <span className="absolute right-2 top-2 grid size-8 place-items-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--text-muted)] transition-colors group-hover:text-[var(--link)]">
+                        <Pencil size={14} aria-hidden="true" />
+                    </span>
+                </PartCardPhoto>
+
+                <span className="flex w-full min-w-0 flex-col gap-2 px-1 pb-1 pt-3">
+                    <span className="break-words text-base font-semibold leading-snug text-[var(--text)]">
+                        {item.name}
+                    </span>
+
+                    {article ? (
+                        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span className="text-xs text-[var(--text-muted)]">Артикул</span>
+                            <span className="min-w-0 break-all font-mono text-sm font-medium text-[var(--text)]">
+                                {article}
+                            </span>
+                        </span>
                     ) : (
-                        <div className="flex flex-col items-center gap-2 text-[var(--text-dim)]">
-                            <Package className="h-10 w-10" />
-                            <span className="text-xs">Нет фотографии</span>
-                        </div>
+                        <span className="text-xs text-[var(--text-muted)]">Артикул не указан</span>
                     )}
-                </div>
 
-                {/* Информация */}
-                <div className="flex flex-1 flex-col p-4">
-                    <div className="min-w-0">
-                        {item.brand && (
-                            <p className="mb-1 truncate text-xs font-semibold text-[var(--text-accent)]">
-                                {item.brand}
-                            </p>
-                        )}
-
-                        <p className="line-clamp-2 text-sm font-bold leading-snug text-[var(--text)]">
-                            {item.quantity && item.quantity > 1
-                                ? `${item.quantity}× `
-                                : ''}
-                            {item.name}
-                        </p>
-                        <PartInstallationBadge value={item} />
-                    </div>
-
-
-
-                    {article && (
-                        <p className="mt-2 truncate font-mono text-xs font-medium text-[var(--text-dim)]">
-                            {article}
-                        </p>
+                    {(item.brand || hasQuantity) && (
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 break-words text-xs text-[var(--text-muted)]">
+                            {item.brand && <span className="min-w-0">{item.brand}</span>}
+                            {hasQuantity && <span>{item.quantity} шт.</span>}
+                        </span>
                     )}
-                </div>
-            </div>
 
-            {/* Кнопки */}
-            <div className="mt-auto grid grid-cols-2 gap-2 px-4 pb-4">
-                <button
-                    type="button"
-                    onClick={() => onEdit(item)}
-                    className="
-                        min-w-0 whitespace-nowrap
-                        rounded-xl
-                        border border-[var(--border)]
-                        bg-[var(--card)]
-                        py-2
-                        text-xs font-semibold
-                        text-[var(--text)]
-                        transition
-                        hover:bg-[var(--bg-elevated)]
-                        active:scale-95
-                    "
-                >
-                    Изменить
-                </button>
+                    <PartInstallationBadge value={item} />
+                </span>
+            </button>
 
+            <div className="mx-4 grid border-t border-[var(--border)] pb-3 pt-2.5">
                 <BuyPartAction carId={carId} name={item.name} brand={item.brand} article={article} />
             </div>
-        </div>
+        </article>
     );
 }

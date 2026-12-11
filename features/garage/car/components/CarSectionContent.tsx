@@ -79,22 +79,24 @@ export default function CarSectionContent({
             <CarPersonalCatalog
                 key={car.id}
                 carId={car.id}
-                parts={
+                parts={search => (
                     <CarPartsCard
                         carId={car.id}
                         carInfo={carInfo}
                         parts={partsCatalog}
+                        search={search}
                         onUpdateParts={updateParts}
                     />
-                }
-                fluids={
+                )}
+                fluids={search => (
                     <CarFluidsCard
                         carId={car.id}
                         carInfo={carInfo}
                         fluids={fluidsCatalog}
+                        search={search}
                         onUpdateFluids={updateFluids}
                     />
-                }
+                )}
             />
         );
     }

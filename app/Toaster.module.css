@@ -1,0 +1,24 @@
+:global(html) .toaster[data-sonner-toaster] {
+    --normal-bg: var(--card);
+    --normal-border: var(--border);
+    --normal-text: var(--link);
+    --toast-control-bg: color-mix(in srgb, var(--normal-bg) 92%, var(--normal-text));
+}
+
+:global(html[data-theme='light']) .toaster[data-sonner-toaster] {
+    --normal-bg: #fff;
+    --normal-border: #d7e3e8;
+    --normal-text: #056577;
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast] :is([data-description], [data-cancel]) {
+    color: var(--normal-text);
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled='true'] :is([data-cancel], [data-close-button]:hover) {
+    background: var(--toast-control-bg);
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button]:hover {
+    border-color: var(--normal-border);
+}

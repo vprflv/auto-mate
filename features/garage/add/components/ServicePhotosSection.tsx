@@ -78,23 +78,17 @@ export default function ServicePhotosSection({
                         />
                     </div>
 
-                    <div>
-                        <p className="text-sm text-[var(--text-muted)]">
-                            Пока нет фото
-                        </p>
+                    <label className="inline-block cursor-pointer text-sm font-medium text-[var(--link)] transition-colors duration-200 hover:text-[var(--btn-primary-hover)]">
+                        Сделать или выбрать фото
 
-                        <label className="mt-1 inline-block cursor-pointer text-sm font-medium text-[var(--link)] transition-colors duration-200 hover:text-[var(--btn-primary-hover)]">
-                            Сделать или выбрать фото
-
-                            <input
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                className="hidden"
-                                onChange={addPhoto}
-                            />
-                        </label>
-                    </div>
+                        <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            className="hidden"
+                            onChange={addPhoto}
+                        />
+                    </label>
                 </div>
             ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

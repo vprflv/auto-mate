@@ -202,7 +202,7 @@ export function useCatalogPage(carId: string, section: CatalogSection) {
         const path = placements.find(item => selectedPath.every((name, index) => name === item[index])) ?? placements[0] ?? [];
         setPartToSave({
             article,
-            catalogPath: path.slice(0, 2),
+            catalogPath: path,
         });
     };
 

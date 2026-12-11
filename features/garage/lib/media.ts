@@ -12,7 +12,7 @@ export function splitGarageMedia({ cars, records }: GarageSnapshot) {
         cars: cars.map(({ photos, partsCatalog, fluids, ...car }) => {
             keep(photos, 'car', car.id);
             return { ...car,
-                ...(partsCatalog && { partsCatalog: { items: partsCatalog.items.map(({ photo, ...part }) => {
+                ...(partsCatalog && { partsCatalog: { ...partsCatalog, items: partsCatalog.items.map(({ photo, ...part }) => {
                     keep(photo, 'part', car.id, part.id);
                     return part;
                 }) } }),
@@ -37,7 +37,7 @@ export function restoreGarageMedia({ cars, records }: GarageSnapshot, media: Med
     };
     return {
         cars: cars.map(car => ({ ...car, photos: photos('car', car.id),
-            ...(car.partsCatalog && { partsCatalog: { items: car.partsCatalog.items.map(part => {
+            ...(car.partsCatalog && { partsCatalog: { ...car.partsCatalog, items: car.partsCatalog.items.map(part => {
                 const photo = media[key('part', car.id, part.id)];
                 return { ...part, photo: typeof photo === 'string' ? photo : undefined };
             }) } }),

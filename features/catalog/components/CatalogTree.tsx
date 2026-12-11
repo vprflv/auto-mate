@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 
 import { CatalogNode } from '@/types/catalog/catalog';
+import styles from './CatalogPageView.module.css';
 
 type Props = {
     nodes: CatalogNode[];
@@ -40,7 +41,8 @@ function TreeNode({
     return (
         <div>
             <div
-                className={`flex items-center gap-1 rounded-lg transition-colors ${
+                data-selected={isSelected || undefined}
+                className={`${styles.treeItem} flex items-center gap-1 rounded-lg transition-colors ${
                     isSelected
                         ? 'bg-[var(--link)] text-[var(--btn-primary-text)]'
                         : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text)]'

@@ -8,8 +8,13 @@ type Params = {
     onUpdatePhotos: (photos: string[]) => void;
 };
 
+function clampPhotoIndex(index: number, count: number) {
+    return Math.max(0, Math.min(index, count - 1));
+}
+
 export function useCarPhotosGallery({ photos, onUpdatePhotos }: Params) {
-    const [activeIndex, setActiveIndex] = useState(0);
+    const [selectedIndex, setActiveIndex] = useState(0);
+    const activeIndex = clampPhotoIndex(selectedIndex, photos.length);
 
     const addPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -29,9 +34,7 @@ export function useCarPhotosGallery({ photos, onUpdatePhotos }: Params) {
         const next = photos.filter((_, i) => i !== index);
         onUpdatePhotos(next);
 
-        if (activeIndex >= next.length) {
-            setActiveIndex(Math.max(0, next.length - 1));
-        }
+        setActiveIndex(current => clampPhotoIndex(current > index ? current - 1 : current, next.length));
     };
 
     const confirmRemovePhoto = (index: number) => {
@@ -62,11 +65,11 @@ export function useCarPhotosGallery({ photos, onUpdatePhotos }: Params) {
     };
 
     const prev = () => {
-        setActiveIndex((i) => (i === 0 ? photos.length - 1 : i - 1));
+        setActiveIndex(current => clampPhotoIndex(clampPhotoIndex(current, photos.length) - 1, photos.length));
     };
 
     const next = () => {
-        setActiveIndex((i) => (i === photos.length - 1 ? 0 : i + 1));
+        setActiveIndex(current => clampPhotoIndex(current + 1, photos.length));
     };
 
     return {
