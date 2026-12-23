@@ -17,7 +17,6 @@ import { buildModelCatalogHref, type CatalogSearchParams } from '@/features/admi
 import { CatalogSectionLinks } from '@/features/catalog/components/CatalogSectionLinks';
 import {ModelModifications} from "@/features/admin/catalog/components/ModelModifications";
 import {AddCatalogPartModal} from "@/features/admin/catalog/components/AddCatalogPartModal";
-import { ModificationPartsPicker } from '@/features/admin/catalog/components/ModificationPartsPicker';
 import {ClearModelPartsButton} from "@/features/admin/catalog/components/ClearModelPartsButton";
 
 interface Props {
@@ -57,17 +56,6 @@ function ModelCatalogEditor({ brand, model, query }: { brand: string; model: str
 
     if (!catalog.masterModel) {
         return <SavedCatalogModel brand={brand} model={model} />;
-    }
-
-    if (typeof query.pickPartsFor === 'string' && query.pickPartsFor) {
-        return (
-            <ModificationPartsPicker
-                key={`${catalog.modelPath}:${query.pickPartsFor}`}
-                model={catalog.masterModel}
-                modelPath={catalog.modelPath}
-                modificationId={query.pickPartsFor}
-            />
-        );
     }
 
     const editModification = typeof query.editModification === 'string'
@@ -120,7 +108,6 @@ function ModelCatalogEditor({ brand, model, query }: { brand: string; model: str
                 <AddModificationModal key={`add-modification:${catalog.modelPath}`}
                     model={catalog.masterModel}
                     onClose={() => setAddDialog(null)}
-                    onCreated={modification => router.push(`${catalog.modelPath}?pickPartsFor=${encodeURIComponent(modification.id)}`)}
                 />
             )}
 

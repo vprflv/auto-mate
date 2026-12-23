@@ -35,6 +35,8 @@ export type CatalogArticle = {
     quantity?: number;
     installationOptions?: PartInstallation[];
     appliesToCurrentCar?: boolean;
+    compatibilityScore?: number;
+    trustByInstallation?: { installation: PartInstallation; score: number }[];
     relatedFitments?: CatalogFitment[];
     note?: string;
     fluidSpec?: string;

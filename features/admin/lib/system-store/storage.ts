@@ -452,19 +452,22 @@ export function applyCatalogPartsClear(
     brandSlug: string,
     modelSlug: string,
 ): SystemState {
+    const removedBranches = new Set<string>();
+    const catalogNodes = current.catalogNodes.filter(node => {
+        if (node.brandSlug !== brandSlug || node.modelSlug !== modelSlug || node.category === FLUID_CATALOG_CATEGORY) {
+            return true;
+        }
+        removedBranches.add(catalogBranchKey(node));
+        return false;
+    });
+    const remainingBranches = new Set(catalogNodes.map(catalogBranchKey));
+
     return {
         ...current,
-        catalogNodes: current.catalogNodes.map(node => {
-            if (
-                node.brandSlug === brandSlug &&
-                node.modelSlug === modelSlug &&
-                node.category !== FLUID_CATALOG_CATEGORY &&
-                node.items.length > 0
-            ) {
-                return { ...node, items: [] };
-            }
-
-            return node;
+        catalogNodes,
+        catalogBranches: current.catalogBranches?.filter(branch => {
+            const key = catalogBranchKey(branch);
+            return !removedBranches.has(key) || remainingBranches.has(key);
         }),
     };
 }
@@ -557,7 +560,7 @@ export const storage = {
             if (!parsed.masterModels || parsed.masterModels.length === 0) {
                 parsed.masterModels = initialDefaultMasterModels;
             }
-            if (!parsed.catalogNodes || parsed.catalogNodes.length === 0) {
+            if (!Array.isArray(parsed.catalogNodes)) {
                 parsed.catalogNodes = initialDefaultNodes;
             }
             const catalogNodes = fillFluidAnalogBranches(parsed.catalogNodes);

@@ -7,9 +7,11 @@ import { requestCarCatalogReview, saveCarCatalogPreference } from '@/features/ad
 import { CatalogModificationPicker } from '@/features/garage/add/components/CatalogModificationPicker';
 import { useCarCatalog } from '@/features/garage/add/hooks/useCarCatalog';
 import { catalogPreferenceFor, catalogReviewVersion } from '../lib/catalogVehicleSelection';
-import type { CatalogArticle, CatalogSection } from '@/types/catalog/catalog';
+import type { CatalogArticle, CatalogNode, CatalogSection } from '@/types/catalog/catalog';
+import type { PartSectionIconProps } from '@/features/garage/parts/components/CarPartsSectionCard';
 import { FLUID_FILL_CAPACITY_NOTICE, formatFluidFillOption } from '../lib/fluidFillCapacities';
 import { CatalogSectionLinks } from './CatalogSectionLinks';
+import CatalogSubsectionCards from './CatalogSubsectionCards';
 import { useCatalogArticleDialog } from '../hooks/useCatalogArticleDialog';
 import { CatalogArticleDialog } from './article-card/CatalogArticleDialog';
 import CatalogTree from '@/features/catalog/components/CatalogTree';
@@ -23,13 +25,16 @@ import SaveToCatalogModal from "@/features/catalog/components/SaveToCatalogModal
 import Link from "next/link";
 import styles from './CatalogPageView.module.css';
 
-export default function CatalogPageView({
-                                            carId,
-                                            section = 'parts',
-                                        }: {
+type Props = {
     carId: string;
     section?: CatalogSection;
-}) {
+};
+
+export default function CatalogPageView({ carId, section = 'parts' }: Props) {
+    return <VehicleCatalogView key={JSON.stringify([carId, section])} carId={carId} section={section} />;
+}
+
+function VehicleCatalogView({ carId, section }: Required<Props>) {
     const isFluids = section === 'fluids';
     const catalogPath = `/garage/${carId}/catalog`;
     const {
@@ -42,6 +47,8 @@ export default function CatalogPageView({
         search,
         setSearch,
         selectedNodeId,
+        selectedPathIds,
+        expansionControl,
         setSelectedNodeId,
         filteredArticles,
         selectedNode,
@@ -85,12 +92,12 @@ export default function CatalogPageView({
             setChoiceError(error instanceof Error ? error.message : 'Не удалось отправить данные на модерацию.');
         }
     }
-    const [analogArticle, setAnalogArticle] = useState<CatalogArticle | null>(null);
-    const analogDialog = useCatalogArticleDialog();
+    const [selectedArticle, setSelectedArticle] = useState<{ article: CatalogArticle; oemItems?: CatalogArticle[] } | null>(null);
+    const articleDialog = useCatalogArticleDialog();
 
-    function showAnalogs(article: CatalogArticle) {
-        setAnalogArticle(article);
-        analogDialog.open();
+    function showArticle(article: CatalogArticle, oemItems?: CatalogArticle[]) {
+        setSelectedArticle({ article, oemItems });
+        articleDialog.open();
     }
 
     const selectedModification = catalog?.selectedModification;
@@ -209,6 +216,30 @@ export default function CatalogPageView({
         );
     }
 
+    const sectionIcons = new Map<string, PartSectionIconProps>();
+    function indexSectionIcons(nodes: CatalogNode[], parentName?: string) {
+        for (const node of nodes) {
+            sectionIcons.set(node.id, { name: node.name, subcategoryId: node.id, parentName });
+            if (node.children?.length) indexSectionIcons(node.children, node.name);
+        }
+    }
+    if (otherParts.size) indexSectionIcons(catalog.nodes);
+
+    function sectionIconFor(part: CatalogArticle) {
+        const placements = part.nodeIds?.length ? part.nodeIds : [part.nodeId];
+        const nodeId = selectedNodeId && placements.includes(selectedNodeId)
+            ? selectedNodeId
+            : placements.find(id => sectionIcons.has(id)) ?? part.nodeId;
+        return sectionIcons.get(nodeId);
+    }
+
+    const searching = Boolean(search.trim());
+    const subsectionNode = !searching && selectedNode?.children?.length ? selectedNode : undefined;
+    const showPositions = !subsectionNode || filteredArticles.length > 0;
+    const positionsTitle = searching ? 'Результаты поиска'
+        : subsectionNode ? 'Позиции раздела'
+            : selectedNode?.name ?? (isFluids ? 'Все масла и жидкости' : 'Все запчасти');
+
     return (
         <div data-carr-light-palette className={`${styles.page} min-h-screen bg-[var(--bg)] text-[var(--text)]`}>
             {partToSave && (
@@ -273,18 +304,17 @@ export default function CatalogPageView({
                     <CatalogTree
                         nodes={catalog.nodes}
                         selectedNodeId={selectedNodeId}
+                        selectedPathIds={selectedPathIds}
+                        expansionControl={expansionControl}
                         onSelect={setSelectedNodeId}
                     />
                 </aside>
 
                 <main className={`${styles.results} flex-1 p-4 md:p-6`}>
-                    <CatalogArticlesHeader
-                        title={
-                            selectedNode?.name ||
-                            (isFluids ? 'Все масла и жидкости' : 'Все запчасти')
-                        }
-                        count={filteredArticles.length}
-                    />
+                    {subsectionNode && (
+                        <CatalogSubsectionCards node={subsectionNode} articles={catalog.articles} onOpen={setSelectedNodeId} />
+                    )}
+                    {showPositions && <CatalogArticlesHeader title={positionsTitle} count={filteredArticles.length} />}
 
                     {isFluids && (
                         <aside aria-label="Перед покупкой" className="mb-5 space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 text-sm">
@@ -296,7 +326,7 @@ export default function CatalogPageView({
                         </aside>
                     )}
 
-                    {isFluids && !search.trim() && !!selectedNode?.fillCapacities?.length && (
+                    {isFluids && !searching && !!selectedNode?.fillCapacities?.length && (
                         <div className="mb-5 space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
                             <p className="text-sm font-semibold">
                                 Справочный заправочный объём
@@ -308,7 +338,7 @@ export default function CatalogPageView({
                         </div>
                     )}
 
-                    {filteredArticles.length === 0 ? (
+                    {showPositions && (filteredArticles.length === 0 ? (
                         <CatalogEmpty
                             search={search}
                             section={section}
@@ -320,31 +350,37 @@ export default function CatalogPageView({
                         />
                     ) : (
                         <div className="space-y-6">
-                            {oemCards.map(
-                                (art) => (
-                                    <CatalogArticleCard
-                                        isAlreadyAdded={isAlreadyAdded}
-                                        key={art.id}
-                                        carId={carId}
-                                        article={art}
-                                        onShowAnalogs={() => showAnalogs(art)}
-                                        onAdd={addToPersonal}
-                                        onRemove={removeFromPersonal}
-                                    />
-                                )
+                            {oemCards.length > 0 && (
+                                <section className="space-y-3">
+                                    <h3 className="text-sm font-semibold text-[var(--text)]">Оригинальные детали</h3>
+                                    <div className={`${styles.partsGrid} grid gap-3`}>
+                                        {oemCards.map(art => (
+                                            <CatalogArticleCard
+                                                isAlreadyAdded={isAlreadyAdded}
+                                                key={art.id}
+                                                section={section}
+                                                article={art}
+                                                onShowDetails={items => showArticle(art, items)}
+                                                onAdd={addToPersonal}
+                                                onRemove={removeFromPersonal}
+                                            />
+                                        ))}
+                                    </div>
+                                </section>
                             )}
                             {otherParts.size > 0 && (
                                 <section className="space-y-3">
                                     <h3 className="text-sm font-semibold text-[var(--text)]">
                                         {isFluids ? 'Масла и жидкости' : 'Аналоги и другие детали'}
                                     </h3>
-                                    <div className={`${styles.partsGrid} grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4`}>
+                                    <div className={`${styles.partsGrid} grid gap-3`}>
                                         {[...otherParts.values()].map(part => (
                                             <CatalogPartRow
                                                 key={part.id}
                                                 article={part}
-                                                onShowAnalogs={() => showAnalogs(part)}
-                                                carId={carId}
+                                                section={section}
+                                                sectionIcon={sectionIconFor(part)}
+                                                onShowDetails={() => showArticle(part)}
                                                 originalNumber={part.originalNumbers?.join(' / ') ?? ''}
                                                 alreadyAdded={isAlreadyAdded(part)}
                                                 onAdd={() => addToPersonal(part)}
@@ -355,14 +391,26 @@ export default function CatalogPageView({
                                 </section>
                             )}
                         </div>
-                    )}
-                    {analogDialog.isOpen && analogArticle && (
+                    ))}
+                    {articleDialog.isOpen && selectedArticle && (
                         <CatalogArticleDialog
-                            dialogRef={analogDialog.dialogRef}
+                            dialogRef={articleDialog.dialogRef}
                             carId={carId}
-                            article={analogArticle}
+                            article={selectedArticle.article}
+                            section={section}
+                            oemActions={selectedArticle.oemItems && {
+                                items: selectedArticle.oemItems,
+                                isAlreadyAdded,
+                                onToggle: item => {
+                                    if (isAlreadyAdded(item)) void removeFromPersonal(item);
+                                    else {
+                                        articleDialog.close();
+                                        addToPersonal(item);
+                                    }
+                                },
+                            }}
                             catalogArticles={isFluids ? filteredArticles : catalog.articles}
-                            onClose={analogDialog.close}
+                            onClose={articleDialog.close}
                         />
                     )}
                 </main>

@@ -26,6 +26,7 @@ export type CarFluidItem = {
     category: FluidCategory | (string & {});
     name: string;
     brand?: string;
+    oemNumber?: string;
     spec?: string;
     volume?: string;
     notes?: string;

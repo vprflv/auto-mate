@@ -1,0 +1,6 @@
+.icon {
+    background-color: var(--link);
+    mask-image: url('/images/catalog/part-section-icons.webp');
+    mask-repeat: no-repeat;
+    mask-size: 300% 300%;
+}

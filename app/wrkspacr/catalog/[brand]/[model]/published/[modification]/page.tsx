@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getAdministratorAccess } from '@/features/admin/lib/adminAccountAccess';
+import { buildModelCatalogHref } from '@/features/admin/catalog/lib/catalogFilters';
 import { publishedModificationHref } from '@/features/admin/catalog/lib/publishedModificationHref';
 import { CatalogSectionLinks } from '@/features/catalog/components/CatalogSectionLinks';
 import { findNodePath } from '@/features/catalog/lib/findNodeName';
@@ -52,9 +53,14 @@ export default async function PublishedModificationPage({ params, searchParams }
     if (!content) notFound();
 
     const volumes = section === 'fluids' ? collectFillVolumes(content.nodes) : [];
+    const modelPath = `/wrkspacr/catalog/${encodeURIComponent(brand)}/${encodeURIComponent(model)}`;
+    const editorHref = buildModelCatalogHref(modelPath, '', section);
     return (
         <div className="mx-auto max-w-5xl space-y-6">
-            <Link href="/wrkspacr/catalog" className="text-sm text-[var(--link)] hover:underline">← Каталог деталей</Link>
+            <nav aria-label="Каталог деталей" className="flex flex-wrap gap-4 text-sm text-[var(--link)]">
+                <Link href={editorHref} className="font-semibold hover:underline">Открыть редактор модели</Link>
+                <Link href="/wrkspacr/catalog" className="hover:underline">Все модели</Link>
+            </nav>
             <header className="space-y-2">
                 <h1 className="break-words text-2xl font-bold">{choice.model.brandName} {choice.model.modelName}</h1>
                 <p className="break-words font-medium">{choice.modification.name}</p>

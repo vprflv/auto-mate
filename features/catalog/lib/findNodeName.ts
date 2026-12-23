@@ -13,13 +13,17 @@ export function findCatalogNode(nodes: CatalogNode[], id: string): CatalogNode |
 }
 
 export function findNodePath(nodes: CatalogNode[], id: string | null): string[] {
+    return findCatalogNodePath(nodes, id).map(node => node.name);
+}
+
+export function findCatalogNodePath(nodes: CatalogNode[], id: string | null): CatalogNode[] {
     if (!id) return [];
 
     for (const node of nodes) {
-        if (node.id === id) return [node.name];
+        if (node.id === id) return [node];
         if (node.children) {
-            const found = findNodePath(node.children, id);
-            if (found.length) return [node.name, ...found];
+            const found = findCatalogNodePath(node.children, id);
+            if (found.length) return [node, ...found];
         }
     }
 

@@ -13,8 +13,7 @@ export function ClearModelPartsButton({ model }: { model: StoredMasterModel }) {
 
         const { brandSlug, modelSlug, brandName, modelName } = model;
         const confirmed = window.confirm(
-            `Удалить все запчасти ${brandName} ${modelName} из каталога? ` +
-            'Жидкости, ветки и модификации сохранятся.',
+            `Удалить все запчасти, категории и подкатегории запчастей ${brandName} ${modelName}?`,
         );
         if (!confirmed) return;
 
@@ -37,7 +36,7 @@ export function ClearModelPartsButton({ model }: { model: StoredMasterModel }) {
                 const state = storage.getState();
                 storage.saveState(applyCatalogPartsClear(state, brandSlug, modelSlug));
                 setNotice({ text: result.scope === 'local'
-                    ? 'Запчасти модели удалены из каталога в этом браузере.'
+                    ? 'Каталог запчастей модели очищен в этом браузере.'
                     : 'Каталог запчастей модели очищен.' });
             } catch {
                 setNotice({

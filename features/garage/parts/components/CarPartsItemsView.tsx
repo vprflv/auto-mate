@@ -1,11 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { replaceGarageQuery } from '@/features/garage/lib/replaceGarageQuery';
 import { Plus, Trash2 } from 'lucide-react';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { getPartAssemblies, partAssemblyKey } from '../utils/personalPartAssemblies';
 import type { CarPartAssembly, CarPartItem } from '@/types';
 import CarPartItemCard from './CarPartItemCard';
+import CarPartsSectionCard from './CarPartsSectionCard';
 import NamePromptModal from './NamePromptModal';
 
 type Props = {
@@ -15,6 +18,7 @@ type Props = {
     onCreateAssembly: (name: string) => void;
     onDeleteAssembly: (key: string) => boolean;
     onEdit: (item: CarPartItem) => void;
+    onDelete: (id: string) => boolean;
     onAdd: (assembly?: string) => void;
     onBack: () => void;
     title: string;
@@ -27,11 +31,12 @@ export default function CarPartsItemsView({
                                               onCreateAssembly,
                                               onDeleteAssembly,
                                               onEdit,
+                                              onDelete,
                                               onAdd,
                                               onBack,
                                               title,
                                           }: Props) {
-    const [selectedNode, setSelectedNode] = useState('');
+    const selectedNode = useSearchParams().get('partNode') ?? '';
     const [createOpen, setCreateOpen] = useState(false);
     const nodes = getPartAssemblies(items, assemblies);
     const activeNode = nodes.get(selectedNode);
@@ -58,7 +63,7 @@ export default function CarPartsItemsView({
                 confirmLabel="Удалить узел"
                 onConfirm={() => {
                     const deleted = onDeleteAssembly(key);
-                    if (deleted && selectedNode === key) setSelectedNode('');
+                    if (deleted && selectedNode === key) replaceGarageQuery({ partNode: null });
                     return deleted;
                 }}
             >
@@ -82,7 +87,7 @@ export default function CarPartsItemsView({
                 <div className="min-w-0">
                     <button
                         type="button"
-                        onClick={() => activeNode ? setSelectedNode('') : onBack()}
+                        onClick={() => activeNode ? replaceGarageQuery({ partNode: null }) : onBack()}
                         className="mb-1 text-sm text-[var(--text-muted)] transition hover:text-[var(--text)]"
                     >
                         {activeNode ? '← ' + title : '← Назад'}
@@ -132,22 +137,15 @@ export default function CarPartsItemsView({
                         {[...nodes].sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([key, name]) => {
                             const partCount = itemsByNode.get(key)?.length ?? 0;
                             return (
-                                <div
+                                <CarPartsSectionCard
                                     key={key}
-                                    className="flex items-start rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] transition-colors hover:border-[var(--link)]"
-                                >
-                                    <button
-                                        type="button"
-                                        onClick={() => setSelectedNode(key)}
-                                        className="min-w-0 flex-1 rounded-2xl p-4 text-left"
-                                    >
-                                        <span className="block break-words text-sm font-semibold text-[var(--text)]">{name}</span>
-                                        <span className="mt-1 block text-xs text-[var(--text-muted)]">
-                                            {partCount ? `Запчастей: ${partCount}` : 'Пусто'}
-                                        </span>
-                                    </button>
-                                    {deleteButton(key, name)}
-                                </div>
+                                    name={name}
+                                    subcategoryId={itemsByNode.get(key)?.[0]?.subcategory ?? ''}
+                                    parentName={title}
+                                    countLabel={partCount ? `Запчастей: ${partCount}` : 'Пусто'}
+                                    onOpen={() => replaceGarageQuery({ partNode: key })}
+                                    action={deleteButton(key, name)}
+                                />
                             );
                         })}
                     </div>
@@ -159,13 +157,14 @@ export default function CarPartsItemsView({
             )}
 
             {visibleItems.length > 0 ? (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-3">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-3 max-sm:grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
                     {visibleItems.map((item) => (
                         <CarPartItemCard
                             key={item.id}
                             carId={carId}
                             item={item}
                             onEdit={onEdit}
+                            onDelete={onDelete}
                         />
                     ))}
                 </div>

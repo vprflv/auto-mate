@@ -12,13 +12,11 @@ interface Props {
     model: StoredMasterModel;
     modification?: CatalogModification;
     onClose: () => void;
-    onCreated?: (modification: CatalogModification) => void;
 }
 
 export function AddModificationModal({
                                          model,
                                          modification,
-                                         onCreated,
                                          onClose
                                      }: Props) {
     const titleId = React.useId();
@@ -28,10 +26,7 @@ export function AddModificationModal({
         brandSlug: model.brandSlug,
         modelSlug: model.modelSlug,
         initialModification: modification,
-        onSaved: saved => {
-            onClose();
-            if (!modification) onCreated?.(saved);
-        }
+        onSaved: onClose,
     });
 
     React.useEffect(() => {

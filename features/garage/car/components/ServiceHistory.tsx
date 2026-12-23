@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ServiceRecord } from '@/types';
 import ServiceRecordCard from './ServiceRecordCard';
 import EditServiceModal from './EditServiceModal';
+import ServiceRecordDetailsDialog from './ServiceRecordDetailsDialog';
 
 type Props = {
     carId: string;
@@ -22,10 +23,13 @@ export default function ServiceHistory({
     const [editRecord, setEditRecord] =
         useState<ServiceRecord | null>(null);
 
-    const sorted = [...records].sort(
-        (a, b) =>
-            new Date(b.date).getTime() -
-            new Date(a.date).getTime()
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const selectedRecord = records.find(record => record.id === selectedId);
+
+    const sorted = [...records].sort((a, b) =>
+        new Date(b.date).getTime() - new Date(a.date).getTime() ||
+        (b.mileage ?? -1) - (a.mileage ?? -1) ||
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
 
     return (
@@ -60,11 +64,26 @@ export default function ServiceHistory({
                         <ServiceRecordCard
                             key={record.id}
                             record={record}
-                            onEdit={setEditRecord}
-                            onDelete={onDeleteRecord}
+                            onOpen={() => setSelectedId(record.id)}
                         />
                     ))}
                 </div>
+            )}
+
+            {selectedRecord && (
+                <ServiceRecordDetailsDialog
+                    key={selectedRecord.id}
+                    record={selectedRecord}
+                    onClose={() => setSelectedId(null)}
+                    onEdit={() => {
+                        setSelectedId(null);
+                        setEditRecord(selectedRecord);
+                    }}
+                    onDelete={() => {
+                        setSelectedId(null);
+                        onDeleteRecord(selectedRecord.id);
+                    }}
+                />
             )}
 
             <EditServiceModal

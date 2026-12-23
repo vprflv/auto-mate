@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 
 import type {
@@ -12,6 +13,7 @@ import type { CarSummaryInfo } from '@/features/garage/components/CarPartsCard';
 
 import { FLUID_CATEGORY_OPTIONS } from '@/features/garage/lib/config/serviceItemCategories';
 import { getFluidCategoriesFor } from '@/features/garage/lib/getFluidCategories';
+import { replaceGarageQuery } from '@/features/garage/lib/replaceGarageQuery';
 import { addUserFluidCategory } from '@/features/garage/lib/userFluidCategories';
 import { systemStore } from '@/features/admin/lib/systemStore';
 
@@ -33,7 +35,6 @@ export type FluidCategoryOption = {
 
 type Navigation = {
     carId: string;
-    category: string | null;
     editItem: CarFluidItem | null;
     isCreating: boolean;
 };
@@ -51,6 +52,7 @@ export function useCarFluidsCard({
                                      onUpdateFluids,
                                  }: Params) {
     const targetCarId = carId || carInfo?.id || '';
+    const requestedCategory = useSearchParams().get('fluidCategory');
 
     const storedItems = fluids?.items ?? [];
 
@@ -66,7 +68,6 @@ export function useCarFluidsCard({
 
     const emptyNavigation: Navigation = {
         carId: targetCarId,
-        category: null,
         editItem: null,
         isCreating: false,
     };
@@ -166,6 +167,7 @@ export function useCarFluidsCard({
                 (preferences.enabled.includes(option.id) ||
                     legacyIds.has(option.id)))
     );
+    const category = categories.some(option => option.id === requestedCategory) ? requestedCategory : null;
 
     const getCategoryLabel = (id: string) =>
         availableCategories.find(
@@ -212,9 +214,7 @@ export function useCarFluidsCard({
         try {
             preferences.enable([id]);
 
-            updateNavigation({
-                category: id,
-            });
+            replaceGarageQuery({ fluidCategory: id });
 
             return true;
         } catch {
@@ -250,9 +250,7 @@ export function useCarFluidsCard({
 
             refresh((value) => value + 1);
 
-            updateNavigation({
-                category: created.key,
-            });
+            replaceGarageQuery({ fluidCategory: created.key });
 
             return created.key;
         } catch {
@@ -264,7 +262,7 @@ export function useCarFluidsCard({
     };
 
     const openCreate = (
-        id = current.category || 'engineOil'
+        id = category || 'engineOil'
     ) => {
         if (!openCategory(id)) return;
 
@@ -338,8 +336,8 @@ export function useCarFluidsCard({
 
         if (!commit(next)) return false;
 
+        replaceGarageQuery({ fluidCategory: saved.category });
         updateNavigation({
-            category: saved.category,
         });
 
         // Сохраняем существующую связь с общим каталогом.
@@ -439,9 +437,9 @@ export function useCarFluidsCard({
         try {
             preferences.hide(id);
 
-            if (current.category === id) {
+            if (category === id) {
+                replaceGarageQuery({ fluidCategory: null });
                 updateNavigation({
-                    category: null,
                     editItem: null,
                     isCreating: false,
                 });
@@ -458,6 +456,7 @@ export function useCarFluidsCard({
 
     return {
         ...current,
+        category,
         items,
         categories,
         availableCategories,
@@ -465,11 +464,11 @@ export function useCarFluidsCard({
 
         displayItems: items.filter(
             (item) =>
-                item.category === current.category
+                item.category === category
         ),
 
-        title: current.category
-            ? getCategoryLabel(current.category)
+        title: category
+            ? getCategoryLabel(category)
             : 'Масла и техжидкости',
 
         openCategory,

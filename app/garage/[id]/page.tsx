@@ -1,10 +1,11 @@
 'use client';
 
-import {useEffect, useState} from 'react';
-import { useParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
 import { useCar } from '@/features/garage/car/hooks/useCar';
+import { replaceGarageQuery } from '@/features/garage/lib/replaceGarageQuery';
 
 import CarHeader from '@/features/garage/car/components/CarHeader';
 import CarTitle from '@/features/garage/car/components/CarTitle';
@@ -17,6 +18,10 @@ import styles from '@/features/garage/car/components/CarDetails.module.css';
 const CONTENT_ID = 'car-section-content';
 
 export default function CarPage() {
+    return <Suspense fallback={<p role="status">Загрузка...</p>}><CarPageContent /></Suspense>;
+}
+
+function CarPageContent() {
     const { id } = useParams<{ id: string }>();
 
     const {
@@ -29,16 +34,15 @@ export default function CarPage() {
         updateRecord,
     } = useCar(id);
 
-    const [section, setSection] =
+    const [otherSection, setOtherSection] =
         useState<CarSection>('overview');
+    const requestedSection = useSearchParams().get('section');
+    const section = requestedSection === 'catalog' || requestedSection === 'service' ? requestedSection : otherSection;
 
-    useEffect(() => {
-        const query = new URLSearchParams(window.location.search);
-
-        if (query.get('section') === 'catalog') {
-            setSection('catalog');
-        }
-    }, [id]);
+    function setSection(next: CarSection) {
+        if (next !== 'catalog' && next !== 'service') setOtherSection(next);
+        replaceGarageQuery({ section: next === 'catalog' || next === 'service' ? next : null });
+    }
 
     if (loading) {
         return (

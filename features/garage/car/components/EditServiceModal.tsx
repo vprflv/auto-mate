@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { formatFluidVolume } from '@/features/garage/add/lib/formatFluidVolume';
-import { confirmLowerMileage } from '@/features/garage/lib/confirmLowerMileage';
+import { useMileageDecreaseConfirmation } from '@/features/garage/hooks/useMileageDecreaseConfirmation';
+import MileageConfirmationDialog from '@/features/garage/components/MileageConfirmationDialog';
 import { getGarageCars, getServiceRecords } from '@/features/garage/add/lib/storage';
 import { hasAutomaticServicePartName, suggestServicePartName } from '@/features/garage/add/lib/suggestServicePartName';
 import { getLatestServiceRecord } from '@/features/garage/lib/syncCurrentMileageFromLatestService';
@@ -88,6 +89,9 @@ export default function EditServiceModal({
                                          }: Props) {
     const [title, setTitle] = useState('');
     const [saving, setSaving] = useState(false);
+    const editDialogRef = useRef<HTMLDivElement>(null);
+    const mileagePrompt = useMileageDecreaseConfirmation();
+    const confirmingMileage = mileagePrompt.confirmation !== null;
     const [date, setDate] = useState('');
     const [mileage, setMileage] = useState('');
     const [description, setDescription] = useState('');
@@ -106,7 +110,7 @@ export default function EditServiceModal({
             new Date().toISOString().slice(0, 10)
         );
         setMileage(
-            record.mileage ? String(record.mileage) : ''
+            record.mileage == null ? '' : String(record.mileage)
         );
         setDescription(record.description || '');
         setCost(
@@ -125,7 +129,7 @@ export default function EditServiceModal({
         document.body.style.overflow = 'hidden';
 
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
+            if (event.key === 'Escape' && !confirmingMileage && !event.defaultPrevented) {
                 onClose();
             }
         };
@@ -136,7 +140,7 @@ export default function EditServiceModal({
             document.body.style.overflow = originalOverflow;
             document.removeEventListener('keydown', handleKeyDown);
         };
-    }, [open, onClose]);
+    }, [open, onClose, confirmingMileage]);
 
     if (!open || !record) return null;
 
@@ -178,7 +182,7 @@ export default function EditServiceModal({
     };
 
     const handleSave = async () => {
-        if (saving) return;
+        if (saving || confirmingMileage) return;
         if (!title.trim()) {
             toast.error('Укажите название работы');
             return;
@@ -198,7 +202,7 @@ export default function EditServiceModal({
             parts: validParts,
         };
 
-        if (parsedMileage !== undefined) {
+        if (parsedMileage !== undefined && !await mileagePrompt.requestConfirmation(parsedMileage, () => {
             const records = getServiceRecords();
             const previous = records.find(item => item.id === record.id) ?? record;
             const latest = getLatestServiceRecord(
@@ -208,10 +212,8 @@ export default function EditServiceModal({
             const carMileage = latest?.id === updated.id
                 ? getGarageCars().find(item => item.id === updated.carId)?.currentMileage
                 : undefined;
-            const previousMileage = Math.max(previous.mileage ?? 0, carMileage ?? 0);
-
-            if (!confirmLowerMileage(parsedMileage, previousMileage)) return;
-        }
+            return Math.max(previous.mileage ?? 0, carMileage ?? 0);
+        })) return;
 
         setSaving(true);
         try {
@@ -340,7 +342,7 @@ export default function EditServiceModal({
     };
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center px-4 pb-4 pt-[calc(var(--app-header-height,0px)+1rem)] sm:px-6 sm:pb-6">
             {/* Overlay */}
             <div
                 className="absolute inset-0 z-0 bg-black/50 backdrop-blur-[2px]"
@@ -349,7 +351,8 @@ export default function EditServiceModal({
 
             {/* Modal */}
             <div
-                className="relative z-10 flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-[var(--border)]/30 bg-[var(--card)] shadow-[0_20px_60px_rgba(0,0,0,0.25)]"
+                ref={editDialogRef}
+                className="relative z-10 flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-[var(--border)]/30 bg-[var(--card)] shadow-[0_20px_60px_rgba(0,0,0,0.25)]"
                 onClick={(event) => event.stopPropagation()}
             >
                 {/* Header */}
@@ -430,13 +433,17 @@ export default function EditServiceModal({
                     <button
                         type="button"
                         onClick={handleSave}
-                        disabled={saving}
+                        disabled={saving || confirmingMileage}
                         className="flex-1 rounded-2xl bg-[var(--btn-primary)] py-3 text-sm font-medium text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)] active:scale-[0.98]"
                     >
                         Сохранить
                     </button>
                 </div>
             </div>
+            <MileageConfirmationDialog confirmation={mileagePrompt.confirmation}
+                onCancel={() => mileagePrompt.resolveConfirmation(false)}
+                onConfirm={() => mileagePrompt.resolveConfirmation(true)}
+                onReturnToMileage={() => editDialogRef.current?.querySelector<HTMLInputElement>('[name="mileage"]')?.focus()} />
         </div>
     );
 }

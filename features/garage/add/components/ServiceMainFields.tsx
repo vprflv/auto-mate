@@ -185,6 +185,7 @@ export default function ServiceMainFields({
                         min="0"
                         step="1"
                         inputMode="numeric"
+                        name="mileage"
                         value={mileage}
                         onChange={(e) =>
                             handleMileageChange(

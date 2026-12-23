@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { replaceGarageQuery } from '@/features/garage/lib/replaceGarageQuery';
 import type { ReactNode } from 'react';
 
 import Link from 'next/link';
@@ -43,8 +45,7 @@ export default function CarPersonalCatalog({
                                                parts,
                                                fluids,
                                            }: Props) {
-    const [tab, setTab] =
-        useState<CatalogTab>('parts');
+    const tab: CatalogTab = useSearchParams().get('catalogTab') === 'fluids' ? 'fluids' : 'parts';
     const [query, setQuery] = useState('');
     const search = query.trim();
     const searchLabel = tab === 'parts' ? 'Поиск по названию, бренду или артикулу' : 'Поиск по названию, бренду или спецификации';
@@ -76,7 +77,7 @@ export default function CarPersonalCatalog({
                             key={item.id}
                             type="button"
                             aria-pressed={active}
-                            onClick={() => setTab(item.id)}
+                            onClick={() => replaceGarageQuery({ catalogTab: item.id === 'fluids' ? 'fluids' : null })}
                             className={[
                                 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors',
                                 active

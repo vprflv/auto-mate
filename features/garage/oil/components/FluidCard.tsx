@@ -19,11 +19,11 @@ export default function FluidCard({
     const photo = item.photos?.[0];
 
     return (
-        <div className="relative h-full rounded-2xl border border-[var(--border)] bg-[var(--card)] transition-colors hover:border-[var(--btn-primary)]">
+        <div className="relative flex h-full flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] transition-colors hover:border-[var(--btn-primary)]">
             <button
                 type="button"
                 onClick={onClick}
-                className="flex h-full w-full flex-col overflow-hidden rounded-2xl text-left"
+                className="flex w-full flex-1 flex-col overflow-hidden rounded-2xl text-left"
             >
                 <div className="flex aspect-[4/3] w-full shrink-0 items-center justify-center bg-[var(--bg-elevated)]">
                     {photo ? (
@@ -60,7 +60,12 @@ export default function FluidCard({
                         )}
                     </div>
 
-                    {item.spec && (
+                    {item.oemNumber && (
+                        <p className="mt-2 break-all text-sm text-[var(--text-muted)]">
+                            Артикул {item.oemNumber}
+                        </p>
+                    )}
+                    {item.spec && item.spec !== item.oemNumber && (
                         <p className="mt-3 line-clamp-2 text-sm text-[var(--text-muted)]">
                             {item.spec}
                         </p>

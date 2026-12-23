@@ -387,6 +387,7 @@ export function buildOemCatalog(
             oem: part.article,
             name: part.name,
             brand: part.brand,
+            compatibilityScore: part.compatibilityScore,
             note: part.note,
             fluidSpec: part.fluidSpec,
             packageVolumeLiters: part.packageVolumeLiters,

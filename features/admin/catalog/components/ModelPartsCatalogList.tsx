@@ -13,6 +13,8 @@ import { getOemCrosses, getRelatedParts, uniqueRelatedProducts } from '@/feature
 import { normalizeArticle } from '@/features/admin/lib/system-store/normalizeArticle';
 import { storage } from '@/features/admin/lib/system-store/storage';
 import CatalogTree from '@/features/catalog/components/CatalogTree';
+import { useCatalogTreeView } from '@/features/catalog/hooks/useCatalogTreeView';
+import { findCatalogNodePath } from '@/features/catalog/lib/findNodeName';
 import CatalogArticlesHeader from '@/features/catalog/components/CatalogArticlesHeader';
 import { CatalogPartCard } from './CatalogPartCard';
 import { DeleteCatalogCategoryDialog } from './DeleteCatalogCategoryDialog';
@@ -31,7 +33,9 @@ export function ModelPartsCatalogList({ nodesByCategory, modelPath, currentQuery
     modelPath: string;
     currentQuery: string;
 }) {
-    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const viewKey = `carr:admin-catalog-tree:${modelPath}?:parts`;
+    const [treeView, setTreeView] = useCatalogTreeView(viewKey);
+    const { selectedId, expansions } = treeView;
     const [search, setSearch] = useState('');
     const [opened, setOpened] = useState<{ nodeId: string; partId: string } | null>(null);
     const { catalogCategoryLabels: labels, catalogCategoryOrder, catalogNodes } = storage.getState();
@@ -81,6 +85,7 @@ export function ModelPartsCatalogList({ nodesByCategory, modelPath, currentQuery
 
     const allNodes = categories.flatMap(category => nodesByCategory[category]);
     const selectedTreeId = selectedId && selections.has(selectedId) ? selectedId : tree[0]?.children?.[0]?.id ?? null;
+    const selectedPathIds = new Set(findCatalogNodePath(tree, selectedTreeId).map(node => node.id));
     const selection = selectedTreeId ? selections.get(selectedTreeId) : undefined;
     const query = search.trim().toLocaleLowerCase('ru');
     const articleQuery = normalizeArticle(query);
@@ -120,7 +125,18 @@ export function ModelPartsCatalogList({ nodesByCategory, modelPath, currentQuery
                 <aside aria-label="Разделы каталога" className="max-h-[40vh] overflow-y-auto border-b border-[var(--border)] p-4 md:max-h-none md:w-64 md:shrink-0 md:border-b-0 md:border-r lg:w-72">
                     <p className="mb-3 text-xs uppercase tracking-wider text-[var(--text-dim)]">Разделы</p>
                     <CatalogTree nodes={tree} selectedNodeId={query ? null : selectedTreeId}
-                        onSelect={id => { setSelectedId(id); setSearch(''); }} />
+                        selectedPathIds={query ? undefined : selectedPathIds}
+                        expansionControl={{
+                            values: expansions,
+                            onChange: (id, value) => setTreeView(previous => ({
+                                ...previous,
+                                expansions: { ...previous.expansions, [id]: value },
+                            })),
+                        }}
+                        onSelect={id => {
+                            setTreeView(previous => ({ ...previous, selectedId: id }));
+                            setSearch('');
+                        }} />
                 </aside>
 
                 <div className="min-w-0 flex-1 p-4 md:p-6">

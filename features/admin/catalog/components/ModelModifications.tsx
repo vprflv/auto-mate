@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { GitBranch, GitMerge, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
@@ -38,8 +37,6 @@ const attributeLabels: Record<string, string> = {
 };
 
 export function ModelModifications({ model, selectedModificationIds, isPending, onSelectModification, onReset }: Props) {
-    const modelPath = `/wrkspacr/catalog/${encodeURIComponent(model.brandSlug)}/${encodeURIComponent(model.modelSlug)}`;
-    const partsPath = (id: string) => `${modelPath}?pickPartsFor=${encodeURIComponent(id)}`;
     const [editingModification, setEditingModification] = React.useState<CatalogModification | null>(null);
     const [mergeSource, setMergeSource] = React.useState<CatalogModification | null>(null);
     const [links, setLinks] = React.useState<ReturnType<typeof getModificationPartLinks>>([]);
@@ -202,10 +199,6 @@ export function ModelModifications({ model, selectedModificationIds, isPending, 
                                     />
                                     Применить для каталога
                                 </label>
-
-                                <Link href={partsPath(modification.id)} className="block w-fit text-xs font-semibold text-[var(--link)] hover:underline">
-                                    Подобрать запчасти
-                                </Link>
 
                                 {attributes.length > 0 ? (
                                     <dl className="space-y-1.5">

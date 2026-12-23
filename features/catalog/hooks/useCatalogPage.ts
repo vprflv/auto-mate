@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import type { CatalogTreeExpansions } from '@/features/catalog/components/CatalogTree';
+import { useCatalogTreeView } from '@/features/catalog/hooks/useCatalogTreeView';
 import { useVehicleCatalog } from '@/features/catalog/hooks/useVehicleCatalog';
 import {
 
@@ -14,7 +16,7 @@ import { catalogReviewVersion } from '@/features/catalog/lib/catalogVehicleSelec
 import { flushGarageChanges, getGarageCars } from '@/features/garage/add/lib/storage';
 import { CarPartItem,  } from '@/types';
 import type { CatalogArticle, CatalogSection } from '@/types/catalog/catalog';
-import { findCatalogNode, findNodePath } from '@/features/catalog/lib/findNodeName';
+import { findCatalogNode, findCatalogNodePath, findNodePath } from '@/features/catalog/lib/findNodeName';
 
 import { CarFluidItem } from '@/types/oil';
 
@@ -34,7 +36,7 @@ function getPersonalFluids(carId: string): CarFluidItem[] {
 
 
 export function useCatalogPage(carId: string, section: CatalogSection) {
-    const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+    const [treeView, setTreeView] = useCatalogTreeView(`carr:vehicle-catalog-tree:${carId}:${section}`);
     const [search, setSearch] = useState('');
     const [personalParts, setPersonalParts] = useState<CarPartItem[]>([]);
     const [personalFluids, setPersonalFluids] = useState<CarFluidItem[]>([]);
@@ -63,25 +65,17 @@ export function useCatalogPage(carId: string, section: CatalogSection) {
         setPersonalFluids(getPersonalFluids(carId));
     }, [carId]);
 
-    useEffect(() => {
-        if (!catalog?.nodes.length) return;
+    const firstNode = catalog?.nodes[0];
+    const requestedPath = findCatalogNodePath(catalog?.nodes ?? [], treeView.selectedId);
+    const selectedNodeId = requestedPath.at(-1)?.id ?? firstNode?.children?.[0]?.id ?? firstNode?.id ?? null;
+    const selectedPathIds = new Set(
+        (requestedPath.length ? requestedPath : findCatalogNodePath(catalog?.nodes ?? [], selectedNodeId))
+            .map(node => node.id)
+    );
 
-        const containsSelectedNode = (
-            nodes: typeof catalog.nodes
-        ): boolean =>
-            nodes.some(node =>
-                node.id === selectedNodeId ||
-                containsSelectedNode(node.children ?? [])
-            );
-
-        if (containsSelectedNode(catalog.nodes)) return;
-
-        const firstNode = catalog.nodes[0];
-
-        setSelectedNodeId(
-            firstNode.children?.[0]?.id ?? firstNode.id
-        );
-    }, [catalog, selectedNodeId]);
+    function setSelectedNodeId(id: string | null) {
+        setTreeView(previous => ({ selectedId: id, expansions: id ? previous.expansions : {} }));
+    }
 
     const filteredArticles = useMemo(() => {
         if (!catalog) return [];
@@ -117,40 +111,14 @@ export function useCatalogPage(carId: string, section: CatalogSection) {
 
         if (!selectedNodeId) return [];
 
-        const selectedNodeIds = new Set<string>();
-
-        const collectSelectedNodes = (
-            nodes: typeof catalog.nodes,
-            parentSelected = false
-        ): void => {
-            for (const node of nodes) {
-                const selected =
-                    parentSelected ||
-                    node.id === selectedNodeId;
-
-                if (selected) {
-                    selectedNodeIds.add(node.id);
-                }
-
-                collectSelectedNodes(
-                    node.children ?? [],
-                    selected
-                );
-            }
-        };
-
-        collectSelectedNodes(catalog.nodes);
-
         const belongsToSelection = (article: CatalogArticle) =>
-            (article.nodeIds ?? [article.nodeId]).some(id => selectedNodeIds.has(id));
+            article.nodeIds?.includes(selectedNodeId) ?? article.nodeId === selectedNodeId;
         const groups: CatalogArticle[] = [];
         const ungrouped = new Map<string, CatalogArticle>();
         const groupedVariantIds = new Set<string>();
 
         for (const article of catalog.articles) {
-            const variants = article.variants?.filter(variant =>
-                variant.nodeIds ? belongsToSelection(variant) : selectedNodeIds.has(article.nodeId)
-            );
+            const variants = article.variants?.filter(belongsToSelection);
             if (belongsToSelection(article)) {
                 groups.push({ ...article, variants });
                 variants?.forEach(variant => groupedVariantIds.add(variant.id));
@@ -239,6 +207,12 @@ export function useCatalogPage(carId: string, section: CatalogSection) {
         search,
         setSearch,
         selectedNodeId,
+        selectedPathIds,
+        expansionControl: {
+            values: treeView.expansions,
+            onChange: (id: string, value: NonNullable<CatalogTreeExpansions[string]>) =>
+                setTreeView(previous => ({ ...previous, expansions: { ...previous.expansions, [id]: value } })),
+        },
         setSelectedNodeId,
         filteredArticles,
         selectedNode,

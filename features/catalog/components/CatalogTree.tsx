@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
     ChevronRight,
     ChevronDown,
@@ -9,27 +9,46 @@ import {
 import { CatalogNode } from '@/types/catalog/catalog';
 import styles from './CatalogPageView.module.css';
 
-type Props = {
-    nodes: CatalogNode[];
+type Expansion = { selectedId: string | null; open: boolean };
+export type CatalogTreeExpansions = Record<string, Expansion | undefined>;
+
+type TreeSelectionProps = {
+    expansionControl?: {
+        values: CatalogTreeExpansions;
+        onChange: (id: string, value: Expansion) => void;
+    };
+    selectedPathIds?: ReadonlySet<string>;
     selectedNodeId: string | null;
     onSelect: (nodeId: string | null) => void;
 };
 
-type TreeNodeProps = {
+type Props = TreeSelectionProps & { nodes: CatalogNode[] };
+
+type TreeNodeProps = TreeSelectionProps & {
     node: CatalogNode;
     level: number;
-    selectedNodeId: string | null;
-    onSelect: (nodeId: string | null) => void;
+    isRepeatedClick: (id: string) => boolean;
 };
 
 function TreeNode({
                       node,
                       level,
+                      expansionControl,
+                      selectedPathIds,
+                      isRepeatedClick,
                       selectedNodeId,
                       onSelect,
                   }: TreeNodeProps) {
     const [expanded, setIsOpen] = useState<boolean>();
-    const isOpen = expanded ?? (level === 0 || selectedNodeId === node.id);
+    const expansion = expansionControl?.values[node.id];
+    const isOpen = selectedPathIds?.has(node.id) && expansion?.selectedId !== selectedNodeId
+        ? true
+        : (expansionControl ? expansion?.open : expanded) ?? (level === 0 || selectedNodeId === node.id);
+
+    function setExpansion(open: boolean, selectedId: string | null) {
+        if (expansionControl) expansionControl.onChange(node.id, { open, selectedId });
+        else setIsOpen(open);
+    }
 
     const hasChildren =
         node.children &&
@@ -59,7 +78,7 @@ function TreeNode({
                         e.stopPropagation();
 
                         if (hasChildren) {
-                            setIsOpen(!isOpen);
+                            setExpansion(!isOpen, selectedNodeId);
                         }
                     }}
                     className={`flex h-8 w-6 shrink-0 items-center justify-center ${
@@ -83,9 +102,11 @@ function TreeNode({
                 <button
                     type="button"
                     onClick={() => {
-                        if (hasChildren) setIsOpen(true);
+                        const toggle = expansionControl && isRepeatedClick(node.id) && isSelected;
+                        if (hasChildren) setExpansion(!toggle || !isOpen, node.id);
                         onSelect(node.id);
                     }}
+                    aria-expanded={hasChildren ? isOpen : undefined}
                     className="flex-1 truncate py-2 pr-3 text-left text-sm"
                 >
                     {node.name}
@@ -109,6 +130,9 @@ function TreeNode({
                                         level +
                                         1
                                     }
+                                    expansionControl={expansionControl}
+                                    selectedPathIds={selectedPathIds}
+                                    isRepeatedClick={isRepeatedClick}
                                     selectedNodeId={
                                         selectedNodeId
                                     }
@@ -126,9 +150,19 @@ function TreeNode({
 
 export default function CatalogTree({
                                         nodes,
+                                        expansionControl,
+                                        selectedPathIds,
                                         selectedNodeId,
                                         onSelect,
                                     }: Props) {
+    const lastClickedNode = useRef<string | null>(null);
+
+    function isRepeatedClick(id: string) {
+        const repeated = lastClickedNode.current === id;
+        lastClickedNode.current = id;
+        return repeated;
+    }
+
     return (
         <div className="space-y-0.5">
             {nodes.map((node) => (
@@ -136,6 +170,9 @@ export default function CatalogTree({
                     key={node.id}
                     node={node}
                     level={0}
+                    expansionControl={expansionControl}
+                    selectedPathIds={selectedPathIds}
+                    isRepeatedClick={isRepeatedClick}
                     selectedNodeId={
                         selectedNodeId
                     }

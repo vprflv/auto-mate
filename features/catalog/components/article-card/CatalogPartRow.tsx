@@ -1,52 +1,92 @@
+import { BookmarkCheck, BookmarkPlus, Check } from 'lucide-react';
 import { formatFillCapacity } from '@/features/catalog/lib/fluidFillCapacities';
+import { compactAnalogArticleNumber } from '@/features/catalog/lib/catalogArticleNumber';
 import { installationKey } from '@/features/catalog/lib/partInstallations';
 import PartCardPhoto from '@/features/garage/components/PartCardPhoto';
+import { PartSectionIcon, type PartSectionIconProps } from '@/features/garage/parts/components/CarPartsSectionCard';
 import { PartInstallationBadge } from '@/features/garage/components/PartInstallationBadge';
-import { BuyPartAction } from '@/features/price/components/BuyPartAction';
-import type { CatalogArticle } from '@/types/catalog/catalog';
+import type { CatalogArticle, CatalogSection } from '@/types/catalog/catalog';
 
+import CatalogArticleTrust from '../CatalogTrustBadge';
 import { CatalogFitmentList } from './CatalogFitmentList';
 import { CopyNumberButton } from './CopyNumberButton';
+import { CatalogArticleDetailsTrigger, openDetailsFromCard } from './CatalogArticleDetailsTrigger';
 
 type Props = {
     article: CatalogArticle;
-    onShowAnalogs: () => void;
-    carId?: string;
+    section: CatalogSection;
+    onShowDetails: () => void;
     originalNumber: string;
     alreadyAdded: boolean;
     onAdd: () => void;
     onRemove: () => void;
+    showPersonalAction?: boolean;
+    analogCount?: number;
+    showAllOem?: boolean;
+    sectionIcon?: PartSectionIconProps;
 };
 
 export function CatalogPartRow({
     article,
-    onShowAnalogs,
-    carId,
+    section,
+    onShowDetails,
     originalNumber,
     alreadyAdded,
     onAdd,
     onRemove,
+    showPersonalAction = true,
+    analogCount,
+    showAllOem,
+    sectionIcon,
 }: Props) {
+    const SaveIcon = alreadyAdded ? BookmarkCheck : BookmarkPlus;
     const photo = article.image?.trim();
+    const number = article.isOem ? article.oem : compactAnalogArticleNumber(article, section) ?? article.oem;
+
+    const numberRow = article.oem ? (
+        <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0 text-xs text-[var(--text-muted)]">{article.isOem ? 'OEM:' : 'Артикул:'}</span>
+                <span title={number !== article.oem ? article.oem : undefined}
+                    className="min-w-0 break-all font-mono text-sm font-semibold text-[var(--link)]">{number}</span>
+                <CopyNumberButton value={article.oem} />
+            </div>
+            {showAllOem && (
+                <button type="button" aria-haspopup="dialog" onClick={onShowDetails}
+                    className="shrink-0 rounded-sm px-1 py-1.5 text-xs font-semibold text-[var(--link)] underline decoration-dashed underline-offset-4 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]">
+                    Все OEM
+                </button>
+            )}
+        </div>
+    ) : (
+        <p className="text-xs text-[var(--text-muted)]">{article.isOem ? 'OEM-номер не указан' : 'Артикул не указан'}</p>
+    );
 
     return (
-        <article className="flex h-full min-w-0 flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-sm transition-colors hover:border-[var(--link)]">
+        <article onClick={event => openDetailsFromCard(event, onShowDetails)}
+            className="flex h-full min-w-0 cursor-pointer flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-sm transition-colors hover:border-[var(--link)]">
             <div className="flex flex-1 flex-col p-3">
-                <PartCardPhoto key={photo} src={photo} />
+                <PartCardPhoto
+                    key={photo}
+                    src={photo}
+                    placeholder={article.isOem ? (
+                        <span aria-hidden="true" className="inline-flex items-center gap-2 rounded-xl border border-[var(--link)]/30 bg-[var(--link)]/10 px-3 py-2 text-[var(--link)]">
+                            <span className="font-mono text-lg font-bold tracking-wider">OEM</span>
+                            <span className="grid size-5 place-items-center rounded-full bg-[var(--link)] text-[var(--card)]">
+                                <Check size={13} strokeWidth={2.75} />
+                            </span>
+                        </span>
+                    ) : (
+                        <PartSectionIcon {...sectionIcon} />
+                    )}
+                />
                 <div className="space-y-2 px-1 pb-1 pt-3">
-                    <h4 className="break-words text-base font-semibold leading-snug text-[var(--text)]">
-                        {article.name}
+                    {numberRow}
+                    <h4 className="break-words text-xs font-semibold leading-snug text-[var(--text)]">
+                        <CatalogArticleDetailsTrigger name={article.name} onOpen={onShowDetails} />
                     </h4>
 
-                    {article.oem ? (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span className="text-xs text-[var(--text-muted)]">Артикул</span>
-                            <span className="min-w-0 break-all font-mono text-sm font-medium text-[var(--text)]">{article.oem}</span>
-                            <CopyNumberButton value={article.oem} />
-                        </div>
-                    ) : (
-                        <p className="text-xs text-[var(--text-muted)]">Артикул не указан</p>
-                    )}
+                    <CatalogArticleTrust article={article} />
 
                     {article.brand && <p className="break-words text-xs text-[var(--text-muted)]">{article.brand}</p>}
                     {article.fluidAnalogDetached ? (
@@ -65,34 +105,33 @@ export function CatalogPartRow({
             </div>
 
             <div className="mx-4 space-y-3 border-t border-[var(--border)] pb-3 pt-2.5">
-                <div className="flex flex-wrap items-center gap-2">
+                {showPersonalAction && (
                     <button
                         type="button"
                         onClick={alreadyAdded ? onRemove : onAdd}
-                        className={`rounded-xl px-3 py-2 text-xs font-medium transition-colors ${
+                        aria-label={alreadyAdded ? 'Сохранено. Убрать из личного каталога' : 'Сохранить в личный каталог'}
+                        title={alreadyAdded ? 'Убрать из личного каталога' : 'Сохранить в личный каталог'}
+                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)] ${
                             alreadyAdded
-                                ? 'bg-[var(--danger)]/10 text-[var(--danger)] hover:bg-[var(--danger)]/20'
+                                ? 'bg-[var(--link)]/10 text-[var(--link)] hover:bg-[var(--link)]/20'
                                 : 'bg-[var(--btn-primary)] text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)]'
                         }`}
                     >
-                        {alreadyAdded ? 'Убрать из личного каталога' : 'В личный каталог'}
+                        <SaveIcon size={16} aria-hidden="true" />
+                        {alreadyAdded ? 'Сохранено' : 'Сохранить'}
                     </button>
-                    {carId && <BuyPartAction carId={carId} name={article.name} brand={article.brand} article={article.oem} />}
-                </div>
+                )}
 
                 <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 text-xs">
-                    <button type="button" aria-haspopup="dialog" onClick={onShowAnalogs}
-                        className="font-semibold text-[var(--link)] hover:underline">
-                        Посмотреть аналоги
-                    </button>
+                    {analogCount !== undefined && <span className="text-[var(--text-muted)]">Аналогов: {analogCount}</span>}
                     <details className="min-w-0 text-[var(--text-muted)]">
                         <summary className="cursor-pointer hover:text-[var(--text)]">Применимость</summary>
                         <div className="mt-2 space-y-2">
                             {article.appliesToCurrentCar !== undefined && (
                                 <p>
                                     {article.appliesToCurrentCar
-                                        ? 'Подтверждена для вашей модификации.'
-                                        : 'Для вашей модификации пока не подтверждена.'}
+                                        ? 'В каталоге указана для этой модификации.'
+                                        : 'В каталоге пока не указана для этой модификации.'}
                                 </p>
                             )}
                             <CatalogFitmentList items={article.fitments ?? []} />

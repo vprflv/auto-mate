@@ -173,6 +173,25 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
 }
 
+.partsGrid > article,
+.subsectionGrid > div {
+    position: relative;
+}
+
+.partsGrid > article::after,
+.subsectionGrid > div::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 50%;
+    bottom: 0;
+    width: min(5rem, 40%);
+    height: 3px;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    background-color: var(--btn-primary);
+    pointer-events: none;
+}
+
 .page :is(.card, .empty, dialog),
 .state {
     border: 1px solid var(--border);

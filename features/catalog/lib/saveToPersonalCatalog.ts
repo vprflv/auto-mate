@@ -299,6 +299,7 @@ export function catalogArticleToFluid(article: CatalogArticle): CarFluidItem {
         category: FLUID_NODE_TO_CATEGORY[article.nodeId] || 'otherFluid',
         name: article.name,
         brand: article.brand,
+        oemNumber: article.oem || undefined,
         spec: article.oem,
         notes: article.note,
     };

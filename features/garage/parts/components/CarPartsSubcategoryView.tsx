@@ -13,6 +13,7 @@ import {
 } from '@/features/garage/parts/hooks/useEnabledPartSubcategories';
 
 import ConfirmDeleteSubcategoryModal from './ConfirmDeleteSubcategoryModal';
+import CarPartsSectionCard from './CarPartsSectionCard';
 
 type SubOption = {
     id: string;
@@ -145,7 +146,7 @@ export default function CarPartsSubcategoryView({
                         </div>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))]">
                         {activeSubs.map((sub) => {
                             const count =
                                 counts.get(sub.id) ?? 0;
@@ -158,39 +159,14 @@ export default function CarPartsSubcategoryView({
                                 );
 
                             return (
-                                <div
+                                <CarPartsSectionCard
                                     key={sub.id}
-                                    className="flex items-start rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] transition-colors hover:border-[var(--btn-primary)]"
-                                >
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            onOpenSub(sub.id)
-                                        }
-                                        className="min-w-0 flex-1 rounded-2xl p-4 text-left"
-                                    >
-                                        <span className="flex items-start justify-between gap-3">
-                                            <span className="text-sm font-semibold text-[var(--text)]">
-                                                {showStar && (
-                                                    <span className="mr-1 text-[var(--link)]">
-                                                        ★
-                                                    </span>
-                                                )}
-
-                                                {sub.label}
-                                            </span>
-
-                                            <span className="shrink-0 text-xs text-[var(--text-muted)]">
-                                                {count}
-                                            </span>
-                                        </span>
-
-                                        <span className="mt-2 block text-xs text-[var(--text-muted)]">
-                                            {getCountLabel(count)}
-                                        </span>
-                                    </button>
-
-                                    {sub.id !== 'other' && (
+                                    name={sub.label}
+                                    subcategoryId={sub.id}
+                                    custom={showStar}
+                                    countLabel={getCountLabel(count)}
+                                    onOpen={() => onOpenSub(sub.id)}
+                                    action={sub.id !== 'other' && (
                                         <button
                                             type="button"
                                             aria-label={`Удалить подкатегорию ${sub.label}`}
@@ -206,7 +182,7 @@ export default function CarPartsSubcategoryView({
                                             />
                                         </button>
                                     )}
-                                </div>
+                                />
                             );
                         })}
                     </div>

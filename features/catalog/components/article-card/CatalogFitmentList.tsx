@@ -14,9 +14,9 @@ type ModelFitments = {
     modifications: CatalogFitment[];
 };
 
-function ModelList({ models }: { models: ModelFitments[] }) {
+function ModelList({ models, large = false }: { models: ModelFitments[]; large?: boolean }) {
     return (
-        <ul className="space-y-2 text-xs text-[var(--text-muted)]">
+        <ul className={`space-y-2 text-[var(--text-muted)] ${large ? 'text-sm' : 'text-xs'}`}>
             {models.map(model => (
                 <li key={model.id} className="border-l border-[var(--border)] pl-3">
                     <details>
@@ -27,7 +27,7 @@ function ModelList({ models }: { models: ModelFitments[] }) {
                             {model.modifications.map(item => (
                                 <li key={item.modificationId}>
                                     <p>{item.modification}</p>
-                                    {item.description && <p className="mt-0.5 text-[11px]">{item.description}</p>}
+                                    {item.description && <p className={`mt-0.5 ${large ? 'text-xs' : 'text-[11px]'}`}>{item.description}</p>}
                                     {item.installations?.map(position => (
                                         <PartInstallationBadge key={installationKey(position)} value={position} />
                                     ))}
@@ -41,7 +41,7 @@ function ModelList({ models }: { models: ModelFitments[] }) {
     );
 }
 
-export function CatalogFitmentList({ items }: { items: CatalogFitment[] }) {
+export function CatalogFitmentList({ items, showAll = false }: { items: CatalogFitment[]; showAll?: boolean }) {
     const byModel = new Map<string, ModelFitments>();
     for (const item of items) {
         const id = JSON.stringify([item.brandSlug, item.modelSlug]);
@@ -59,6 +59,8 @@ export function CatalogFitmentList({ items }: { items: CatalogFitment[] }) {
     if (models.length === 0) {
         return <p className="text-xs text-[var(--text-muted)]">Подтверждённая применимость не указана.</p>;
     }
+
+    if (showAll) return <ModelList models={models} large />;
 
     return (
         <div className="space-y-3">

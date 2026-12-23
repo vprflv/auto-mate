@@ -23,6 +23,7 @@ type Props = Pick<
     | 'deleteAssembly'
     | 'openSubcategory'
     | 'setEditItem'
+    | 'deleteItem'
     | 'addItemToSection'
     | 'back'
 > & {
@@ -43,6 +44,7 @@ export default function CarPartsContent({
                                             deleteAssembly,
                                             openSubcategory,
                                             setEditItem,
+                                            deleteItem,
                                             addItemToSection,
                                             back,
                                             onCreateSubcategory,
@@ -115,6 +117,7 @@ export default function CarPartsContent({
                     onCreateAssembly={createAssembly}
                     onDeleteAssembly={deleteAssembly}
                     onEdit={setEditItem}
+                      onDelete={deleteItem}
                     onAdd={addItemToSection}
                     onBack={back}
                     title={
