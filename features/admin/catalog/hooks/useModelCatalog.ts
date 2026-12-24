@@ -1,249 +1,80 @@
 'use client';
 
-import * as React from 'react';
-import { useRouter } from 'next/navigation';
-import type { CatalogSection } from '@/types/catalog/catalog';
+import { useEffect, useState } from 'react';
 import { getCatalogSection } from '@/features/catalog/lib/catalogSections';
 import { catalogBranchAllowsModification } from '@/features/catalog/lib/catalogBranchApplicability';
-import { getNodeFillOptions } from '@/features/catalog/lib/fluidFillCapacities';
-
 import { storage } from '@/features/admin/lib/system-store/storage';
+import type { StoredCatalogNode, StoredMasterModel } from '@/features/admin/lib/system-store/types';
+import type { CatalogSection } from '@/types/catalog/catalog';
+import { matchesCatalogFilters, readCatalogFilters, type CatalogSearchParams } from '../lib/catalogFilters';
 
-import type {
-    StoredMasterModel,
-    StoredCatalogNode
-} from '@/features/admin/lib/system-store/types';
-
-import {
-    catalogFilterFields,
-    readCatalogFilters,
-    buildCatalogQuery,
-    buildModelCatalogHref,
-    hasCatalogFilters,
-    getMatchingModificationIds,
-    matchesCatalogFilters,
-    type CatalogFilterKey,
-    type CatalogSearchParams
-} from '../lib/catalogFilters';
-
-interface CatalogSnapshot {
+type ModelSnapshot = {
     brandSlug: string;
     modelSlug: string;
     masterModel: StoredMasterModel | null;
     catalogNodes: StoredCatalogNode[];
-}
+};
 
-export function useModelCatalog(
-    brandSlug: string,
-    modelSlug: string,
-    query: CatalogSearchParams
-) {
-    const router = useRouter();
+export function useModelCatalog(brandSlug: string, modelSlug: string, query: CatalogSearchParams) {
+    const [snapshot, setSnapshot] = useState<ModelSnapshot | null>(null);
+    const modelPath = `/wrkspacr/catalog/${encodeURIComponent(brandSlug)}/${encodeURIComponent(modelSlug)}`;
 
-    const [snapshot, setSnapshot] =
-        React.useState<CatalogSnapshot | null>(null);
-
-    const [isPending, startTransition] = React.useTransition();
-
-    const modelPath =
-        `/wrkspacr/catalog/${encodeURIComponent(brandSlug)}` +
-        `/${encodeURIComponent(modelSlug)}`;
-
-    React.useEffect(() => {
-        const loadData = () => {
+    useEffect(() => {
+        function loadData() {
             const state = storage.getState();
-
-            const masterModel = state.masterModels.find(
-                model =>
-                    model.brandSlug === brandSlug &&
-                    model.modelSlug === modelSlug
-            );
-
-            const catalogNodes = state.catalogNodes.filter(
-                node =>
-                    node.brandSlug === brandSlug &&
-                    node.modelSlug === modelSlug
-            );
-
+            const belongsToModel = (record: { brandSlug: string; modelSlug: string }) =>
+                record.brandSlug === brandSlug && record.modelSlug === modelSlug;
             setSnapshot({
                 brandSlug,
                 modelSlug,
-                masterModel: masterModel ?? null,
-                catalogNodes
+                masterModel: state.masterModels.find(belongsToModel) ?? null,
+                catalogNodes: state.catalogNodes.filter(belongsToModel),
             });
-        };
+        }
 
         loadData();
-        window.addEventListener('garage-updated', loadData);
-        window.addEventListener('storage', loadData);
-
-        window.addEventListener(
-            'system-store-updated',
-            loadData
-        );
-
+        const events = ['garage-updated', 'storage', 'system-store-updated'];
+        for (const event of events) window.addEventListener(event, loadData);
         return () => {
-            window.removeEventListener('garage-updated', loadData);
-            window.removeEventListener('storage', loadData);
-            window.removeEventListener(
-                'system-store-updated',
-                loadData
-            );
+            for (const event of events) window.removeEventListener(event, loadData);
         };
     }, [brandSlug, modelSlug]);
 
-    // При переходе между моделями не показываем данные
-    // предыдущего автомобиля до загрузки нового.
-    const currentSnapshot =
-        snapshot?.brandSlug === brandSlug &&
-        snapshot?.modelSlug === modelSlug
-            ? snapshot
-            : null;
-
-    const loaded = currentSnapshot !== null;
-
-    const masterModel =
-        currentSnapshot?.masterModel ?? null;
-
-    const catalogNodes =
-        currentSnapshot?.catalogNodes ?? [];
-
-    const modifications = masterModel?.modifications ?? [];
-
+    const current = snapshot?.brandSlug === brandSlug && snapshot.modelSlug === modelSlug ? snapshot : null;
+    const masterModel = current?.masterModel ?? null;
     const section: CatalogSection = query.section === 'fluids' ? 'fluids' : 'parts';
-    const sectionNodes = catalogNodes.filter(node => getCatalogSection(node.category) === section);
-    const filters = readCatalogFilters(query);
-    const hasActiveFilters = hasCatalogFilters(filters);
-    const currentQuery = buildCatalogQuery(filters);
+    const filters = readCatalogFilters({ modificationId: query.modificationId });
+    const requestedIds = filters.modificationIds ?? [];
+    const modification = requestedIds.length === 1
+        ? masterModel?.modifications.find(item => item.id === requestedIds[0])
+        : undefined;
+    const currentQuery = modification ? new URLSearchParams({ modificationId: modification.id }).toString() : '';
+    const nodesByCategory: Record<string, StoredCatalogNode[]> = Object.create(null);
+    let visiblePartsCount = 0;
 
-    const matchingModIds = getMatchingModificationIds(
-        modifications,
-        filters
-    );
-
-    // Значения для выпадающих списков фильтров.
-    const filterOptions: Record<CatalogFilterKey, string[]> = {
-        engine: [],
-        transmission: [],
-        drivetrain: [],
-        trim: []
-    };
-
-    for (const field of catalogFilterFields) {
-        filterOptions[field.key] = Array.from(
-            new Set(
-                modifications
-                    .map(mod => mod.attributes[field.key])
-                    .filter(
-                        (value): value is string =>
-                            typeof value === 'string' &&
-                            value.length > 0
-                    )
-            )
-        ).sort((a, b) => a.localeCompare(b));
+    if (modification) {
+        const nodes = current?.catalogNodes.filter(node => getCatalogSection(node.category) === section) ?? [];
+        const applicableNodes = new Set(nodes.filter(node => catalogBranchAllowsModification(node, modification.id)));
+        const modelParts = section === 'fluids' ? [] : [...applicableNodes].flatMap(node => node.items);
+        const matchingIds = new Set([modification.id]);
+        for (const node of nodes) {
+            const items = applicableNodes.has(node)
+                ? node.items.filter(part => matchesCatalogFilters(part, filters, matchingIds, modelParts))
+                : [];
+            visiblePartsCount += items.length;
+            (nodesByCategory[node.category] ??= []).push({ ...node, items });
+        }
     }
 
-    const modelParts = sectionNodes.flatMap(
-        node => node.items
-    );
-
-    // Создаём отфильтрованные копии узлов,
-    // исходные данные каталога не изменяем.
-    const visibleNodes = sectionNodes
-        .map(node => {
-            const branchModIds = node.allowedModificationIds === undefined ? matchingModIds
-                : new Set(node.allowedModificationIds.filter(id => matchingModIds.has(id)));
-            return {
-                ...node,
-                items: node.items.filter(part =>
-                    matchesCatalogFilters(part, filters, branchModIds, section === 'fluids' ? [] : modelParts)
-                ),
-            };
-        })
-        .filter(node =>
-            !hasActiveFilters || node.items.length > 0 || (
-                section === 'fluids' && modifications.some(modification =>
-                    matchingModIds.has(modification.id) && catalogBranchAllowsModification(node, modification.id) &&
-                    getNodeFillOptions(node, modification).length > 0
-                )
-            )
-        );
-
-    const nodesByCategory = visibleNodes.reduce<
-        Record<string, StoredCatalogNode[]>
-    >((result, node) => {
-        if (!result[node.category]) {
-            result[node.category] = [];
-        }
-
-        result[node.category].push(node);
-
-        return result;
-    }, {});
-
-    const visiblePartsCount = visibleNodes.reduce(
-        (total, node) => total + node.items.length,
-        0
-    );
-
-    const changeFilter = (
-        key: CatalogFilterKey,
-        value: string
-    ) => {
-        const nextQuery = buildCatalogQuery({
-            ...filters,
-            modificationIds: [],
-            [key]: value
-        });
-
-        startTransition(() => {
-            router.replace(
-                buildModelCatalogHref(modelPath, nextQuery, section),
-                { scroll: false }
-            );
-        });
-    };
-
-    const resetFilters = () => {
-        startTransition(() => {
-            router.replace(buildModelCatalogHref(modelPath, '', section), { scroll: false });
-        });
-    };
-
-    const selectModification = (modificationId: string, checked: boolean) => {
-        const selected = new Set(filters.modificationIds);
-        if (checked) selected.add(modificationId);
-        else selected.delete(modificationId);
-
-        const nextQuery = buildCatalogQuery({
-            ...readCatalogFilters({}),
-            modificationIds: [...selected],
-        });
-        startTransition(() => {
-            router.replace(buildModelCatalogHref(modelPath, nextQuery, section), { scroll: false });
-        });
-    };
-
     return {
-        loaded,
-        isPending,
+        loaded: current !== null,
         masterModel,
-
         modelPath,
-        currentQuery,
         section,
-
-        filters,
-        filterOptions,
-        hasActiveFilters,
-        matchingModCount: matchingModIds.size,
-
-        visibleNodes,
+        modification,
+        needsNewSelection: requestedIds.length > 0 && !modification,
+        currentQuery,
         nodesByCategory,
         visiblePartsCount,
-
-        changeFilter,
-        selectModification,
-        resetFilters
     };
 }

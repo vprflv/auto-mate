@@ -94,6 +94,10 @@ export function buildModelCatalogHref(modelPath: string, currentQuery: string, s
     return search ? `${modelPath}?${search}` : modelPath;
 }
 
+export function buildModelModificationHref(modelPath: string, modificationId: string, section: CatalogSection): string {
+    return buildModelCatalogHref(modelPath, new URLSearchParams({ modificationId }).toString(), section);
+}
+
 export function hasCatalogFilters(
     filters: CatalogFilters
 ): boolean {

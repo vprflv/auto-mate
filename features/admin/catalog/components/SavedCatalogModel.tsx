@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { storage } from '@/features/admin/lib/system-store/storage';
-import { publishedModificationHref } from '../lib/publishedModificationHref';
-import { catalogBranchLabel } from '@/features/admin/lib/system-store/catalogBranches';
+import type { CatalogSection } from '@/types/catalog/catalog';
 import type { SavedCatalogModel as SavedModel } from '../lib/adminCatalogModels';
+import { buildModelCatalogHref, buildModelModificationHref } from '../lib/catalogFilters';
+import { ModelModifications } from './ModelModifications';
 
-export function SavedCatalogModel({ brand, model }: { brand: string; model: string }) {
+export function SavedCatalogModel({ brand, model, section }: { brand: string; model: string; section: CatalogSection }) {
     const router = useRouter();
     const [editError, setEditError] = useState('');
     const result = useQuery({
@@ -32,14 +33,17 @@ export function SavedCatalogModel({ brand, model }: { brand: string; model: stri
     </div>;
     const { model: savedModel, nodes, source } = result.data;
 
-    function startEditing() {
+    function startEditing(modificationId?: string) {
         try {
             const state = storage.getState();
             if (!state.masterModels.some(item => item.brandSlug === brand && item.modelSlug === model)) {
                 storage.saveState({ ...state, masterModels: [...state.masterModels, savedModel],
                     catalogNodes: [...state.catalogNodes, ...nodes] });
             }
-            router.push('/wrkspacr/catalog/' + encodeURIComponent(brand) + '/' + encodeURIComponent(model));
+            const modelPath = '/wrkspacr/catalog/' + encodeURIComponent(brand) + '/' + encodeURIComponent(model);
+            router.push(modificationId
+                ? buildModelModificationHref(modelPath, modificationId, section)
+                : buildModelCatalogHref(modelPath, '', section));
         } catch {
             setEditError('Не удалось открыть редактор. Проверьте доступ к хранилищу браузера.');
         }
@@ -52,26 +56,13 @@ export function SavedCatalogModel({ brand, model }: { brand: string; model: stri
                 <h1 className="text-2xl font-bold">{savedModel.brandName} {savedModel.modelName}</h1>
                 <p className="text-sm text-[var(--text-muted)]">{savedModel.years} · {source === 'archive' ? 'Файловый архив' : 'Рабочий каталог'}</p>
             </header>
-            <button type="button" onClick={startEditing} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm">
-                Открыть в редакторе
-            </button>
             {editError && <p role="alert" className="text-sm text-[var(--danger)]">{editError}</p>}
-            <section className="space-y-3">
-                <h2 className="font-semibold">Модификации</h2>
-                {savedModel.modifications.length ? <ul className="list-disc space-y-1 pl-5 text-sm">
-                    {savedModel.modifications.map(mod => <li key={mod.id}>
-                        {source === 'published' ? <Link className="text-[var(--link)]" href={publishedModificationHref({
-                            brandSlug: brand, modelSlug: model, modificationId: mod.id,
-                        }, true)}>{mod.name}</Link> : mod.name}
-                    </li>)}
-                </ul> : <p className="text-sm text-[var(--text-muted)]">У модели пока нет модификаций.</p>}
-            </section>
-            {nodes.filter(node => node.items.length).map(node => <details key={node.id} className="rounded-xl border border-[var(--border)] p-3">
-                <summary className="cursor-pointer text-sm font-medium">{catalogBranchLabel(node)} · {node.items.length}</summary>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-                    {node.items.map(part => <li key={part.id}>{part.name} · {part.brand} {part.article}</li>)}
-                </ul>
-            </details>)}
+            <ModelModifications model={savedModel} canManage={false} onOpenCatalog={startEditing} />
+            {savedModel.modifications.length === 0 && (
+                <button type="button" onClick={() => startEditing()} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm">
+                    Открыть в редакторе
+                </button>
+            )}
         </div>
     );
 }

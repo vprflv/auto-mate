@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { storage } from '@/features/admin/lib/system-store/storage';
 import { getCatalogSection } from '@/features/catalog/lib/catalogSections';
+import { catalogBranchAllowsModification, restrictCatalogBranchModifications } from '@/features/catalog/lib/catalogBranchApplicability';
 import { getRelatedParts, uniqueRelatedProducts } from '@/features/admin/lib/system-store/oemCrosses';
 
 import type {
@@ -30,7 +31,7 @@ interface CatalogSnapshot {
 
     node: StoredCatalogNode | null;
     masterModel: StoredMasterModel | null;
-    modelParts: StoredPartItem[];
+    modelNodes: StoredCatalogNode[];
 }
 
 export function useNodeCatalog(
@@ -71,8 +72,8 @@ export function useNodeCatalog(
                 nodeId,
                 node,
                 masterModel,
-                modelParts: node
-                    ? modelNodes.filter(item => getCatalogSection(item.category) === getCatalogSection(node.category)).flatMap(item => item.items)
+                modelNodes: node
+                    ? modelNodes.filter(item => getCatalogSection(item.category) === getCatalogSection(node.category))
                     : []
             });
 
@@ -121,26 +122,25 @@ export function useNodeCatalog(
         currentSnapshot?.masterModel?.modifications ?? [],
         filters
     );
-    const modelParts = currentSnapshot?.modelParts ?? [];
-    const branchModIds = node?.allowedModificationIds === undefined ? matchingModIds
-        : new Set(node.allowedModificationIds.filter(id => matchingModIds.has(id)));
+    const modelNodes = currentSnapshot?.modelNodes ?? [];
+    const matchingIds = [...matchingModIds];
+    const modelParts = hasActiveFilters ? modelNodes.flatMap(branch => branch.items.map(part => ({
+        ...part, compatibleModifications: restrictCatalogBranchModifications(branch, part.compatibleModifications ?? []),
+    }))) : modelNodes.flatMap(branch => branch.items);
     const isFluid = node && getCatalogSection(node.category) === 'fluids';
 
-    const matches = (part: StoredPartItem): boolean =>
-        matchesCatalogFilters(
-            part,
-            filters,
-            branchModIds,
-            isFluid ? [] : modelParts
-        );
+    function partsInBranch(branch: StoredCatalogNode) {
+        const branchModIds = new Set(matchingIds.filter(id => catalogBranchAllowsModification(branch, id)));
+        return branch.items.filter(part => matchesCatalogFilters(part, filters, branchModIds, isFluid ? [] : modelParts));
+    }
 
     // Только детали, подходящие выбранным параметрам.
-    const visibleParts = node?.items.filter(matches) ?? [];
+    const visibleParts = node ? partsInBranch(node) : [];
 
     // Аналоги считаем с учётом тех же фильтров,
     // но по всем разделам этой модели.
     const matchingModelParts =
-        currentSnapshot?.modelParts.filter(matches) ?? [];
+        modelNodes.flatMap(partsInBranch);
 
     const getAnalogsCount = (
         part: StoredPartItem

@@ -16,10 +16,8 @@ import { sortCatalogModifications } from '@/features/catalog/lib/sortCatalogModi
 
 interface Props {
     model: StoredMasterModel;
-    selectedModificationIds: string[];
-    isPending: boolean;
-    onSelectModification: (id: string, checked: boolean) => void;
-    onReset: () => void;
+    onOpenCatalog: (id: string) => void;
+    canManage?: boolean;
 }
 
 const attributeLabels: Record<string, string> = {
@@ -36,7 +34,7 @@ const attributeLabels: Record<string, string> = {
     drivetrain: 'Привод'
 };
 
-export function ModelModifications({ model, selectedModificationIds, isPending, onSelectModification, onReset }: Props) {
+export function ModelModifications({ model, onOpenCatalog, canManage = true }: Props) {
     const [editingModification, setEditingModification] = React.useState<CatalogModification | null>(null);
     const [mergeSource, setMergeSource] = React.useState<CatalogModification | null>(null);
     const [links, setLinks] = React.useState<ReturnType<typeof getModificationPartLinks>>([]);
@@ -68,14 +66,8 @@ export function ModelModifications({ model, selectedModificationIds, isPending, 
                     <GitBranch className="h-5 w-5 text-[var(--link)]" />
 
                     <h2 className="text-lg font-bold text-[var(--text)]">
-                        Модификации модели
+                        Выберите модификацию
                     </h2>
-
-                    {selectedModificationIds.length > 0 && (
-                        <button type="button" disabled={isPending} onClick={onReset} className="rounded-lg px-2 py-1 text-xs font-semibold text-[var(--link)] hover:bg-[var(--bg-elevated)]">
-                            Сбросить
-                        </button>
-                    )}
 
                     <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-bold text-[var(--text-muted)]">
                         {modifications.length}
@@ -99,7 +91,6 @@ export function ModelModifications({ model, selectedModificationIds, isPending, 
             ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                     {modifications.map(modification => {
-                        const selected = selectedModificationIds.includes(modification.id);
                         const attributes = Object.entries(
                             modification.attributes ?? {}
                         ).filter(
@@ -116,15 +107,13 @@ export function ModelModifications({ model, selectedModificationIds, isPending, 
                         return (
                             <div
                                 key={modification.id}
-                                className={`space-y-3 rounded-2xl border p-4 transition-colors ${selected
-                                    ? 'border-[var(--link)] bg-[var(--link)]/10'
-                                    : 'border-[var(--border)]/40 bg-[var(--bg-elevated)]/30'}`}
+                                className="space-y-3 rounded-2xl border border-[var(--border)]/40 bg-[var(--bg-elevated)]/30 p-4"
                             >
                                 <div className="flex items-start justify-between gap-2">
                                     <h3 className="min-w-0 break-words text-sm font-bold text-[var(--text)]">
                                         {modification.name}
                                     </h3>
-                                    <div className="flex flex-wrap justify-end gap-1">
+                                    {canManage && <div className="flex flex-wrap justify-end gap-1">
                                     <button
                                         type="button"
                                         onClick={() => setEditingModification(modification)}
@@ -186,19 +175,8 @@ export function ModelModifications({ model, selectedModificationIds, isPending, 
                                             <Trash2 className="h-4 w-4" />
                                         </button>
                                     </ConfirmDeleteDialog>
-                                    </div>
+                                    </div>}
                                 </div>
-
-                                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text)]">
-                                    <input
-                                        type="checkbox"
-                                        checked={selected}
-                                        disabled={isPending}
-                                        onChange={event => onSelectModification(modification.id, event.target.checked)}
-                                        className="h-4 w-4 accent-[var(--link)]"
-                                    />
-                                    Применить для каталога
-                                </label>
 
                                 {attributes.length > 0 ? (
                                     <dl className="space-y-1.5">
@@ -226,6 +204,11 @@ export function ModelModifications({ model, selectedModificationIds, isPending, 
                                         Характеристики не указаны
                                     </p>
                                 )}
+                                <button type="button" onClick={() => onOpenCatalog(modification.id)}
+                                    aria-label={`Открыть каталог · ${modification.name}`}
+                                    className="inline-flex min-h-11 items-center rounded-xl bg-[var(--btn-primary)] px-4 py-2 text-sm font-semibold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)]">
+                                    Открыть каталог
+                                </button>
                             </div>
                         );
                     })}
@@ -237,10 +220,7 @@ export function ModelModifications({ model, selectedModificationIds, isPending, 
                     model={model}
                     source={mergeSource}
                     onClose={() => setMergeSource(null)}
-                    onMerged={() => {
-                        if (selectedModificationIds.includes(mergeSource.id)) onReset();
-                        setMergeSource(null);
-                    }}
+                    onMerged={() => setMergeSource(null)}
                 />
             )}
 
