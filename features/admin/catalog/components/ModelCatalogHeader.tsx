@@ -7,13 +7,21 @@ import { toast } from 'sonner';
 import {
     ChevronLeft,
     CarFront,
+    Check,
     CheckCircle2,
+    ClipboardPaste,
+    Copy,
     Trash2,
 } from 'lucide-react';
 
 import type { StoredMasterModel } from '@/features/admin/lib/system-store/types';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { deleteCatalogModel, getCatalogModelDeletionCounts } from '@/features/admin/lib/system-store/actions/deleteCatalogModel';
+import { copyCatalogScheme, pasteCatalogScheme } from '../lib/catalogScheme';
+
+const schemeButtonClass = 'inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors';
+const schemeButtonDefault = 'border-[var(--border)] text-[var(--link)] hover:border-[var(--link)]';
+const schemeButtonCopied = 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 
 interface Props {
     model: StoredMasterModel;
@@ -23,6 +31,23 @@ export function ModelCatalogHeader({ model }: Props) {
     const router = useRouter();
     const [counts, setCounts] = useState<ReturnType<typeof getCatalogModelDeletionCounts> | null>(null);
     const [deleteError, setDeleteError] = useState('');
+    const [schemeCopied, setSchemeCopied] = useState(false);
+
+    function transferScheme(action: 'copy' | 'paste') {
+        try {
+            if (action === 'copy') {
+                copyCatalogScheme(model);
+                setSchemeCopied(true);
+            } else {
+                const added = pasteCatalogScheme(model);
+                if (added) toast.success(`Схема вставлена · добавлено разделов: ${added}`);
+                else toast.info('Все разделы схемы уже есть в этом каталоге.');
+            }
+        } catch (error) {
+            if (action === 'copy') setSchemeCopied(false);
+            toast.error(error instanceof Error ? error.message : 'Не удалось перенести схему каталога.');
+        }
+    }
 
     function openDeleteConfirmation() {
         setDeleteError('');
@@ -111,6 +136,17 @@ export function ModelCatalogHeader({ model }: Props) {
                                 {model.years}
                             </span>
                         </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" className={`${schemeButtonClass} ${schemeCopied ? schemeButtonCopied : schemeButtonDefault}`}
+                            onClick={() => transferScheme('copy')}>
+                            {schemeCopied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                            <span aria-live="polite">{schemeCopied ? 'Схема скопирована' : 'Скопировать схему'}</span>
+                        </button>
+                        <button type="button" className={`${schemeButtonClass} ${schemeButtonDefault}`} onClick={() => transferScheme('paste')}>
+                            <ClipboardPaste className="size-4" aria-hidden="true" />
+                            Вставить схему
+                        </button>
                     </div>
                 </div>
             </div>
