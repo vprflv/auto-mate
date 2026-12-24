@@ -27,6 +27,22 @@ type ImportReport = {
     }[];
 };
 
+export async function GET(request: Request) {
+    const access = await requireAccountAdministrator(request);
+    if (access instanceof Response) return access;
+    try {
+        const release = await getSharedCatalog();
+        const snapshot = release?.base && await readCatalogSource(release.base.directory);
+        const hidden = new Set(snapshot?.hiddenCatalogCategories);
+        return adminAccountResponse({
+            branches: getCatalogBranches(snapshot).filter(branch => !hidden.has(branch.category)),
+            labels: snapshot?.catalogCategoryLabels ?? {},
+        });
+    } catch {
+        return adminAccountResponse({ message: 'Не удалось загрузить ветки общего каталога.' }, 503);
+    }
+}
+
 export async function POST(request: Request) {
     const access = await requireAccountAdministrator(request);
     if (access instanceof Response) return access;

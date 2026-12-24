@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { CatalogBranch, CatalogPartPayload } from '@/types';
 import type { CatalogSection } from '@/types/catalog/catalog';
 import { z } from 'zod';
@@ -11,6 +12,7 @@ import { resolveCatalogBranch } from '@/features/admin/lib/system-store/actions/
 import { storage } from '@/features/admin/lib/system-store/storage';
 import { createCatalogSnapshot } from '../lib/catalogSnapshot';
 import { PartsImportTemplate } from './PartsImportTemplate';
+import { catalogImportBranchesQueryKey } from '../lib/partsImportTemplates';
 
 const maxBatchBytes = 5 * 1024 * 1024;
 
@@ -75,6 +77,7 @@ function catalogSignature(catalog: ReturnType<typeof createCatalogSnapshot>) {
 }
 
 export function PartsImportPreview({ section = 'parts' }: { section?: CatalogSection } = {}) {
+    const queryClient = useQueryClient();
     const isFluids = section === 'fluids';
     const [open, setOpen] = useState(false);
     const [text, setText] = useState('');
@@ -131,6 +134,7 @@ export function PartsImportPreview({ section = 'parts' }: { section?: CatalogSec
 
             setImported(result.count);
             setBranches(null);
+            void queryClient.invalidateQueries({ queryKey: catalogImportBranchesQueryKey });
 
             try {
                 storage.importCatalogParts(
@@ -269,7 +273,7 @@ export function PartsImportPreview({ section = 'parts' }: { section?: CatalogSec
                 <label className="block space-y-2">
                     <span className="block font-medium">{isFluids ? 'Вставьте JSON с партией масел и жидкостей' : 'Вставьте JSON с партией запчастей'}</span>
                     <textarea value={text} onChange={event => updateText(event.currentTarget.value)} rows={9}
-                        spellCheck={false} required disabled={busy} placeholder="Вставьте JSON или выберите образец для модификации"
+                        spellCheck={false} required disabled={busy} placeholder="Вставьте готовый JSON или заполните универсальный шаблон"
                         className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-sm" />
                 </label>
                 <label className="block space-y-2">

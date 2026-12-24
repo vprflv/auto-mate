@@ -1,11 +1,11 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useAdminUserId } from '@/features/admin/lib/adminSession';
 import { useSupplierCatalog } from '@/features/price/lib/storage';
 import { useCatalogImportHistory } from '@/features/admin/catalog/hooks/useCatalogImportHistory';
 import { importKindLabels } from '@/features/admin/lib/system-store/catalogImportHistory';
-import { formatAdminAccountDate } from '@/features/admin/lib/adminAccountClient';
+import { fetchAdminData, formatAdminAccountDate } from '@/features/admin/lib/adminAccountClient';
 import Link from 'next/link';
 import {
     ArrowRight,
@@ -52,27 +52,20 @@ const cards = [
 ] as const;
 
 export default function AdminPage() {
-    const { user, loading } = useAuth();
+    const userId = useAdminUserId();
     const suppliers = useSupplierCatalog();
     const imports = useCatalogImportHistory();
     const query = useQuery({
-        queryKey: ['admin-overview', user?.id ?? null],
-        enabled: Boolean(user),
+        queryKey: ['admin-overview', userId],
+        networkMode: 'always',
         staleTime: 0,
         refetchOnWindowFocus: true,
         retry: false,
-        queryFn: async ({ signal }): Promise<Overview> => {
-            const response = await fetch('/api/admin/overview', { signal });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.message ?? 'Не удалось загрузить показатели обзора.');
-            return data as Overview;
-        },
+        queryFn: ({ signal }) => fetchAdminData<Overview>('/overview', signal, 'Не удалось загрузить показатели обзора.'),
     });
     const overview = query.data;
     const counts = { users: overview?.usersCount, cars: overview?.carsCount,
         suppliers: suppliers?.suppliers.length, imports: imports?.total };
-    const status = loading || (user && query.isPending) ? 'Загрузка данных…'
-        : !user ? 'Войдите, чтобы увидеть данные аккаунтов.' : query.error?.message;
     const events = [
         ...(overview?.users.map(item => ({ key: 'user:' + item.id, at: item.createdAt, text: 'Зарегистрирован аккаунт' })) ?? []),
         ...(overview?.cars.map(item => ({ key: 'car:' + item.id, at: item.addedAt, text: 'Добавлен автомобиль · ' + item.make + ' ' + item.model })) ?? []),
@@ -90,7 +83,14 @@ export default function AdminPage() {
                 </p>
             </div>
 
-            {status && <p role="status" className="text-sm text-[var(--text-muted)]">{status}</p>}
+            {query.isPending && <p role="status" className="text-sm text-[var(--text-muted)]">Загрузка данных…</p>}
+            {query.isError && <div className="flex flex-wrap items-center gap-3 text-sm">
+                <p role="alert" className="text-[var(--text-muted)]">{query.error.message}</p>
+                <button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}
+                    className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-medium text-[var(--link)] hover:border-[var(--link)] disabled:opacity-50">
+                    Повторить загрузку
+                </button>
+            </div>}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {cards.map(({ label, key, icon: Icon, href, ...card }) => (
                     <Link

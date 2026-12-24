@@ -24,6 +24,33 @@ export async function fetchAdminAccount<T>(path: string, options?: RequestInit):
     return data as T;
 }
 
+export async function fetchAdminData<T>(path: string, signal: AbortSignal, failureMessage: string): Promise<T> {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    if (signal.aborted) cancel();
+    else signal.addEventListener('abort', cancel, { once: true });
+
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, 15_000);
+    try {
+        const response = await fetch('/api/admin' + path, { signal: controller.signal });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data?.message ?? failureMessage);
+        return data as T;
+    } catch (error) {
+        if (timedOut) throw new Error('Сервер не ответил вовремя. Повторите загрузку.');
+        if (signal.aborted) throw error;
+        if (error instanceof TypeError || error instanceof SyntaxError) throw new Error(failureMessage, { cause: error });
+        throw error;
+    } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', cancel);
+    }
+}
+
 export function formatAdminAccountDate(value: string) {
     return new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' }).format(new Date(value));
 }

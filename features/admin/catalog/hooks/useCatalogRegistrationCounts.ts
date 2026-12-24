@@ -1,30 +1,28 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useAdminUserId } from '@/features/admin/lib/adminSession';
+import { fetchAdminData } from '@/features/admin/lib/adminAccountClient';
 
 type Counts = { total: number; modifications: { id: string; count: number }[] };
 
 export function useCatalogRegistrationCounts(brand: string, model: string) {
-    const { user, loading } = useAuth();
+    const userId = useAdminUserId();
     const query = useQuery({
-        queryKey: ['catalog-registration-counts', user?.id ?? null, brand, model],
-        enabled: Boolean(user),
+        queryKey: ['catalog-registration-counts', userId, brand, model],
+        networkMode: 'always',
         staleTime: 0,
         refetchOnWindowFocus: true,
         retry: false,
-        queryFn: async ({ signal }): Promise<Counts> => {
-            const response = await fetch('/api/admin/catalog/registration-counts?' + new URLSearchParams({ brand, model }), { signal });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.message ?? 'Не удалось загрузить статистику гаражей.');
-            return data as Counts;
-        },
+        queryFn: ({ signal }) => fetchAdminData<Counts>(
+            '/catalog/registration-counts?' + new URLSearchParams({ brand, model }),
+            signal, 'Не удалось загрузить статистику гаражей.',
+        ),
     });
     return {
         byModification: query.data && new Map(query.data.modifications.map(({ id, count }) => [id, count])),
-        status: loading || (user && query.isPending) ? 'Загрузка статистики…'
-            : !user ? 'Войдите, чтобы увидеть статистику.' : query.error?.message,
+        status: query.isPending ? 'Загрузка статистики…' : query.error?.message,
         refreshing: query.isFetching,
-        refresh: user ? () => { void query.refetch(); } : undefined,
+        refresh: () => { void query.refetch(); },
     };
 }

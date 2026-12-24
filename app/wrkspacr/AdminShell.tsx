@@ -12,6 +12,7 @@ import {
     Settings, PlaySquare,
 } from 'lucide-react';
 import { brand } from '@/features/lib/brand';
+import { AdminUserIdContext } from '@/features/admin/lib/adminSession';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import AdminProfileMenu, { type AdminProfile } from './AdminProfileMenu';
 
@@ -142,7 +143,9 @@ export default function AdminShell({ children, user }: { children: React.ReactNo
                 </header>
 
                 <main className="mx-auto max-w-7xl p-4 sm:p-6">
-                    {children}
+                    <AdminUserIdContext.Provider value={user.id}>
+                        {children}
+                    </AdminUserIdContext.Provider>
                 </main>
             </div>
         </div>
