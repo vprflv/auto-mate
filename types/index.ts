@@ -14,7 +14,7 @@ export type CarCatalogSelection = {
     modificationName?: string;
 };
 
-export type CatalogBranch = { category: string; assembly?: string; title: string };
+export type CatalogBranch = { category: string; assembly?: string; title: string; path?: string[] };
 
 export type FluidProductVersion = {
     name: string;

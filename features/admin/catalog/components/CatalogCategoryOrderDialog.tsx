@@ -11,7 +11,7 @@ export function CatalogCategoryOrderDialog() {
             getCategories={() => {
                 const state = storage.getState();
                 const { catalogCategoryOrder, catalogCategoryLabels, hiddenCatalogCategories } = state;
-                const keys = getCatalogCategoryKeys(getCatalogBranches(state), hiddenCatalogCategories);
+                const keys = getCatalogCategoryKeys([...getCatalogBranches(state), ...state.catalogNodes], hiddenCatalogCategories);
                 return sortCatalogCategoryKeys(keys, catalogCategoryOrder, catalogCategoryLabels).map(id => ({
                     id,
                     label: getCatalogCategoryLabel(id, catalogCategoryLabels),

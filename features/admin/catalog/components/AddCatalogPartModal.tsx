@@ -329,7 +329,7 @@ export function AddCatalogPartModal({ model, section, onClose }: Props) {
                     </button>
                 </div>
 
-                <CatalogBranchesPicker section={section} value={checkedBranches} onChange={setBranches}
+                <CatalogBranchesPicker section={section} model={model} value={checkedBranches} onChange={setBranches}
                     draft={selection.draft} setDraft={selection.setDraft} pendingBranch={selection.pendingBranch}
                     validationMessage={showRequiredFields ? selection.validationMessage : undefined} />
 

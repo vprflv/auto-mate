@@ -1,8 +1,55 @@
-"""Regression checks for decisions on existing fluids in a JSON batch."""
+"""Regression checks for model paths and decisions on existing fluids in a JSON batch."""
 
 import unittest
 
 from preview_parts_import import preview_parts_import
+
+
+class CatalogBranchPathsTests(unittest.TestCase):
+    def test_deep_path_uses_only_the_selected_model_and_full_path(self):
+        target = {"brandSlug": "kia", "modelSlug": "rio"}
+        other = {**target, "modelSlug": "ceed"}
+        path = {"category": "engine", "path": ["Привод", "Ремень", "Натяжитель", "Ролик"]}
+        part = {"brand": "Kia", "article": "A1", "name": "Ролик", "isOem": True}
+        catalog = {
+            "schemaVersion": 1,
+            "masterModels": [{**model, "modifications": [{"id": "test"}]} for model in (target, other)],
+            "catalogNodes": [
+                {**target, "category": "engine", "title": "Привод", "assembly": "Ремень", "items": [part]},
+                {**other, **path, "items": [part]},
+            ],
+        }
+        batch = {
+            "schemaVersion": 1,
+            "target": {**target, "branches": [path], "compatibleModifications": ["test"]},
+            "parts": [part],
+        }
+        report = preview_parts_import(batch, catalog, "parts")
+        self.assertTrue(report["valid"])
+        self.assertEqual(report["rows"][0]["placements"][0]["action"], "create")
+        self.assertEqual(report["newBranches"][0]["path"], path["path"])
+        self.assertEqual(report["rows"][0]["catalogPartPayload"]["nodes"][0]["path"], path["path"])
+
+    def test_explicit_two_level_path_matches_legacy_node(self):
+        target = {"brandSlug": "kia", "modelSlug": "rio"}
+        path = {"category": "engine", "path": ["Привод", "Ремень"]}
+        part = {"brand": "Kia", "article": "A2", "name": "Ремень", "isOem": True}
+        catalog = {
+            "schemaVersion": 1,
+            "masterModels": [{**target, "modifications": [{"id": "test"}]}],
+            "catalogNodes": [
+                {**target, "category": "engine", "title": "Привод", "assembly": "Ремень", "items": [part]},
+            ],
+        }
+        batch = {
+            "schemaVersion": 1,
+            "target": {**target, "branches": [path], "compatibleModifications": ["test"]},
+            "parts": [part],
+        }
+        report = preview_parts_import(batch, catalog, "parts")
+        self.assertTrue(report["valid"])
+        self.assertEqual(report["rows"][0]["placements"][0]["action"], "existing")
+        self.assertEqual(report["newBranches"], [])
 
 
 class FluidImportDecisionsTests(unittest.TestCase):

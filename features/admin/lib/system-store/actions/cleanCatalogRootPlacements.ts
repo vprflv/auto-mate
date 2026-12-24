@@ -1,5 +1,5 @@
 import type { StoredCatalogNode, StoredMasterModel, StoredPartItem, SystemState } from '../types';
-import { catalogSubcategoryKey } from '../catalogBranches';
+import { catalogBranchLabel, catalogBranchPath, matchesCatalogSection } from '../catalogBranches';
 import { fluidProductKey, withCatalogNodeItems } from '../fluidAnalogFamily';
 import { getOemCrosses } from '../oemCrosses';
 import { normalizeArticle } from '../normalizeArticle';
@@ -26,8 +26,10 @@ export function planCatalogRootCleanup(state: SystemState, model: StoredMasterMo
     const nodes = state.catalogNodes.filter(node => node.brandSlug === model.brandSlug && node.modelSlug === model.modelSlug &&
         node.category !== FLUID_CATALOG_CATEGORY);
     const modifications = model.modifications ?? [];
-    return nodes.filter(node => !node.assembly?.trim() && node.items.length).flatMap(root => {
-        const children = nodes.filter(node => node.assembly?.trim() && catalogSubcategoryKey(node) === catalogSubcategoryKey(root));
+    return nodes.filter(node => catalogBranchPath(node).length <= 1 && node.items.length).flatMap(root => {
+        const path = catalogBranchPath(root);
+        const children = nodes.filter(node => catalogBranchPath(node).length > path.length &&
+            matchesCatalogSection(node, { category: root.category, path }));
         const index = new Map<string, ChildPlacement[]>();
         for (const node of children) {
             for (const part of node.items) {
@@ -43,7 +45,7 @@ export function planCatalogRootCleanup(state: SystemState, model: StoredMasterMo
             const before = modifications.filter(({ id }) => applies({ node: root, part }, id));
             const after = new Set(modifications.filter(({ id }) => matches.some(match => applies(match, id))).map(({ id }) => id));
             if (before.length && !after.size) return [];
-            return [{ part, branches: matches.map(({ node }) => node.assembly!), removedFitments: before.filter(({ id }) => !after.has(id))
+            return [{ part, branches: matches.map(({ node }) => catalogBranchLabel({ ...node, path: catalogBranchPath(node).slice(path.length) })), removedFitments: before.filter(({ id }) => !after.has(id))
                 .map(({ id, name }) => ({ id, name })), savedPlacements: matches.map(({ node, part }) => ({ nodeId: node.id, part })) }];
         });
         return rows.length ? [{ nodeId: root.id, category: root.category, title: root.title, rows }] : [];
@@ -57,6 +59,6 @@ export function applyCatalogRootCleanup(state: SystemState, model: StoredMasterM
     return { ...state, catalogNodes: state.catalogNodes.flatMap(node => {
         if (node.id !== current.nodeId) return [node];
         const remaining = node.items.filter(part => !removedIds.has(part.id));
-        return remaining.length || node.allowedModificationIds ? [withCatalogNodeItems(node, remaining)] : [];
+        return remaining.length || node.allowedModificationIds || node.path ? [withCatalogNodeItems(node, remaining)] : [];
     }) };
 }

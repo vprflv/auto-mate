@@ -9,7 +9,7 @@ import {getAmbiguousOemNumbers, getOemCrosses, uniqueOemCrosses} from "@/feature
 import {PartInstallationMap} from "@/types/partInstallation";
 import {installationKey, uniqueInstallations} from "@/features/catalog/lib/partInstallations";
 import type { CatalogBranch, CatalogPartPayload } from '@/types';
-import { catalogBranchKey, getCatalogBranches, getCatalogPartPlacements, normalizeCatalogBranches } from './catalogBranches';
+import { catalogBranchKey, catalogBranchPath, getCatalogBranches, getCatalogPartPlacements, normalizeCatalogBranches } from './catalogBranches';
 import { getGarageCars } from '@/features/garage/add/lib/storage';
 import { refreshCatalogRegistrationCounts } from '@/features/catalog/lib/carCatalogIdentity';
 import { updateCatalogFluidCapacityHistory, updateCatalogPartHistory } from './catalogPartHistory';
@@ -205,6 +205,7 @@ function addPartToCatalogBranch(
             title: targetTitle,
             category: node.category,
             assembly: node.assembly,
+            path: catalogBranchPath(node),
             compatibleModifications: [],
             items: [],
         };

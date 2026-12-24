@@ -1,20 +1,36 @@
-import type { CatalogPartPayload } from '@/types';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import type { CatalogBranch, CatalogPartPayload } from '@/types';
 import {
     adminAccountResponse,
     requireAccountAdministrator,
 } from '@/features/admin/lib/adminAccountAccess';
 import { runPartsImportPreview } from '@/features/admin/catalog/lib/runPartsImportPreview';
-import { getCatalogBranches } from '@/features/admin/lib/system-store/catalogBranches';
+import { bindPartsImportScope, checkPartsImportBranch, partsImportBranchSchema, partsImportScopeSchema } from '@/features/admin/catalog/lib/scopedPartsImport';
+import { belongsToCatalogModel, getCatalogBranches } from '@/features/admin/lib/system-store/catalogBranches';
+import { getCatalogSectionContents, withoutCatalogSection } from '@/features/admin/lib/system-store/actions/deleteCatalogSection';
 import {
     applyCatalogPartsClear,
     applyCatalogPartsImport,
 } from '@/features/admin/lib/system-store/storage';
 import type { SystemState } from '@/features/admin/lib/system-store/types';
 import { acquireCatalogPublication, publishCatalogSnapshot, readCatalogSource } from '@/features/catalog/lib/catalogPublication';
+import { getPublishedCatalog } from '@/features/catalog/lib/publishedCatalogServer';
 import { getSharedCatalog } from '@/features/catalog/lib/sharedCatalogServer';
 import { readLookupJson } from '@/features/garage/add/lib/readLookupJson';
 
 export const runtime = 'nodejs';
+
+const branchActionSchema = z.object({
+    action: z.enum(['branch-preview', 'branch-delete']),
+    target: z.object({
+        brandSlug: z.string().trim().min(1),
+        modelSlug: z.string().trim().min(1),
+        category: z.string().trim().min(1),
+        path: z.array(z.string().trim().min(1)),
+    }),
+    revision: z.string().nullable().optional(),
+});
 
 type ImportReport = {
     valid?: boolean;
@@ -22,6 +38,9 @@ type ImportReport = {
     errors?: { message: string }[];
     target?: { brandSlug: string; modelSlug: string };
     rows?: {
+        row: number;
+        part: Pick<CatalogPartPayload['part'], 'brand' | 'article' | 'name'>;
+        placements: { branch: CatalogBranch; action: 'create' | 'existing'; applicabilityToAdd?: string[] }[];
         catalogPartPayload?: CatalogPartPayload;
         oemCrossesToAdd?: string[];
     }[];
@@ -62,10 +81,52 @@ export async function POST(request: Request) {
         return adminAccountResponse({ message: 'Некорректный запрос.' }, 400);
     }
 
+    const branchAction = 'action' in body && (body.action === 'branch-preview' || body.action === 'branch-delete')
+        ? branchActionSchema.safeParse(body) : undefined;
+    if (branchAction && !branchAction.success) {
+        return adminAccountResponse({ message: 'Укажите модель и полный путь удаляемой ветки.' }, 400);
+    }
+
+    let batch = 'batch' in body ? body.batch : undefined;
+    if ('scope' in body) {
+        const scope = partsImportScopeSchema.safeParse(body.scope);
+        if (!scope.success) return adminAccountResponse({ message: 'Укажите открытую модификацию каталога.' }, 400);
+        try {
+            const branch = 'branch' in body ? partsImportBranchSchema.parse(body.branch) : undefined;
+            batch = bindPartsImportScope(batch, scope.data, branch);
+            if (branch) checkPartsImportBranch(batch, branch);
+        } catch (error) {
+            return adminAccountResponse({ message: error instanceof Error ? error.message : 'Некорректная партия.' }, 422);
+        }
+    }
+
     let unlock: (() => Promise<void>) | undefined;
     try {
         unlock = await acquireCatalogPublication(request.signal);
         if (!unlock) return adminAccountResponse({ message: 'Дождитесь завершения публикации каталога.' }, 409);
+        if (branchAction?.success) {
+            const { action, target, revision } = branchAction.data;
+            const base = await getPublishedCatalog();
+            const publishedModel = base?.models.some(model => model.verified && belongsToCatalogModel(model, target));
+            const snapshot = publishedModel && base ? await readCatalogSource(base.directory) : undefined;
+            if (publishedModel && !snapshot) {
+                return adminAccountResponse({ message: 'У текущей версии каталога отсутствует исходный JSON.' }, 409);
+            }
+
+            const { nodes, branchCount, itemCount, hasFillCapacities, revision: contents } = getCatalogSectionContents(snapshot ?? null, target);
+            const currentRevision = branchCount ? createHash('sha256').update(contents).digest('hex') : null;
+            if (action === 'branch-preview') {
+                return adminAccountResponse({ branchCount, itemCount, hasFillCapacities, revision: currentRevision });
+            }
+            if (!snapshot || !branchCount) return adminAccountResponse({ target, scope: 'local' });
+            if (revision !== currentRevision) {
+                return adminAccountResponse({ message: 'Содержимое ветки в общем каталоге изменилось. Проверьте его и подтвердите удаление снова.' }, 409);
+            }
+
+            await publishCatalogSnapshot(snapshot, { ...snapshot, catalogNodes: withoutCatalogSection(snapshot, nodes) });
+            return adminAccountResponse({ target, scope: 'published' });
+        }
+
         const release = await getSharedCatalog();
         let clearTarget: { brandSlug: string; modelSlug: string } | undefined;
         if ('action' in body && body.action === 'clear') {
@@ -147,7 +208,7 @@ export async function POST(request: Request) {
                 masterModels: state.masterModels,
                 catalogBranches: getCatalogBranches(state),
             },
-            batch: body.batch,
+            batch,
             section: body.section,
             fluidDecisions: 'fluidDecisions' in body ? body.fluidDecisions : undefined,
         })) as ImportReport;
@@ -162,6 +223,12 @@ export async function POST(request: Request) {
             if (!catalogPartPayload) throw new Error('В отчёте нет данных детали.');
             return { catalogPartPayload, oemCrossesToAdd };
         });
+        const alreadyPresent = report.rows.flatMap(({ row, part, placements }) => {
+            const branches = placements
+                .filter(placement => placement.action === 'existing' && placement.applicabilityToAdd?.length === 0)
+                .map(placement => placement.branch);
+            return branches.length ? [{ row, brand: part.brand, article: part.article, name: part.name, branches }] : [];
+        });
 
         const updated = applyCatalogPartsImport(
             state,
@@ -174,6 +241,7 @@ export async function POST(request: Request) {
 
         return adminAccountResponse({
             count: rows.length,
+            alreadyPresent,
             target: report.target,
             rows,
         });

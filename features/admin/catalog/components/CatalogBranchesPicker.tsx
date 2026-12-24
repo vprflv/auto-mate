@@ -5,13 +5,14 @@ import type { CatalogBranch } from '@/types';
 import type { CatalogSection } from '@/types/catalog/catalog';
 import { FLUID_CATALOG_CATEGORY, getCatalogSection } from '@/features/catalog/lib/catalogSections';
 import { storage } from '@/features/admin/lib/system-store/storage';
-import { catalogBranchKey, catalogBranchLabel, getCatalogAssemblyNames, getCatalogBranches } from '@/features/admin/lib/system-store/catalogBranches';
+import { catalogBranchKey, catalogBranchLabel, getCatalogAssemblyNames, getCatalogBranches, getModelCatalogBranches, type CatalogModelKey } from '@/features/admin/lib/system-store/catalogBranches';
 import { getCatalogBranchTitles, getCatalogCategoryKeys, getCatalogCategoryLabel, sortCatalogCategoryKeys } from '@/features/admin/lib/system-store/categoryLabels';
 import { createCatalogBranch } from '@/features/admin/lib/system-store/actions/createCatalogBranch';
 import { NodeEditorBlock } from '@/features/admin/catalog-inbox/components/part-moderation/NodeEditorBlock';
 
 interface Props {
     section: CatalogSection;
+    model?: CatalogModelKey | null;
     value: CatalogBranch[];
     onChange: (branches: CatalogBranch[]) => void;
     draft: CatalogBranch | null;
@@ -20,10 +21,10 @@ interface Props {
     validationMessage?: string;
 }
 
-export function CatalogBranchesPicker({ section, value, onChange, draft, setDraft, pendingBranch, validationMessage }: Props) {
+export function CatalogBranchesPicker({ section, model, value, onChange, draft, setDraft, pendingBranch, validationMessage }: Props) {
     const [state, setState] = useState(() => storage.getState());
     const { catalogCategoryLabels: labels, catalogCategoryOrder, hiddenCatalogCategories } = state;
-    const branches = getCatalogBranches(state);
+    const branches = [...getCatalogBranches(state), ...(model ? getModelCatalogBranches(state, model) : [])];
     const { category = '', title = '', assembly = '' } = draft ?? {};
     const [error, setError] = useState('');
 
@@ -47,7 +48,7 @@ export function CatalogBranchesPicker({ section, value, onChange, draft, setDraf
 
     function addBranch() {
         try {
-            const branch = createCatalogBranch(section, { category: draftCategory, assembly, title });
+            const branch = createCatalogBranch(section, { category: draftCategory, assembly, title }, model ?? undefined);
             if (!selected.has(catalogBranchKey(branch))) onChange([...value, branch]);
             setState(storage.getState());
             setDraft(null);
@@ -76,7 +77,7 @@ export function CatalogBranchesPicker({ section, value, onChange, draft, setDraf
                                     <label key={catalogBranchKey(branch)} className="flex items-center gap-2 text-sm">
                                         <input type="checkbox" checked={selected.has(catalogBranchKey(branch))}
                                             onChange={() => toggle(branch)} />
-                                        {catalogBranchLabel(branch)}
+                                        {catalogBranchLabel(branch) || getCatalogCategoryLabel(branch.category, labels)}
                                     </label>
                                 ))}
                         </div>

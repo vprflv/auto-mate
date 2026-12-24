@@ -59,7 +59,7 @@ export function CatalogPartBranchesForm({ node, part, onSaved }: {
 
     return (
         <form className="space-y-3" onSubmit={save}>
-            <CatalogBranchesPicker section={section} value={value} onChange={setValue}
+            <CatalogBranchesPicker section={section} model={node} value={value} onChange={setValue}
                 draft={selection.draft} setDraft={selection.setDraft} pendingBranch={selection.pendingBranch}
                 validationMessage={showValidation ? selection.validationMessage : undefined} />
             {newBranches.length > 0 && (

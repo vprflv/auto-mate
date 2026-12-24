@@ -40,7 +40,7 @@ export async function readCatalogSource(directory: string) {
 }
 
 type CatalogChanges = Pick<CatalogSnapshot,
-    'masterModels' | 'catalogNodes' | 'catalogBranches' | 'catalogCategoryLabels' | 'hiddenCatalogCategories'
+    'masterModels' | 'catalogNodes' | 'catalogBranches' | 'catalogCategoryLabels' | 'catalogCategoryOrder' | 'hiddenCatalogCategories'
 >;
 
 export async function publishCatalogSnapshot(snapshot: CatalogSnapshot, updated: CatalogChanges) {
@@ -55,6 +55,7 @@ export async function publishCatalogSnapshot(snapshot: CatalogSnapshot, updated:
             catalogBranches: getCatalogBranches(updated),
             hiddenCatalogCategories: updated.hiddenCatalogCategories,
             catalogCategoryLabels: updated.catalogCategoryLabels,
+            catalogCategoryOrder: updated.catalogCategoryOrder,
         }), 'utf8');
         await run(process.execPath, [
             join(process.cwd(), 'scripts', 'publish-catalog.cjs'), file, publishedCatalogRoot,

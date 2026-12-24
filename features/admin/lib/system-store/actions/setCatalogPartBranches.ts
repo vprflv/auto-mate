@@ -1,6 +1,6 @@
 import type { CatalogBranch } from '@/types';
 import { getCatalogSection } from '@/features/catalog/lib/catalogSections';
-import { catalogBranchKey, getCatalogPartPlacements, normalizeCatalogBranches } from '../catalogBranches';
+import { catalogBranchKey, catalogBranchPath, getCatalogPartPlacements, normalizeCatalogBranches } from '../catalogBranches';
 import { addCompatibleFluidFamily, fluidProductKey, getFluidAnalogFamily, withCatalogNodeItems } from '../fluidAnalogFamily';
 import { normalizeArticle } from '../normalizeArticle';
 import { storage } from '../storage';
@@ -45,6 +45,7 @@ export function setCatalogPartBranches(
 
         const destination: StoredCatalogNode = target ?? {
             ...branch,
+            path: catalogBranchPath(branch),
             id: `node_${crypto.randomUUID()}`,
             brandSlug: source.brandSlug,
             modelSlug: source.modelSlug,

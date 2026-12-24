@@ -281,7 +281,7 @@ export function PartModerationModal(props: Props) {
                                         <option value="fluids">Масла и жидкости</option>
                                     </select>
                                 </label>
-                                <CatalogBranchesPicker key={state.section} section={state.section}
+                                <CatalogBranchesPicker key={state.section} section={state.section} model={state.targetCar}
                                     value={state.checkedBranches} onChange={state.setBranches} draft={state.branchSelection.draft}
                                     setDraft={state.branchSelection.setDraft} pendingBranch={state.branchSelection.pendingBranch} />
 

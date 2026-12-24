@@ -28,8 +28,6 @@ export const partsImportPresets: readonly Preset[] = [
     ] },
 ];
 
-export const catalogImportBranchesQueryKey = ['admin-catalog-import-branches'] as const;
-
 export function buildPartsImportTemplate(
     model: StoredMasterModel,
     modificationIds: string[],
@@ -47,7 +45,7 @@ export function buildPartsImportTemplate(
         name: row.name,
         isOem: !fluids,
         oemCrosses: [] as string[],
-        ...(row.branch && { branches: [row.branch] }),
+        ...(row.branch && !branch && { branches: [row.branch] }),
         ...(fluids && {
             fluidAnalogDetached: true,
             fluidSpec: '',
@@ -66,7 +64,7 @@ export function buildPartsImportTemplate(
         target: {
             brandSlug: model.brandSlug,
             modelSlug: model.modelSlug,
-            branches: branch ? [branch] : [],
+            branches: branch?.path ? [{ category: branch.category, path: branch.path }] : branch ? [branch] : [],
             compatibleModifications: modificationIds,
             modificationDetails: model.modifications.filter(({ id }) => modificationIds.includes(id))
                 .map(({ id, name, attributes }) => ({ id, name, attributes: attributes ?? {} })),

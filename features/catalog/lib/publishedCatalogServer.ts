@@ -6,6 +6,7 @@ import { gunzip } from 'node:zlib';
 import type { CarCatalogPreference } from '@/types';
 import type { CatalogSection } from '@/types/catalog/catalog';
 import { publishedCatalogKey, type CatalogContent, type PublishedModel } from './publishedCatalogTypes';
+import { withPopulatedCatalogTree } from './withPopulatedCatalogTree';
 
 export const publishedCatalogRoot = resolve(process.env.AUTO_MATE_CATALOG_DIR || join(process.cwd(), 'data', 'catalog', 'published'));
 const archiveRoot = resolve(process.cwd(), 'data', 'catalog', 'archive');
@@ -106,6 +107,8 @@ export async function readPublishedCatalogSection(
                 !Array.isArray(data?.selected?.nodes) || !Array.isArray(data.selected.articles)) {
                 throw new Error('Invalid published catalog section');
             }
+            data.confirmed = withPopulatedCatalogTree(data.confirmed);
+            data.selected = withPopulatedCatalogTree(data.selected);
             if (raw.length <= sectionCacheByteLimit) {
                 release.sections.set(file, { data, size: raw.length });
                 release.sectionBytes += raw.length;

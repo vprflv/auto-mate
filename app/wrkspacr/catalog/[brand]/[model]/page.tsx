@@ -9,11 +9,13 @@ import { useModelCatalog } from '@/features/admin/catalog/hooks/useModelCatalog'
 import { AddModificationModal } from '@/features/admin/catalog/components/AddModificationModal';
 import { SavedCatalogModel } from '@/features/admin/catalog/components/SavedCatalogModel';
 import { ModelCatalogHeader } from '@/features/admin/catalog/components/ModelCatalogHeader';
-import { ModelCatalogNodes } from '@/features/admin/catalog/components/ModelCatalogNodes';
 import { ModelPartsCatalogList } from '@/features/admin/catalog/components/ModelPartsCatalogList';
 import { ModelModifications } from '@/features/admin/catalog/components/ModelModifications';
 import { AddCatalogPartModal } from '@/features/admin/catalog/components/AddCatalogPartModal';
 import { ClearModelPartsButton } from '@/features/admin/catalog/components/ClearModelPartsButton';
+import { PartsImportPreview } from '@/features/admin/catalog/components/PartsImportPreview';
+import { SyncCatalogButton } from '@/features/admin/catalog/components/SyncCatalogButton';
+import type { CatalogBranch } from '@/types';
 import { buildModelCatalogHref, buildModelModificationHref, type CatalogSearchParams } from '@/features/admin/catalog/lib/catalogFilters';
 import { CatalogSectionLinks } from '@/features/catalog/components/CatalogSectionLinks';
 
@@ -38,6 +40,8 @@ function ModelCatalogEditor({ brand, model, query }: { brand: string; model: str
     const router = useRouter();
     const [addDialog, setAddDialog] = useState<'part' | 'modification' | null>(null);
     const { loaded, masterModel, modelPath, section, modification, currentQuery } = catalog;
+    const importKey = JSON.stringify([modification?.id, section]);
+    const [importDialog, setImportDialog] = useState<{ key: string; branch?: CatalogBranch }>();
 
     if (!loaded) return <p role="status" className="py-12 text-center text-sm text-[var(--text-muted)]">Загрузка каталога…</p>;
     if (!masterModel) return <SavedCatalogModel brand={brand} model={model} section={section} />;
@@ -50,6 +54,7 @@ function ModelCatalogEditor({ brand, model, query }: { brand: string; model: str
 
     function openModification(id: string) {
         setAddDialog(null);
+        setImportDialog(undefined);
         router.push(buildModelModificationHref(modelPath, id, section));
     }
 
@@ -65,20 +70,18 @@ function ModelCatalogEditor({ brand, model, query }: { brand: string; model: str
                             Сменить модификацию
                         </Link>
                     </div>
+                    <SyncCatalogButton key={modification.id} model={masterModel} modification={modification} />
                     <CatalogSectionLinks
                         section={section}
                         partsHref={buildModelCatalogHref(modelPath, currentQuery, 'parts')}
                         fluidsHref={buildModelCatalogHref(modelPath, currentQuery, 'fluids')}
                     />
 
-                    {section === 'parts' && Object.keys(catalog.nodesByCategory).length > 0 ? (
-                        <ModelPartsCatalogList key={modelPath} nodesByCategory={catalog.nodesByCategory}
-                            modelPath={modelPath} currentQuery={currentQuery} />
-                    ) : (
-                        <ModelCatalogNodes section={section} nodesByCategory={catalog.nodesByCategory}
-                            visiblePartsCount={catalog.visiblePartsCount} hasActiveFilters matchingModCount={1}
-                            modelPath={modelPath} currentQuery={currentQuery} />
-                    )}
+                    <ModelPartsCatalogList key={section} model={masterModel} section={section} nodesByCategory={catalog.nodesByCategory}
+                        modelPath={modelPath} currentQuery={currentQuery} onImportBranch={branch => setImportDialog({ key: importKey, branch })} />
+
+                    {importDialog?.key === importKey && <PartsImportPreview key={importKey} section={section}
+                        selection={{ model: masterModel, modification }} branch={importDialog.branch} onClose={() => setImportDialog(undefined)} />}
 
                     <button type="button" aria-label={addPartLabel} title={addPartLabel} aria-haspopup="dialog"
                         onClick={() => setAddDialog('part')}

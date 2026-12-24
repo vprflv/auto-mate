@@ -16,7 +16,8 @@ import type {
 } from '@/types/catalog/catalog';
 
 import { formatTransmission } from '@/features/garage/add/lib/config/robotTransmission';
-import { catalogBranchKey, catalogSubcategoryKey } from '@/features/admin/lib/system-store/catalogBranches';
+import { catalogBranchAtPath, catalogBranchKey, catalogBranchPath } from '@/features/admin/lib/system-store/catalogBranches';
+import { withPopulatedCatalogTree } from './withPopulatedCatalogTree';
 import { catalogBranchAllowsModification } from './catalogBranchApplicability';
 import { normalizeArticle } from '@/features/admin/lib/system-store/normalizeArticle';
 import { getOemCrosses } from '@/features/admin/lib/system-store/oemCrosses';
@@ -143,7 +144,7 @@ export function buildOemCatalog(
     };
 
     if (!identity) return catalog;
-    if (publishedContent) return { ...catalog, ...publishedContent };
+    if (publishedContent) return { ...catalog, ...withPopulatedCatalogTree(publishedContent) };
 
     const models = new Map(
         state.masterModels
@@ -414,19 +415,12 @@ export function buildOemCatalog(
 
     const categoryMap = new Map<string, CatalogNode>();
     const nodeMap = new Map<string, CatalogNode>();
+    const layout = identity.modification.catalogLayout;
+    const labels = layout?.categoryLabels ?? state.catalogCategoryLabels;
 
     function getNodeId(node: StoredCatalogNode, hasArticles = true, fillCapacities?: CatalogNode['fillCapacities']): string {
         const isFluid = node.category === 'fluids';
         const prefix = isFluid ? 'fluids-master' : 'master-node';
-
-        const id = `${prefix}:${catalogBranchKey(node)}`;
-
-        const existing = nodeMap.get(id);
-        if (existing) {
-            if (hasArticles) existing.hasArticles = true;
-            if (fillCapacities !== undefined) existing.fillCapacities = fillCapacities;
-            return id;
-        }
 
         const categoryId = getOemCatalogCategoryId(node.category);
 
@@ -435,47 +429,46 @@ export function buildOemCatalog(
         if (!category) {
             category = {
                 id: categoryId,
-                name: getCatalogCategoryLabel(node.category, state.catalogCategoryLabels),
+                name: getCatalogCategoryLabel(node.category, labels),
                 children: [],
             };
 
             categoryMap.set(categoryId, category);
         }
 
+        const path = catalogBranchPath(node);
         let parent = category;
-        if (node.assembly?.trim()) {
-            const parentId = `${prefix}:${catalogSubcategoryKey(node)}`;
-            let subcategory = nodeMap.get(parentId);
-            if (!subcategory) {
-                subcategory = { id: parentId, parentId: categoryId, name: node.title };
-                nodeMap.set(parentId, subcategory);
-                (category.children ??= []).push(subcategory);
+        for (let index = 0; index < path.length; index++) {
+            const pathKey = catalogBranchKey(catalogBranchAtPath(node.category, path.slice(0, index + 1)));
+            const id = `${prefix}:${pathKey}`;
+            let child = nodeMap.get(id);
+            if (!child) {
+                child = { id, parentId: parent.id, name: path[index] };
+                nodeMap.set(id, child);
+                (parent.children ??= []).push(child);
             }
-            parent = subcategory;
+            parent = child;
         }
-
-        const child: CatalogNode = {
-            id,
-            parentId: parent.id,
-            name: node.assembly?.trim() || node.title,
-            hasArticles,
-            fillCapacities,
-        };
-
-        nodeMap.set(id, child);
-        (parent.children ??= []).push(child);
-
-        return id;
+        if (hasArticles || parent.hasArticles === undefined) parent.hasArticles = hasArticles;
+        if (fillCapacities !== undefined) parent.fillCapacities = fillCapacities;
+        return parent.id;
     }
 
-    if (params.section === 'fluids' && (confirmed || selected)) {
-        for (const node of state.catalogNodes) {
-            if (getCatalogSection(node.category) !== 'fluids' ||
-                node.brandSlug !== identity.model.brandSlug || node.modelSlug !== identity.model.modelSlug) continue;
-            if (!catalogBranchAllowsModification(node, identity.modification.id)) continue;
-            const options = getNodeFillOptions(node, identity.modification);
-            if (options.length) getNodeId(node, false, options);
-        }
+    // Build the tree in source order before placing articles, then prune empty branches.
+    const modelNodes = state.catalogNodes.filter(node =>
+        node.brandSlug === identity.model.brandSlug && node.modelSlug === identity.model.modelSlug &&
+        (!params.section || getCatalogSection(node.category) === params.section));
+    if (layout) {
+        const order = new Map(layout.branchOrder.map((key, index) => [key, index]));
+        modelNodes.sort((first, second) =>
+            (order.get(catalogBranchKey(first)) ?? Infinity) - (order.get(catalogBranchKey(second)) ?? Infinity));
+    }
+    for (const node of modelNodes) {
+        const section = getCatalogSection(node.category);
+        const options = section === 'fluids' && params.section === 'fluids' && (confirmed || selected) &&
+            catalogBranchAllowsModification(node, identity.modification.id)
+            ? getNodeFillOptions(node, identity.modification) : [];
+        getNodeId(node, false, options.length ? options : undefined);
     }
 
     function catalogNodeIds(group: PartGroup): string[] {
@@ -614,8 +607,8 @@ export function buildOemCatalog(
     ]));
     catalog.nodes = sortCatalogCategoryKeys(
         [...categoryByKey.keys()],
-        state.catalogCategoryOrder,
-        state.catalogCategoryLabels
+        layout?.categoryOrder ?? state.catalogCategoryOrder,
+        labels
     ).flatMap(key => {
         const node = categoryByKey.get(key);
         return node ? [node] : [];
@@ -647,5 +640,5 @@ export function buildOemCatalog(
         }));
     }
 
-    return catalog;
+    return withPopulatedCatalogTree(catalog);
 }

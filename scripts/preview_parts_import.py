@@ -42,6 +42,13 @@ def product_key(part):
 
 def branch_path(value):
     value = object_at(value, "Ветка")
+    if "path" in value:
+        category = required(value.get("category"), "category")
+        segments = [" ".join(required(item, "Раздел в path").split()) for item in array_at(value["path"], "path")]
+        path = {"category": category, "title": segments[0] if segments else category, "path": segments}
+        if len(segments) > 1:
+            path["assembly"] = segments[1]
+        return path
     path = {field: required(value.get(field), field) for field in ("category", "title")}
     if value.get("assembly") is not None:
         path["assembly"] = " ".join(required(value["assembly"], "assembly").split())
@@ -49,7 +56,12 @@ def branch_path(value):
 
 
 def branch_key(path):
-    return path["category"].strip(), path["title"].strip().lower(), " ".join((path.get("assembly") or "").lower().split())
+    segments = path.get("path")
+    if segments is None:
+        assembly = path.get("assembly")
+        segments = [path["title"], assembly] if assembly else [path["title"]]
+    return (path["category"].strip(), *(value.strip().lower() if index == 0 else " ".join(value.lower().split())
+                                       for index, value in enumerate(segments)))
 
 
 def section(path):
@@ -133,7 +145,7 @@ def read_target(batch, catalog, rows):
     nodes = array_at(catalog.get("catalogNodes"), "catalogNodes")
     model_nodes = [node for node in nodes if all(node.get(key) == value for key, value in identity.items())]
     paths = {}
-    for branch in array_at(catalog.get("catalogBranches", []), "catalogBranches") + nodes:
+    for branch in model_nodes + array_at(catalog.get("catalogBranches", []), "catalogBranches"):
         path = branch_path(branch)
         paths.setdefault(branch_key(path), path)
     defaults = resolve_branch_paths(target.get("branches", []), paths)
@@ -180,9 +192,11 @@ def read_target(batch, catalog, rows):
                 cleaned.append(position)
         if cleaned:
             installations[mod_id] = cleaned
-    new_branches = [path for key, path in branches.items() if key not in paths]
+    model_path_keys = {branch_key(node) for node in model_nodes}
+    model_categories = {node["category"] for node in model_nodes}
+    new_branches = [path for key, path in branches.items() if key not in model_path_keys]
     new_categories = list(dict.fromkeys(path["category"] for path in new_branches
-                                        if not any(existing["category"] == path["category"] for existing in paths.values())))
+                                        if path["category"] not in model_categories))
     return identity, row_branches, ids, installations, selected_nodes, nodes, new_branches, new_categories, target_modifications
 
 

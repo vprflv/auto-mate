@@ -50,7 +50,6 @@ export function useModelCatalog(brandSlug: string, modelSlug: string, query: Cat
         : undefined;
     const currentQuery = modification ? new URLSearchParams({ modificationId: modification.id }).toString() : '';
     const nodesByCategory: Record<string, StoredCatalogNode[]> = Object.create(null);
-    let visiblePartsCount = 0;
 
     if (modification) {
         const nodes = current?.catalogNodes.filter(node => getCatalogSection(node.category) === section) ?? [];
@@ -61,7 +60,6 @@ export function useModelCatalog(brandSlug: string, modelSlug: string, query: Cat
             const items = applicableNodes.has(node)
                 ? node.items.filter(part => matchesCatalogFilters(part, filters, matchingIds, modelParts))
                 : [];
-            visiblePartsCount += items.length;
             (nodesByCategory[node.category] ??= []).push({ ...node, items });
         }
     }
@@ -75,6 +73,5 @@ export function useModelCatalog(brandSlug: string, modelSlug: string, query: Cat
         needsNewSelection: requestedIds.length > 0 && !modification,
         currentQuery,
         nodesByCategory,
-        visiblePartsCount,
     };
 }

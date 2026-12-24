@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ChevronLeft, Wrench, Filter } from 'lucide-react';
 import { getCatalogCategoryLabel } from '@/features/admin/lib/system-store/categoryLabels';
+import { catalogBranchPath } from '@/features/admin/lib/system-store/catalogBranches';
 import { storage } from '@/features/admin/lib/system-store/storage';
 
 import type { StoredCatalogNode } from '@/features/admin/lib/system-store/types';
@@ -26,6 +27,8 @@ export function NodeCatalogHeader({
                                       modelHref,
                                       nodePath
                                   }: Props) {
+    const path = catalogBranchPath(node);
+    const category = getCatalogCategoryLabel(node.category, storage.getState().catalogCategoryLabels);
     return (
         <div className="space-y-4">
             <Link
@@ -44,13 +47,12 @@ export function NodeCatalogHeader({
                         </div>
 
                         <h1 className="break-words text-2xl font-bold text-[var(--text)]">
-                            {node.assembly || node.title}
+                            {path.at(-1) ?? category}
                         </h1>
                     </div>
 
                     <p className="text-sm uppercase tracking-wider text-[var(--text-muted)]">
-                        {getCatalogCategoryLabel(node.category, storage.getState().catalogCategoryLabels)}
-                        {node.assembly && ` → ${node.title}`}
+                        {[category, ...path.slice(0, -1)].join(' → ')}
                     </p>
                 </div>
 

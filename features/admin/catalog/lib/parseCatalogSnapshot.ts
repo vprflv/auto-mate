@@ -17,6 +17,11 @@ const modificationSchema = z.object({
     name: z.string(),
     registeredCount: count,
     attributes: z.record(z.string(), z.string()),
+    catalogLayout: z.object({
+        categoryOrder: z.array(id),
+        categoryLabels: z.record(z.string(), z.string()),
+        branchOrder: z.array(id),
+    }).optional(),
     vinExceptions: z.array(z.string().transform(normalizeVin).refine(isValidVin)).optional(),
     frameRules: z.array(storedFrameRuleSchema).optional(),
     vinRules: z.array(z.object({
@@ -72,6 +77,7 @@ const nodeSchema = z.object({
     title: z.string(),
     category: z.string(),
     assembly: id.optional(),
+    path: z.array(id).optional(),
     allowedModificationIds: z.array(id).optional(),
     compatibleModifications: z.array(id),
     items: z.array(partSchema),
@@ -111,7 +117,10 @@ export function parseCatalogSnapshot(text: string) {
     } catch {
         throw new Error('Не удалось прочитать JSON. Проверьте файл выгрузки.');
     }
+    return validateCatalogSnapshot(data);
+}
 
+export function validateCatalogSnapshot(data: unknown) {
     const parsed = snapshotSchema.safeParse(data);
 
     if (!parsed.success) {

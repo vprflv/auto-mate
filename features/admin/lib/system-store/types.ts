@@ -155,6 +155,7 @@ export interface CatalogModification {
     name: string;
     registeredCount: number;
     fluidFillCapacities?: FluidFillCapacities;
+    catalogLayout?: { categoryOrder: string[]; categoryLabels: Record<string, string>; branchOrder: string[] };
     vinRules?: CatalogVinRule[];
     vinExceptions?: string[];
     frameRules?: (CatalogFrameRule | string)[];
@@ -208,6 +209,7 @@ export interface StoredCatalogNode {
     title: string;
     category: 'service' | 'brakes' | 'suspension' | 'ignition' | 'fluids' | string;
     assembly?: string;
+    path?: string[];
     compatibleModifications: string[]; // Массив ID модификаций (['mod_cf4_sir']) или ['all']
     items: StoredPartItem[];
     fluidCategory?: FluidCategory | null;
