@@ -6,6 +6,7 @@ import LoadingScreen from '@/components/layout/LoadingScreen';
 import ServiceFormHeader from './ServiceFormHeader';
 import ServiceMainFields from './ServiceMainFields';
 import ServicePartsSection from './ServicePartsSection';
+import ServicePreparationPicker from './ServicePreparationPicker';
 
 import { useAddService } from '@/features/garage/add/hooks/useAddService';
 
@@ -14,10 +15,12 @@ import styles from './AddService.module.css';
 
 type Props = {
     carId: string;
+    openPreparation?: boolean;
 };
 
 export default function AddServiceForm({
                                            carId,
+                                           openPreparation = false,
                                        }: Props) {
     const {
         car,
@@ -35,6 +38,8 @@ export default function AddServiceForm({
         setCost,
         parts,
         addPart,
+        availablePreparation,
+        addPreparedItems,
         updatePart,
         removePart,
         submit,
@@ -99,6 +104,10 @@ export default function AddServiceForm({
                         serviceDate={date}
                         parts={parts}
                         onAdd={addPart}
+                        preparationPicker={
+                            <ServicePreparationPicker items={availablePreparation} onAdd={addPreparedItems}
+                                disabled={saving} initiallyOpen={openPreparation} />
+                        }
                         onChange={updatePart}
                         onRemove={removePart}
                     />

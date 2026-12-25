@@ -11,7 +11,9 @@ import type {
     Car,
     ServiceRecord,
     ServicePart,
+    ServicePreparationItem,
 } from '@/types';
+import { consumeServicePreparation, preparationPartForm } from '@/features/garage/lib/servicePreparation';
 
 import {
     createEmptyPart,
@@ -70,7 +72,27 @@ export function useAddService(carId: string) {
         setCar(found);
         if (found?.currentMileage !== undefined) setMileage(String(found.currentMileage));
         setLoading(false);
+
+        const refreshCar = () => setCar(getGarageCars().find(item => item.id === carId) ?? null);
+        window.addEventListener('garage-updated', refreshCar);
+        window.addEventListener('storage', refreshCar);
+        return () => {
+            window.removeEventListener('garage-updated', refreshCar);
+            window.removeEventListener('storage', refreshCar);
+        };
     }, [carId]);
+
+    const importedIds = new Set(parts.map(part => part.preparationItemId));
+    const availablePreparation = (car?.servicePreparation ?? []).filter(item => !importedIds.has(item.id));
+
+    const addPreparedItems = (items: readonly ServicePreparationItem[]) => {
+        const prepared = items.map(preparationPartForm);
+        for (const part of prepared) manuallyNamedPartIds.current.add(part.id);
+        setParts(previous => {
+            const alreadyImported = new Set(previous.map(part => part.preparationItemId));
+            return [...previous, ...prepared.filter(part => !alreadyImported.has(part.preparationItemId))];
+        });
+    };
 
     const addPart = () => {
         const part = createEmptyPart();
@@ -251,11 +273,13 @@ export function useAddService(carId: string) {
         try {
             const updatedCar = syncServicePartsToCar(carId, serviceParts);
             if (!updatedCar) throw new Error('Не удалось обновить автомобиль.');
-            finalCar = parsedMileage === undefined ? updatedCar : {
+            const withMileage = parsedMileage === undefined ? updatedCar : {
                 ...updatedCar, currentMileage: parsedMileage, updatedAt: new Date().toISOString(),
             };
-            if (finalCar !== updatedCar) saveGarageCars(getGarageCars().map(item => item.id === carId ? finalCar : item));
+            const usedIds = new Set(parts.flatMap(part => part.preparationItemId ? [part.preparationItemId] : []));
+            finalCar = consumeServicePreparation(withMileage, usedIds);
             saveServiceRecords([...getServiceRecords(), newRecord]);
+            if (finalCar !== updatedCar) saveGarageCars(getGarageCars().map(item => item.id === carId ? finalCar : item));
             await flushGarageChanges();
         } catch {
             setSaving(false);
@@ -476,6 +500,8 @@ export function useAddService(carId: string) {
 
         parts,
         addPart,
+        availablePreparation,
+        addPreparedItems,
         updatePart,
         removePart,
 

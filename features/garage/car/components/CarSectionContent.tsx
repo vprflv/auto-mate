@@ -79,6 +79,7 @@ export default function CarSectionContent({
             <CarPersonalCatalog
                 key={car.id}
                 carId={car.id}
+                preparation={car.servicePreparation ?? []}
                 parts={search => (
                     <CarPartsCard
                         carId={car.id}

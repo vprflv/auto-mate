@@ -1,12 +1,9 @@
-'use client';
+import AddServiceForm from '@/features/garage/add/components/AddServiceForm';
 
-import { useParams } from 'next/navigation';
-import AddServiceForm from "@/features/garage/add/components/AddServiceForm";
-
-
-export default function AddServicePage() {
-    const params = useParams();
-    const carId = params.id as string;
-
-    return <AddServiceForm carId={carId} />;
+export default async function AddServicePage({ params, searchParams }: {
+    params: Promise<{ id: string }>;
+    searchParams: Promise<{ preparation?: string | string[] }>;
+}) {
+    const [{ id }, { preparation }] = await Promise.all([params, searchParams]);
+    return <AddServiceForm carId={id} openPreparation={preparation === '1'} />;
 }

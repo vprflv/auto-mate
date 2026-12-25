@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Car, ServiceRecord } from '@/types';
 import { useVehicleCatalog } from '@/features/catalog/hooks/useVehicleCatalog';
 import { collectServiceArticles } from '../lib/serviceArticleMatches';
@@ -27,6 +27,7 @@ type Props = {
     carId: string;
     serviceDate: string;
     excludedRecordId?: string;
+    preparationPicker?: ReactNode;
     parts: PartForm[];
     onAdd: () => void;
     onChange: (
@@ -41,6 +42,7 @@ export default function ServicePartsSection({
                                                 carId,
     serviceDate,
     excludedRecordId,
+    preparationPicker,
     parts,
     onAdd,
     onChange,
@@ -140,6 +142,8 @@ export default function ServicePartsSection({
                     + Добавить
                 </button>
             </div>
+
+            {preparationPicker}
 
             {parts.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-[var(--border)]/30 bg-[var(--bg-elevated)]/30 px-5 py-8 text-center">

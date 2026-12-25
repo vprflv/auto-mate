@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { Package, Trash2 } from 'lucide-react';
 
 import type { CarFluidItem } from '@/types/oil';
+import { PrepareForServiceButton } from '@/features/garage/components/ServicePreparation';
 
 type Props = {
     item: CarFluidItem;
@@ -72,6 +73,10 @@ export default function FluidCard({
                     )}
                 </div>
             </button>
+
+            <div className="mx-4 flex gap-2 border-t border-[var(--border)] py-3">
+                <PrepareForServiceButton source={{ itemType: 'fluid', item }} />
+            </div>
 
             {onDelete && (
                 <button

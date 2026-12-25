@@ -4,10 +4,13 @@ import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { replaceGarageQuery } from '@/features/garage/lib/replaceGarageQuery';
 import type { ReactNode } from 'react';
+import type { ServicePreparationItem } from '@/types';
+import { ServicePreparationList, ServicePreparationProvider } from '@/features/garage/components/ServicePreparation';
 
 import Link from 'next/link';
 import {
     ArrowUpRight,
+    ClipboardList,
     Component,
     Droplets,
     Search,
@@ -15,10 +18,11 @@ import {
     X,
 } from 'lucide-react';
 
-type CatalogTab = 'parts' | 'fluids';
+type CatalogTab = 'parts' | 'fluids' | 'preparation';
 
 type Props = {
     carId: string;
+    preparation: ServicePreparationItem[];
     parts: (search: string) => ReactNode;
     fluids: (search: string) => ReactNode;
 };
@@ -34,6 +38,11 @@ const TABS = [
         label: 'Масла и жидкости',
         icon: Droplets,
     },
+    {
+        id: 'preparation',
+        label: 'Подготовка к ТО',
+        icon: ClipboardList,
+    },
 ] satisfies {
     id: CatalogTab;
     label: string;
@@ -42,10 +51,12 @@ const TABS = [
 
 export default function CarPersonalCatalog({
                                                carId,
+                                               preparation,
                                                parts,
                                                fluids,
                                            }: Props) {
-    const tab: CatalogTab = useSearchParams().get('catalogTab') === 'fluids' ? 'fluids' : 'parts';
+    const requestedTab = useSearchParams().get('catalogTab');
+    const tab: CatalogTab = requestedTab === 'fluids' || requestedTab === 'preparation' ? requestedTab : 'parts';
     const [query, setQuery] = useState('');
     const search = query.trim();
     const searchLabel = tab === 'parts' ? 'Поиск по названию, бренду или артикулу' : 'Поиск по названию, бренду или спецификации';
@@ -77,7 +88,7 @@ export default function CarPersonalCatalog({
                             key={item.id}
                             type="button"
                             aria-pressed={active}
-                            onClick={() => replaceGarageQuery({ catalogTab: item.id === 'fluids' ? 'fluids' : null })}
+                            onClick={() => replaceGarageQuery({ catalogTab: item.id === 'parts' ? null : item.id })}
                             className={[
                                 'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors',
                                 active
@@ -91,12 +102,13 @@ export default function CarPersonalCatalog({
                             />
 
                             {item.label}
+                            {item.id === 'preparation' && preparation.length > 0 && ` · ${preparation.length}`}
                         </button>
                     );
                 })}
             </div>
 
-            <div className="relative max-w-xl" role="search">
+            {tab !== 'preparation' && <div className="relative max-w-xl" role="search">
                 <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
                 <input
                     type="search"
@@ -116,13 +128,13 @@ export default function CarPersonalCatalog({
                         <X size={16} aria-hidden="true" />
                     </button>
                 )}
-            </div>
+            </div>}
 
-            <div>
-                {tab === 'parts' ? parts(search) : fluids(search)}
-            </div>
+            <ServicePreparationProvider carId={carId} items={preparation}>
+                {tab === 'preparation' ? <ServicePreparationList carId={carId} /> : tab === 'parts' ? parts(search) : fluids(search)}
+            </ServicePreparationProvider>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-5">
+            {tab !== 'preparation' && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-5">
                 <p className="text-sm text-[var(--text-muted)]">
                     {tab === 'fluids' ? 'Нужно масло или жидкость?' : 'Нужна деталь, которой здесь ещё нет?'}
                 </p>
@@ -143,7 +155,7 @@ export default function CarPersonalCatalog({
                         aria-hidden="true"
                     />
                 </Link>
-            </div>
+            </div>}
         </section>
     );
 }

@@ -66,6 +66,7 @@ export type Car = CarCatalogSelection & {
     facelift?: string;
     engine?: string;
     partsCatalog?: CarParts;
+    servicePreparation?: ServicePreparationItem[];
     displacementL?: string;
     cylinders?: string;
     fuel?: string;
@@ -175,6 +176,10 @@ export type ServicePart = PartInstallation & {
 //     powerSteeringFluid?: FluidItem;
 //     other?: FluidItem[];
 // };
+
+export type ServicePreparationItem = Omit<ServicePart, 'fillCapacity'> & {
+    catalogItemId: string;
+};
 
 export type CarPartItem = PartInstallation & {
     id: string;

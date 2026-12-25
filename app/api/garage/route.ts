@@ -20,10 +20,25 @@ const mileage = z.number().int().min(0).max(2147483647).optional();
 const timestamp = z.iso.datetime({ offset: true });
 const namedItem = z.looseObject({ id, name: word });
 const partAssembly = z.object({ category: z.string().min(1), subcategory: z.string().min(1), name: z.string().trim().min(1) });
+const preparedItem = namedItem.extend({
+    catalogItemId: id,
+    itemType: z.enum(['part', 'fluid']),
+    quantity: z.number().finite().positive(),
+    brand: z.string().max(300).optional(),
+    oemNumber: z.string().max(300).optional(),
+    axle: z.enum(['front', 'rear', 'both']).optional(),
+    side: z.enum(['left', 'right', 'both']).optional(),
+    partCategory: word.optional(),
+    subcategory: word.optional(),
+    fluidCategory: word.optional(),
+    spec: z.string().max(300).optional(),
+    volume: z.string().max(300).optional(),
+});
 const car = z.looseObject({ id, make: word, model: word, year: z.number().int().min(0).max(3000),
     vin: z.string().max(100), frameNumber: z.string().max(100).optional(), nickname: z.string().optional(),
     notes: z.string().optional(), currentMileage: mileage, addedAt: timestamp, updatedAt: timestamp.optional(),
     partsCatalog: z.object({ items: z.array(namedItem), assemblies: z.array(partAssembly).optional() }).optional(), fluids: z.object({ items: z.array(namedItem) }).optional(),
+    servicePreparation: z.array(preparedItem).optional(),
 });
 const record = z.looseObject({ id, carId: id, date: z.iso.date(), title: word, description: z.string().optional(), mileage,
     cost: z.number().min(-9999999999).max(9999999999).optional(), createdAt: timestamp,

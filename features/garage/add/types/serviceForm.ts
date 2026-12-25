@@ -4,6 +4,7 @@ import {PartAxle, PartSide} from "@/types/partInstallation";
 
 export type PartForm = {
     id: string;
+    preparationItemId?: string;
     axle: PartAxle | '';
     side: PartSide | '';
     oemNumber: string;
