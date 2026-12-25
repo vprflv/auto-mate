@@ -22,6 +22,11 @@ function createAuth(databaseUrl: string, baseURL: string, secret: string) {
         baseURL,
         secret,
         database: prismaAdapter(db, { provider: 'postgresql', transaction: true }),
+        user: {
+            additionalFields: {
+                accountNumber: { type: 'number', required: false, input: false },
+            },
+        },
         databaseHooks: {
             session: {
                 create: {

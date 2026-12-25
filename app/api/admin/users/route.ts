@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Prisma } from '@/generated/prisma/client';
 import { adminAccountCars, getAdminCatalogModels, summarizeAdminAccountCar } from '@/features/admin/lib/adminAccountCars';
 import { adminAccountResponse, requireAccountAdministrator } from '@/features/admin/lib/adminAccountAccess';
 
@@ -18,9 +19,12 @@ export async function GET(request: Request) {
         if (!query.success) return adminAccountResponse({ message: 'Проверьте параметры поиска.' }, 400);
         const { search, page } = query.data;
         const contains = { contains: search, mode: 'insensitive' as const };
+        const accountNumber = /^\d+$/.test(search) ? Number(search) : 0;
+        const matches: Prisma.UserWhereInput[] = [{ name: contains }, { id: search }];
+        if (accountNumber > 0 && accountNumber <= 2_147_483_647) matches.push({ accountNumber });
         const rows = await access.db.user.findMany({
-            where: search ? { OR: [{ name: contains }, { email: contains }, { id: search }] } : undefined,
-            select: { id: true, name: true, email: true, createdAt: true, blockedAt: true, cars: adminAccountCars },
+            where: search ? { OR: matches } : undefined,
+            select: { id: true, accountNumber: true, name: true, createdAt: true, blockedAt: true, cars: adminAccountCars },
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             skip: (page - 1) * pageSize,
             take: pageSize + 1,

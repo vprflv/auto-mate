@@ -18,7 +18,7 @@ export default async function AdminCarPage({ params }: { params: Promise<{ id: s
     const row = await access.db.car.findUnique({
         where: { id },
         select: { ...adminAccountCarSelect, currentMileage: true,
-            user: { select: { id: true, name: true, email: true } }, _count: { select: { serviceRecords: true } } },
+            user: { select: { id: true, accountNumber: true, name: true } }, _count: { select: { serviceRecords: true } } },
     });
     if (!row) notFound();
 
@@ -43,7 +43,7 @@ export default async function AdminCarPage({ params }: { params: Promise<{ id: s
             <header>
                 <h1 className="break-words text-2xl font-bold">{car.make} {car.model}, {car.year} г.</h1>
                 {car.nickname && <p className="break-words text-[var(--text-muted)]">{car.nickname}</p>}
-                <p className="mt-1 break-words text-sm text-[var(--text-muted)]">{row.user.name} · {row.user.email}</p>
+                <p className="mt-1 break-words text-sm text-[var(--text-muted)]">{row.user.name} · ID {row.user.accountNumber}</p>
                 <p className="text-sm text-[var(--text-muted)]">Добавлен <time dateTime={car.addedAt}>{formatAdminAccountDate(car.addedAt)}</time></p>
             </header>
             <section className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">

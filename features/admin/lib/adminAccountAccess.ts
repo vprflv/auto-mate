@@ -17,8 +17,8 @@ export async function getAdministratorAccess(headers: Headers) {
     if (!admins.includes(session.user.id)) {
         return { status: 403, message: 'Для доступа нужны права администратора.' } as const;
     }
-    const { id, name, email } = session.user;
-    return { status: 200, actorId: id, profile: { id, name, email }, db: getDatabase(connection) } as const;
+    const { id, name, accountNumber } = session.user;
+    return { status: 200, actorId: id, profile: { id, name, accountNumber }, db: getDatabase(connection) } as const;
 }
 
 export async function requireAccountAdministrator(request: Request) {

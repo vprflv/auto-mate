@@ -20,7 +20,7 @@ export async function GET(request: Request, { params }: Context) {
         const user = await access.db.user.findUnique({
             where: { id },
             select: {
-                id: true, name: true, email: true, createdAt: true, blockedAt: true,
+                id: true, accountNumber: true, name: true, createdAt: true, blockedAt: true,
                 cars: adminAccountCars,
                 _count: { select: { sessions: { where: { expiresAt: { gt: new Date() } } } } },
             },

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { toast } from 'sonner';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { brand } from '@/features/lib/brand';
 import ThemeToggle from '@/components/layout/ThemeToggle'; // Импортируем наш тоггл тем
@@ -18,7 +19,9 @@ const nav = [
     export default function AppHeader() {
         const pathname = usePathname();
         const { user, loading, signOut } = useAuth();
-        const [open, setOpen] = useState(false);
+        const [openPath, setOpenPath] = useState<string | null>(null);
+        const open = openPath === pathname;
+        if (openPath !== null && !open) setOpenPath(null);
         const menuRef = useRef<HTMLDivElement | null>(null);
         const measureHeader = useCallback((header: HTMLElement | null) => {
             if (!header) return;
@@ -38,7 +41,7 @@ const nav = [
             };
         }, []);
 
-    const initials = (user?.name || user?.email || 'A')
+    const initials = (user?.name || 'A')
         .trim()
         .charAt(0)
         .toUpperCase();
@@ -60,10 +63,6 @@ const nav = [
         return pathname === href || pathname.startsWith(`${href}/`);
     };
 
-    useEffect(() => {
-        setOpen(false);
-    }, [pathname]);
-
         useEffect(() => {
             const onClickOutside = (e: MouseEvent) => {
                 /*
@@ -73,7 +72,7 @@ const nav = [
                 const target = e.target as Node;
 
                 if (target && menuRef.current && !menuRef.current.contains(target)) {
-                    setOpen(false);
+                    setOpenPath(null);
                 }
             };
 
@@ -158,10 +157,10 @@ const nav = [
 
                         <button
                             type="button"
-                            onClick={() => setOpen((v) => !v)}
+                            onClick={() => setOpenPath(open ? null : pathname)}
                             /* Круглая аватарка использует токен главного акцента активной темы */
                             className="w-9 h-9 rounded-full bg-[var(--btn-primary)] text-[var(--btn-primary-text)] font-bold flex items-center justify-center hover:opacity-90 transition-all duration-200 cursor-pointer active:scale-95"
-                            title={user.name || user.email}
+                            title={user.name || 'Аккаунт'}
                             aria-expanded={open}
                         >
                             {initials}
@@ -169,14 +168,25 @@ const nav = [
 
                         {/* Выпадающее меню дропдауна */}
                         {open && (
-                            <div className="absolute right-0 top-full mt-3 w-56 rounded-2xl border border-[var(--border)]/30 bg-[var(--card)] shadow-xl overflow-hidden transition-all duration-200">
+                            <div className="absolute right-0 top-full z-10 mt-3 w-56 rounded-2xl border border-[var(--border)]/30 bg-[var(--card)] shadow-xl overflow-hidden transition-all duration-200">
                                 <div className="px-4 py-3 border-b border-[var(--border)]/20 bg-[var(--bg-elevated)]/40">
                                     <p className="text-sm font-bold text-[var(--text)] truncate">
                                         {user.name || 'Аккаунт'}
                                     </p>
-                                    <p className="text-xs text-[var(--text-dim)] truncate mt-0.5">
-                                        {user.email}
-                                    </p>
+                                    {typeof user.accountNumber === 'number' && (
+                                        <button type="button" className="mt-0.5 text-xs text-[var(--link)] hover:underline"
+                                            aria-label={`Скопировать номер аккаунта ${user.accountNumber}`}
+                                            onClick={async () => {
+                                                try {
+                                                    await navigator.clipboard.writeText(String(user.accountNumber));
+                                                    toast.success('Номер аккаунта скопирован');
+                                                } catch {
+                                                    toast.error('Не удалось скопировать номер аккаунта');
+                                                }
+                                            }}>
+                                            ID {user.accountNumber}
+                                        </button>
+                                    )}
                                 </div>
 
                                 <nav className="p-2 space-y-0.5 bg-transparent">
@@ -200,7 +210,7 @@ const nav = [
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            setOpen(false);
+                                            setOpenPath(null);
                                             signOut();
                                         }}
                                         /* ИСПРАВЛЕНО 4: Кнопка выхода аккуратно подсвечивается мягким красным */

@@ -26,7 +26,7 @@ export default function AdminUsersPage() {
             <h1 className="text-2xl font-bold">Пользователи</h1>
             <label className="block max-w-lg">
                 <span className="sr-only">Поиск пользователей</span>
-                <input type="search" value={search} maxLength={200} placeholder="Имя, email или ID"
+                <input type="search" value={search} maxLength={200} placeholder="Имя или ID"
                     onChange={event => { setSearch(event.target.value); setPage(1); }}
                     className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-sm" />
             </label>
@@ -40,7 +40,7 @@ export default function AdminUsersPage() {
                                         <div className="flex flex-wrap items-start justify-between gap-3">
                                             <Link href={'/wrkspacr/users/' + encodeURIComponent(account.id)} className="min-w-0 hover:underline">
                                                 <span className="block font-medium">{account.name}</span>
-                                                <span className="block break-all text-sm text-[var(--text-muted)]">{account.email}</span>
+                                                <span className="block text-sm text-[var(--text-muted)]">ID {account.accountNumber}</span>
                                             </Link>
                                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--text-muted)]">
                                                 <span>Регистрация · <time dateTime={account.createdAt}>{formatAdminAccountDate(account.createdAt)}</time></span>

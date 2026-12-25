@@ -43,10 +43,10 @@ function AccountActions({ account, viewerId }: { account: AccountProfile; viewer
         },
         onError(error) { toast.error(error.message); },
     });
-    async function copy(value: string) {
+    async function copyId() {
         try {
-            await navigator.clipboard.writeText(value);
-            toast.success('Скопировано');
+            await navigator.clipboard.writeText(String(account.accountNumber));
+            toast.success('ID скопирован');
         } catch {
             toast.error('Не удалось скопировать');
         }
@@ -61,8 +61,7 @@ function AccountActions({ account, viewerId }: { account: AccountProfile; viewer
             <h2 className="font-semibold">Действия с аккаунтом</h2>
             <div className="flex flex-wrap gap-2">
                 <button type="button" className={button} disabled={change.isPending} onClick={() => setName(account.name)}>Изменить имя</button>
-                <button type="button" className={button} onClick={() => void copy(account.email)}>Скопировать email</button>
-                <button type="button" className={button} onClick={() => void copy(account.id)}>Скопировать ID</button>
+                <button type="button" className={button} onClick={() => void copyId()}>Скопировать ID</button>
                 {!account.isCurrentAccount && (account.blockedAt
                     ? <button type="button" className={button} disabled={change.isPending}
                         onClick={() => change.mutate({ action: 'unblock' })}>Разблокировать</button>
@@ -119,7 +118,7 @@ export default function AdminUserDetailPage() {
                         : account && <>
                             <section className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
                                 <h1 className="break-words text-2xl font-bold">{account.name}</h1>
-                                <p className="break-all text-sm text-[var(--text-muted)]">{account.email}</p>
+                                <p className="text-sm text-[var(--text-muted)]">ID {account.accountNumber}</p>
                                 <p className="text-sm text-[var(--text-muted)]">Регистрация · <time dateTime={account.createdAt}>{formatAdminAccountDate(account.createdAt)}</time></p>
                                 {account.blockedAt ? <p className="text-sm text-[var(--danger)]">Заблокирован · <time dateTime={account.blockedAt}>{formatAdminAccountDate(account.blockedAt)}</time></p>
                                     : <p className="text-sm text-[var(--text-muted)]">Активен</p>}

@@ -1,12 +1,16 @@
 'use client';
 
 import { createAuthClient } from 'better-auth/react';
+import { inferAdditionalFields } from 'better-auth/client/plugins';
 import { toast } from 'sonner';
+import type { getAuth } from '../lib/authServer';
 import { minPasswordLength, predictablePasswordMessage, requiredPasswordSymbolMessage } from '../lib/passwordPolicy';
 
-const authClient = createAuthClient();
+const authClient = createAuthClient({
+    plugins: [inferAdditionalFields<NonNullable<ReturnType<typeof getAuth>>>()],
+});
 
-type AuthUser = { id: string; name: string; email: string };
+type AuthUser = { id: string; name: string; email: string; accountNumber?: number | null };
 type AuthResult = { user: AuthUser; error?: undefined } | { user?: undefined; error: string };
 
 const authErrors: Record<string, string> = {

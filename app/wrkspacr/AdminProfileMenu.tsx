@@ -6,13 +6,13 @@ import { CarFront, ChevronDown, LogOut, UserRound } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { signOut } from '@/features/auth/hooks/useAuth';
 
-export type AdminProfile = { id: string; name: string; email: string };
+export type AdminProfile = { id: string; name: string; accountNumber?: number | null };
 
 const itemClass = 'flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm outline-none data-[highlighted]:bg-[var(--bg-elevated)] data-[disabled]:opacity-50';
 
 export default function AdminProfileMenu({ user }: { user: AdminProfile }) {
     const [signingOut, setSigningOut] = useState(false);
-    const name = user.name.trim() || user.email;
+    const name = user.name.trim() || 'Администратор';
     const initial = Array.from(name)[0]?.toUpperCase() ?? 'A';
 
     async function leaveAdmin() {
@@ -41,7 +41,9 @@ export default function AdminProfileMenu({ user }: { user: AdminProfile }) {
                     className="z-50 w-64 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xl">
                     <DropdownMenu.Label className="space-y-0.5 px-4 py-3">
                         <div className="break-words text-sm font-semibold text-[var(--text)]">{name}</div>
-                        <div className="break-all text-xs text-[var(--text-muted)]">{user.email}</div>
+                        {typeof user.accountNumber === 'number' && (
+                            <div className="text-xs text-[var(--text-muted)]">ID {user.accountNumber}</div>
+                        )}
                         <div className="pt-1 text-xs text-[var(--text-muted)]">Администратор</div>
                     </DropdownMenu.Label>
                     <DropdownMenu.Separator className="h-px bg-[var(--border)]" />

@@ -1,7 +1,7 @@
 export type AdminAccount = {
     id: string;
+    accountNumber: number;
     name: string;
-    email: string;
     createdAt: string;
     blockedAt: string | null;
     cars: AdminAccountCar[];

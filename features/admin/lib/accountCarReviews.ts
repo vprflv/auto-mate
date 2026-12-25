@@ -11,7 +11,7 @@ import { accountCarReviewFieldKeys, getAccountCarReviewFields, getAccountCarRevi
 export const accountCarReviewSelect = {
     ...garageCatalogCarSelect,
     catalogReviewRequestedAt: true,
-    user: { select: { id: true, email: true, garageRevision: true } },
+    user: { select: { id: true, accountNumber: true, garageRevision: true } },
 } satisfies Prisma.CarSelect;
 
 type ReviewRow = Prisma.CarGetPayload<{ select: typeof accountCarReviewSelect }>;
@@ -67,16 +67,17 @@ export function describeAccountCarReview(row: ReviewRow, requestedAt: Date, mode
         changes.push({ field: 'catalogModification', before: modificationLabel(previousModification), after: modificationLabel(currentModification ?? undefined) });
     }
 
+    const owner = `ID ${row.user.accountNumber}`;
     return {
         id: row.id,
         version: accountCarReviewVersion(car, requestedAt, catalogDraft),
         title: [row.make, row.model].join(' '),
         year: row.year,
-        owner: row.user.email,
+        owner,
         fields,
         changes: Object.keys(previous).length ? changes : null,
         proposedModificationId: catalogDraft?.modificationId ?? car.catalogProposedModificationId,
-        ticket: { ...ticket, submittedBy: row.user.email, proposedModificationId: catalogDraft?.modificationId },
+        ticket: { ...ticket, submittedBy: owner, proposedModificationId: catalogDraft?.modificationId },
         openCatalog: open ? { label: label(open), differences: getCatalogChoiceDifferences(car, open, models) } : undefined,
         options: options.filter(option => !open || option.model !== open.model || option.modification !== open.modification).map(option => {
             const { conflicts, yearConflicts } = checkCarReviewModification(ticket, option.modification);
