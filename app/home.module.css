@@ -140,12 +140,46 @@
 }
 
 @media (max-width: 640px) {
-    :global(html[data-theme='light']) .main,
+    .darkBackdrop {
+        /* Base the image scale on viewport width so browser controls can't resize it. */
+        bottom: auto;
+        height: clamp(640px, 210vw, 960px);
+    }
+
+    .darkBackdropImage {
+        background-size: auto 100%;
+    }
+
+    .main {
+        --home-inline-padding: 24px;
+        padding-inline: var(--home-inline-padding);
+    }
+
+    .swipeHint {
+        display: flex;
+    }
+
+    .carGrid {
+        margin-inline: calc(-1 * var(--home-inline-padding));
+        grid-template-columns: none;
+        grid-auto-columns: 100%;
+        grid-auto-flow: column;
+        column-gap: 0;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+    }
+
+    .carGrid > a {
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+    }
+
     :global(html[data-theme='light']) .faq section {
         padding-inline: 16px;
     }
 
     :global(html[data-theme='light']) .main {
+        --home-inline-padding: 16px;
         padding-block: 24px;
     }
 
@@ -160,8 +194,28 @@
     :global(html[data-theme='light']) .empty > div {
         padding: 18px;
     }
+}
 
-    :global(html[data-theme='light']) .carGrid {
-        gap: 10px;
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+    .swipeArrows > svg {
+        animation: swipe-arrow-pulse 1.5s ease-in-out infinite;
+    }
+
+    .swipeArrows > svg:nth-child(2) {
+        animation-delay: 180ms;
+    }
+
+    .swipeArrows > svg:nth-child(3) {
+        animation-delay: 360ms;
+    }
+}
+
+@keyframes swipe-arrow-pulse {
+    0%, 60%, 100% {
+        opacity: 0.3;
+    }
+
+    25% {
+        opacity: 1;
     }
 }

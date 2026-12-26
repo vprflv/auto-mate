@@ -7,12 +7,15 @@ import GarageEmpty from '@/features/garage/components/GarageEmpty';
 import HomeCarCard from '@/features/home/HomeCarCard';
 import HomeBrandName from '@/features/home/HomeBrandName';
 import { brand } from '@/features/lib/brand';
-import { Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
 import styles from './home.module.css';
 
 export default function Home() {
     const { cars, loading, error, retry, carLimit } = useGarage();
+    const [swipeHintSeen, setSwipeHintSeen] = useState(false);
+    const showSwipeHint = cars.length > 1 && !swipeHintSeen;
 
     const scrollToFaq = () => {
         document.getElementById('faq')?.scrollIntoView({
@@ -23,9 +26,9 @@ export default function Home() {
 
     return (
         <div data-carr-light-palette className={`${styles.root} min-h-screen bg-[var(--bg)] text-[var(--text)] relative w-full overflow-x-hidden`}>
-            <div className="fixed inset-0 z-0 [html[data-theme=light]_&]:hidden pointer-events-none" aria-hidden="true">
+            <div className={`${styles.darkBackdrop} fixed inset-0 z-0 [html[data-theme=light]_&]:hidden pointer-events-none`} aria-hidden="true">
                 <div
-                    className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+                    className={`${styles.darkBackdropImage} absolute inset-0 bg-cover bg-center bg-no-repeat`}
                     style={{ backgroundImage: "url('/images/head_green.jpg')", backgroundPosition: 'center top' }}
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/55 to-[#0A0A0A]" />
@@ -62,8 +65,28 @@ export default function Home() {
                             <h2 className="text-2xl font-semibold mb-5 text-[var(--text)]">Добавленные авто</h2>
                             <Link href="/garage" className={styles.garageLink}>Весь гараж</Link>
                         </div>
-                        <div className={`${styles.carGrid} grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4`}>
-                            {cars.map(car => <HomeCarCard key={car.id} car={car} />)}
+                        <div
+                            className={`${styles.carGrid} grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4`}
+                            onScroll={showSwipeHint ? (event) => {
+                                if (event.currentTarget.scrollLeft > 24) setSwipeHintSeen(true);
+                            } : undefined}
+                        >
+                            {cars.map((car, index) => (
+                                <HomeCarCard
+                                    key={car.id}
+                                    car={car}
+                                    photoOverlay={index === 0 && showSwipeHint && (
+                                        <div className={`${styles.swipeHint} pointer-events-none absolute inset-0 z-10 hidden items-center justify-center bg-black/65 px-4 text-white`}>
+                                            <div className={`${styles.swipeArrows} flex items-center`} aria-hidden="true">
+                                                <ChevronRight className="size-9" />
+                                                <ChevronRight className="size-9" />
+                                                <ChevronRight className="size-9" />
+                                            </div>
+                                            <span className="sr-only">Смахни влево, чтобы увидеть следующую машину</span>
+                                        </div>
+                                    )}
+                                />
+                            ))}
                             {cars.length < carLimit && <Link
                                 href="/garage/add"
                                 className={`${styles.addCard} group overflow-hidden rounded-2xl border-2 border-dashed border-[var(--border)] bg-transparent transition-colors hover:border-[var(--link)]/60`}
