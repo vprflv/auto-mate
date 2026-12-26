@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, GitBranchPlus, PackagePlus, Trash2 } from 'lucide-react';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { getPartAssemblies, partAssemblyKey } from '../utils/personalPartAssemblies';
 import type { CarPartAssembly, CarPartItem } from '@/types';
@@ -79,56 +79,61 @@ export default function CarPartsItemsView({
 
     return (
         <div className="flex min-h-[280px] flex-col">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
+            <div className="mb-4 space-y-3">
+                <div className="flex items-center gap-3">
                     <button
                         type="button"
                         onClick={onBack}
-                        className="mb-1 text-sm text-[var(--text-muted)] transition hover:text-[var(--text)]"
+                        aria-label={activeNode ? `Назад к подкатегории «${title}»` : 'Назад к подкатегориям'}
+                        title="Назад"
+                        className="grid size-11 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--text)] transition-colors hover:border-[var(--link)] hover:text-[var(--link)] active:scale-95"
                     >
-                        {activeNode ? '← ' + title : '← Назад'}
+                        <ArrowLeft size={22} aria-hidden="true" />
                     </button>
 
-                    <h3 className="truncate text-base font-semibold text-[var(--text)]">
-                        {activeNode ?? title}
-                    </h3>
+                    <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-lg font-semibold text-[var(--text)]">
+                            {activeNode ?? title}
+                        </h3>
 
-                    <p className="mt-0.5 text-sm text-[var(--text-muted)]">
-                        {count === 0
-                            ? 'Пока ничего не добавлено'
-                            : count === 1
-                                ? '1 позиция'
-                                : count < 5
-                                    ? `${count} позиции`
-                                    : `${count} позиций`}
-                    </p>
+                        <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                            {count === 0
+                                ? 'Пока ничего не добавлено'
+                                : count === 1
+                                    ? '1 позиция'
+                                    : count < 5
+                                        ? `${count} позиции`
+                                        : `${count} позиций`}
+                        </p>
+                    </div>
                 </div>
 
-                <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+                <div className="flex items-center justify-end gap-2 rounded-2xl bg-[var(--bg-elevated)]/40 p-2">
                     {!activeNode && (
                         <button
                             type="button"
                             onClick={() => setCreateOpen(true)}
-                            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm font-medium text-[var(--text)] transition-colors hover:border-[var(--link)] hover:text-[var(--link)]"
+                            aria-label="Создать узел"
+                            title="Создать узел"
+                            className="inline-grid size-11 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--text)] transition-colors hover:border-[var(--link)] hover:text-[var(--link)] active:scale-95"
                         >
-                            <Plus size={17} aria-hidden="true" />
-                            Создать узел
+                            <GitBranchPlus size={20} aria-hidden="true" />
                         </button>
                     )}
                     <button
                         type="button"
                         onClick={addPart}
-                        className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[var(--btn-primary)] px-3 py-2 text-sm font-semibold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)]"
+                        aria-label="Добавить запчасть"
+                        title="Добавить запчасть"
+                        className="inline-grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--btn-primary)] text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)] active:scale-95"
                     >
-                        <Plus size={17} aria-hidden="true" />
-                        Добавить запчасть
+                        <PackagePlus size={20} aria-hidden="true" />
                     </button>
                 </div>
             </div>
 
             {!activeNode && nodes.size > 0 && (
                 <section aria-label="Узлы" className="mb-5">
-                    <h4 className="mb-2 text-sm font-semibold text-[var(--text)]">Узлы</h4>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {[...nodes].sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([key, name]) => {
                             const partCount = itemsByNode.get(key)?.length ?? 0;
@@ -173,15 +178,6 @@ export default function CarPartsItemsView({
                         <p className="mt-1 text-sm text-[var(--text-muted)]">
                             Добавьте первую запчасть
                         </p>
-
-                        <button
-                            type="button"
-                            onClick={addPart}
-                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[var(--btn-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)]"
-                        >
-                            <Plus size={17} />
-                            Добавить запчасть
-                        </button>
                     </div>
                 </div>
             ) : null}

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Plus, Trash2 } from 'lucide-react';
+import { FolderPlus, Trash2 } from 'lucide-react';
 
 type CategoryOption = {
     id: string;
@@ -100,7 +100,7 @@ export default function CarPartsCategoryView({
                     onClick={onCreateCategory}
                     className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border)] px-3 py-2.5 text-sm font-medium text-[var(--text-muted)] transition hover:border-[var(--btn-primary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text)]"
                 >
-                    <Plus size={17} />
+                    <FolderPlus size={17} aria-hidden="true" />
                     Создать категорию
                 </button>
             </div>

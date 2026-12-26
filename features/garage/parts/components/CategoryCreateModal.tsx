@@ -1,8 +1,8 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, Plus, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, Check, FolderPlus, Plus, X } from 'lucide-react';
 
 const SUGGESTED_CATEGORIES = [
     'Двигатель',
@@ -25,24 +25,19 @@ interface Props {
 const normalizeName = (value: string): string =>
     value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
 
-export default function CategoryCreateModal({
-                                                open,
+export default function CategoryCreateModal({ open, ...props }: Props) {
+    if (!open) return null;
+    return <CategoryCreateModalContent {...props} />;
+}
+
+function CategoryCreateModalContent({
                                                 existingCategories,
                                                 onClose,
                                                 onCreate,
                                                 onSelectExisting,
-                                            }: Props) {
+                                            }: Omit<Props, 'open'>) {
     const [isCustom, setIsCustom] = useState(false);
     const [name, setName] = useState('');
-
-    useEffect(() => {
-        if (!open) return;
-
-        setIsCustom(false);
-        setName('');
-    }, [open]);
-
-    if (!open) return null;
 
     const existingNames = new Set(
         existingCategories.map(normalizeName)
@@ -139,7 +134,7 @@ export default function CategoryCreateModal({
                             onClick={() => setIsCustom(true)}
                             className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--btn-primary)] px-4 py-3 text-sm font-semibold text-[var(--text-accent)] transition hover:bg-[var(--bg-elevated)]"
                         >
-                            <Plus size={17} />
+                            <FolderPlus size={17} aria-hidden="true" />
                             Создать свою категорию
                         </button>
                     </div>

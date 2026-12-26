@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { FolderPlus } from 'lucide-react';
 import CategoryOrderHistoryDialog from '@/features/garage/parts/components/CategoryOrderHistoryDialog';
 
 import type { CarParts } from '@/types';
@@ -94,7 +94,7 @@ export default function CarPartsCard({
                         onClick={openCategoryModal}
                         className="inline-grid size-11 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--bg-elevated)] md:hidden"
                     >
-                        <Plus size={20} aria-hidden="true" />
+                        <FolderPlus size={20} aria-hidden="true" />
                     </button>
                     <CategoryOrderHistoryDialog
                         key={carId}

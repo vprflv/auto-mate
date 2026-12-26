@@ -22,7 +22,7 @@ export function PartInstallationBadge({ value }: Props) {
             {labels.map(label => (
                 <span
                     key={label}
-                    className="rounded-md bg-[var(--bg-elevated)] px-2 py-1 text-[11px] font-normal text-[var(--text-muted)]"
+                    className="rounded-md bg-[var(--bg-elevated)] px-2 py-1 text-[11px] font-normal text-[var(--text-muted)] max-sm:px-2.5 max-sm:py-1.5 max-sm:text-[13px]"
                 >
                     {label}
                 </span>

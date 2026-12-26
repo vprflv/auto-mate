@@ -64,8 +64,8 @@ export function PrepareForServiceButton({ source }: { source: PreparationSource 
         <button type="button" aria-pressed={added} disabled={preparation.saving}
             aria-label={`В ТО: ${source.item.name}`}
             onClick={() => preparation.toggle(source)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-medium hover:border-[var(--link)] disabled:opacity-60 ${added ? 'bg-[var(--link)]/10 text-[var(--link)]' : 'bg-[var(--bg-elevated)] text-[var(--text)]'}`}>
-            <Icon size={16} aria-hidden="true" />
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-medium hover:border-[var(--link)] disabled:opacity-60 max-sm:min-h-11 max-sm:px-4 max-sm:text-base ${added ? 'bg-[var(--link)]/10 text-[var(--link)]' : 'bg-[var(--bg-elevated)] text-[var(--text)]'}`}>
+            <Icon className="size-[18px] sm:size-4" aria-hidden="true" />
             {added ? 'В списке ТО' : 'В ТО'}
         </button>
     );
