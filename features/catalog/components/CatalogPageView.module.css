@@ -178,20 +178,6 @@
     position: relative;
 }
 
-.partsGrid > article::after,
-.subsectionGrid > div::after {
-    content: '';
-    position: absolute;
-    inset-inline-start: 50%;
-    bottom: 0;
-    width: min(5rem, 40%);
-    height: 3px;
-    transform: translateX(-50%);
-    border-radius: 9999px;
-    background-color: var(--btn-primary);
-    pointer-events: none;
-}
-
 .page :is(.card, .empty, dialog),
 .state {
     border: 1px solid var(--border);
@@ -228,5 +214,39 @@
         width: clamp(13rem, 23vw, 18rem);
         flex-shrink: 0;
         align-self: flex-start;
+    }
+}
+
+@media (width < 48rem) {
+    .page .mobileTabs {
+        display: grid;
+        width: 100%;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .page .mobileTabs a {
+        display: flex;
+        min-height: 4rem;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem;
+        border-radius: 0.75rem;
+        background-color: var(--bg-elevated);
+        color: var(--text-muted);
+        font-size: 0.9375rem;
+        line-height: 1.25;
+    }
+
+    .page .mobilePanel {
+        border: 1px solid var(--border);
+        border-radius: 1.5rem;
+        background-color: var(--card);
+        padding: 0.25rem 1rem 1rem;
     }
 }

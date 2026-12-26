@@ -8,10 +8,13 @@ type Category = { id: string; label: string };
 type Props = {
     getCategories: () => Category[];
     onSave: (ids: string[]) => void;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
 };
 
-export function CategoryOrderDialog({ getCategories, onSave }: Props) {
-    const [open, setOpen] = useState(false);
+export function CategoryOrderDialog({ getCategories, onSave, open: controlledOpen, onOpenChange }: Props) {
+    const [internalOpen, setInternalOpen] = useState(false);
+    const open = controlledOpen ?? internalOpen;
     const [order, setOrder] = useState<string[]>([]);
     const [labels, setLabels] = useState(new Map<string, string>());
     const [dragged, setDragged] = useState<string | null>(null);
@@ -25,7 +28,8 @@ export function CategoryOrderDialog({ getCategories, onSave }: Props) {
             setError('');
         }
         setDragged(null);
-        setOpen(value);
+        if (controlledOpen === undefined) setInternalOpen(value);
+        onOpenChange?.(value);
     }
 
     function move(key: string, targetIndex: number) {

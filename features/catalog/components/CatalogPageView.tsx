@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState, useSyncExternalStore } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { replaceCatalogRoot, updateCarDetailsQuery } from '@/features/garage/lib/carDetailsHistory';
 import { TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CarCatalogPreference } from '@/types';
@@ -14,6 +16,7 @@ import { FLUID_FILL_CAPACITY_NOTICE, getNodeFluidCategory } from '../lib/fluidFi
 import { findNodePath } from '../lib/findNodeName';
 import { CatalogSectionLinks } from './CatalogSectionLinks';
 import FillCapacityDetails, { FillCapacityRows } from './FillCapacityDetails';
+import CatalogMobileNavigation from './CatalogMobileNavigation';
 import CatalogSubsectionCards from './CatalogSubsectionCards';
 import { useCatalogArticleDialog } from '../hooks/useCatalogArticleDialog';
 import { CatalogArticleDialog } from './article-card/CatalogArticleDialog';
@@ -33,13 +36,51 @@ type Props = {
     section?: CatalogSection;
 };
 
-export default function CatalogPageView({ carId, section = 'parts' }: Props) {
-    return <VehicleCatalogView key={JSON.stringify([carId, section])} carId={carId} section={section} />;
+const mobileCatalogQuery = '(width < 48rem)';
+
+function subscribeToMobileCatalog(onChange: () => void) {
+    const media = window.matchMedia(mobileCatalogQuery);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
 }
 
-function VehicleCatalogView({ carId, section }: Required<Props>) {
+function CatalogLoading() {
+    return (
+        <div data-carr-light-palette className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--text-muted)]">
+            Загружаем каталог...
+        </div>
+    );
+}
+
+export default function CatalogPageView(props: Props) {
+    return <Suspense fallback={<CatalogLoading />}><CatalogPageContent key={props.carId} {...props} /></Suspense>;
+}
+
+function CatalogPageContent({ carId, section: defaultSection = 'parts' }: Props) {
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const sectionParam = searchParams.get('catalogSection');
+    const choiceParam = searchParams.get('catalogChoice');
+    const choiceMode = choiceParam === 'list' || choiceParam === 'all' ? choiceParam : null;
+    const section = sectionParam === 'parts' || sectionParam === 'fluids' ? sectionParam : defaultSection;
     const isFluids = section === 'fluids';
-    const catalogPath = `/garage/${carId}/catalog`;
+    const mobile = useSyncExternalStore(subscribeToMobileCatalog, () => window.matchMedia(mobileCatalogQuery).matches, () => false);
+    const sectionHref = (nextSection: CatalogSection) => {
+        const params = new URLSearchParams(searchParams);
+        params.delete('catalogNode');
+        if (nextSection === defaultSection) params.delete('catalogSection');
+        else params.set('catalogSection', nextSection);
+        const query = params.toString();
+        return query ? `${pathname}?${query}` : pathname;
+    };
+
+    const openSection = (nextSection: CatalogSection) => {
+        replaceCatalogRoot(() => updateCarDetailsQuery({
+            catalogSection: nextSection === defaultSection ? null : nextSection,
+            catalogNode: null,
+        }, 'replace'));
+    };
+
     const {
         car,
         catalog,
@@ -52,7 +93,9 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
         selectedNodeId,
         selectedPathIds,
         expansionControl,
-        setSelectedNodeId,
+        requestedPath,
+        navigationNodes,
+        openNode,
         filteredArticles,
         selectedNode,
         isAlreadyAdded,
@@ -61,15 +104,15 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
         partToSave,
         closeSaveModal,
         finishSavingPart,
-    } = useCatalogPage(carId, section);
-    const [choiceMode, setChoiceMode] = useState<'list' | 'all' | null>(null);
+    } = useCatalogPage(carId, section, mobile);
     const [choiceError, setChoiceError] = useState('');
     const { models, loaded: catalogLoaded } = useCarCatalog();
     const readyModels = models.filter(model => model.verified && model.modifications?.length);
 
     function openChoice(mode: 'list' | 'all' | null) {
         setChoiceError('');
-        setChoiceMode(mode);
+        const navigation = mode === null ? 'up' : choiceMode ? 'replace' : 'catalog-level';
+        updateCarDetailsQuery({ catalogChoice: mode }, navigation);
     }
 
     async function choose(preference: CarCatalogPreference) {
@@ -78,8 +121,10 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
                 toast.warning('Модификация сохранена. Отправить заявку на проверку не удалось. Повторите выбор этой карточки, чтобы отправить её снова.');
             }
             setSearch('');
-            setSelectedNodeId(null);
-            openChoice(null);
+            setChoiceError('');
+            if (window.location.pathname === pathname) {
+                replaceCatalogRoot(() => updateCarDetailsQuery({ catalogChoice: null, catalogNode: null }, 'replace'));
+            }
         } catch (error) {
             setChoiceError(error instanceof Error ? error.message : 'Не удалось сохранить выбор.');
         }
@@ -89,8 +134,7 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
         if (!car) return;
         try {
             await requestCarCatalogReview(car.id);
-            setChoiceError('');
-            setChoiceMode(null);
+            if (window.location.pathname === pathname) openChoice(null);
         } catch (error) {
             setChoiceError(error instanceof Error ? error.message : 'Не удалось отправить данные на модерацию.');
         }
@@ -252,11 +296,11 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
     );
 
     const searching = Boolean(search.trim());
-    const subsectionNode = !searching && selectedNode?.children?.length ? selectedNode : undefined;
-    const showPositions = !subsectionNode || filteredArticles.length > 0;
-    const positionsTitle = searching ? 'Результаты поиска'
-        : subsectionNode ? 'Позиции раздела'
-            : selectedNode?.name ?? (isFluids ? 'Все масла и жидкости' : 'Все запчасти');
+    const currentBranch = requestedPath.at(-1) ?? (mobile ? undefined : selectedNode);
+    const showSubsections = !searching && Boolean(currentBranch?.children?.length);
+    const mobileCategoryUnselected = !searching && navigationNodes.length > 0 && requestedPath.length === 0;
+    const showArticles = !showSubsections || filteredArticles.length > 0 || visibleFillCapacities.length > 0;
+    const articleTitle = selectedNode?.name || (isFluids ? 'Все масла и жидкости' : 'Все запчасти');
 
     return (
         <div data-carr-light-palette className={`${styles.page} min-h-screen bg-[var(--bg)] text-[var(--text)]`}>
@@ -296,7 +340,12 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
             )}
 
             <div className={`${styles.toolbar} flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3 md:px-6`}>
-                <CatalogSectionLinks section={section} partsHref={catalogPath} fluidsHref={`${catalogPath}/fluids`} />
+                <CatalogSectionLinks
+                    section={section}
+                    partsHref={sectionHref('parts')}
+                    fluidsHref={sectionHref('fluids')}
+                    onSectionChange={openSection}
+                />
                 <button type="button" onClick={() => openChoice(options.length ? 'list' : 'all')}
                     className={`${styles.switchModification} rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-medium hover:border-[var(--link)]`}>
                     Сменить модификацию
@@ -313,7 +362,7 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
 
 
             <div className={`${styles.layout} flex flex-col md:flex-row`}>
-                <aside className={`${styles.sidebar} max-h-[40vh] overflow-y-auto border-b border-[var(--border)] bg-[var(--bg)] p-4 md:max-h-none md:w-72 md:border-b-0 md:border-r`}>
+                <aside className={`${styles.sidebar} hidden border-[var(--border)] bg-[var(--bg)] p-4 md:block`}>
                     <p className={`${styles.sidebarTitle} mb-3 text-xs uppercase tracking-wider text-[var(--text-dim)]`}>
                         Разделы
                     </p>
@@ -324,80 +373,91 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
                         selectedNodeId={selectedNodeId}
                         selectedPathIds={selectedPathIds}
                         expansionControl={expansionControl}
-                        onSelect={setSelectedNodeId}
+                        onSelect={openNode}
                     />
                 </aside>
 
-                <main className={`${styles.results} flex-1 p-4 md:p-6`}>
-                    {subsectionNode && (
-                        <CatalogSubsectionCards node={subsectionNode} articles={catalog.articles} onOpen={setSelectedNodeId} />
-                    )}
-                    {showPositions && <CatalogArticlesHeader title={positionsTitle} count={filteredArticles.length} />}
-
-                    {isFluids && !searching && visibleFillCapacities.length > 0 && (
-                        <FillCapacityDetails key={selectedNodeId ?? undefined} className="mb-3 md:w-1/2">
-                            <FillCapacityRows options={visibleFillCapacities} hideMethod={Boolean(engineOilVolume)} />
-                            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-950 [html[data-theme=dark]_&]:border-amber-400/30 [html[data-theme=dark]_&]:bg-amber-400/10 [html[data-theme=dark]_&]:text-amber-200">
-                                <TriangleAlert aria-hidden="true" className="mt-1 size-4 shrink-0" />
-                                <p>{FLUID_FILL_CAPACITY_NOTICE}</p>
-                            </div>
-                        </FillCapacityDetails>
-                    )}
-
-                    {showPositions && (filteredArticles.length === 0 ? (
-                        <CatalogEmpty
-                            search={search}
-                            section={section}
-                            onClear={
-                                search
-                                    ? () => setSearch('')
-                                    : undefined
-                            }
+                <main className={`${styles.results} ${styles.mobilePanel} flex-1`}>
+                    {!searching && (
+                        <CatalogMobileNavigation
+                            categories={navigationNodes}
+                            path={requestedPath}
+                            categoryLabel={isFluids ? 'Категории жидкостей' : 'Категории запчастей'}
+                            onOpen={openNode}
                         />
-                    ) : (
-                        <div className="space-y-6">
-                            {oemCards.length > 0 && (
-                                <section className="space-y-3">
-                                    <h3 className="text-sm font-semibold text-[var(--text)]">Оригинальные детали</h3>
-                                    <div className={`${styles.partsGrid} grid gap-3`}>
-                                        {oemCards.map(art => (
-                                            <CatalogArticleCard
-                                                isAlreadyAdded={isAlreadyAdded}
-                                                key={art.id}
-                                                section={section}
-                                                article={art}
-                                                onShowDetails={items => showArticle(art, items)}
-                                                onAdd={addToPersonal}
-                                                onRemove={removeFromPersonal}
-                                            />
-                                        ))}
+                    )}
+                    {showSubsections && currentBranch && (
+                        <CatalogSubsectionCards node={currentBranch} articles={catalog.articles} onOpen={openNode} />
+                    )}
+                    {showArticles && (
+                        <div className={mobileCategoryUnselected ? 'hidden md:block' : 'max-md:pt-3'}>
+                            <CatalogArticlesHeader
+                                title={mobile && searching ? 'Результаты поиска' : showSubsections ? 'Позиции раздела' : articleTitle}
+                                count={filteredArticles.length}
+                            />
+
+                            {isFluids && !searching && visibleFillCapacities.length > 0 && (
+                                <FillCapacityDetails key={selectedNodeId ?? undefined} className="mb-3 md:w-1/2">
+                                    <FillCapacityRows options={visibleFillCapacities} hideMethod={Boolean(engineOilVolume)} />
+                                    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-950 [html[data-theme=dark]_&]:border-amber-400/30 [html[data-theme=dark]_&]:bg-amber-400/10 [html[data-theme=dark]_&]:text-amber-200">
+                                        <TriangleAlert aria-hidden="true" className="mt-1 size-4 shrink-0" />
+                                        <p>{FLUID_FILL_CAPACITY_NOTICE}</p>
                                     </div>
-                                </section>
+                                </FillCapacityDetails>
                             )}
-                            {otherParts.size > 0 && (
-                                <section className="space-y-3">
-                                    <h3 className="text-sm font-semibold text-[var(--text)]">
-                                        {isFluids ? 'Масла и жидкости' : 'Аналоги и другие детали'}
-                                    </h3>
-                                    <div className={`${styles.partsGrid} grid gap-3`}>
-                                        {[...otherParts.values()].map(part => (
-                                            <CatalogPartRow
-                                                key={part.id}
-                                                article={part}
-                                                section={section}
-                                                sectionIcon={sectionIconFor(part)}
-                                                onShowDetails={() => showArticle(part)}
-                                                originalNumber={part.originalNumbers?.join(' / ') ?? ''}
-                                                alreadyAdded={isAlreadyAdded(part)}
-                                                onAdd={() => addToPersonal(part)}
-                                                onRemove={() => removeFromPersonal(part)}
-                                            />
-                                        ))}
-                                    </div>
-                                </section>
+
+                            {filteredArticles.length === 0 ? (
+                                <CatalogEmpty
+                                    search={search}
+                                    section={section}
+                                    onClear={search ? () => setSearch('') : undefined}
+                                />
+                            ) : (
+                                <div className="space-y-6">
+                                    {oemCards.length > 0 && (
+                                        <section className="space-y-3">
+                                            <h3 className="text-sm font-semibold text-[var(--text)]">Оригинальные детали</h3>
+                                            <div className={`${styles.partsGrid} grid gap-3`}>
+                                                {oemCards.map(art => (
+                                                    <CatalogArticleCard
+                                                        isAlreadyAdded={isAlreadyAdded}
+                                                        key={art.id}
+                                                        section={section}
+                                                        article={art}
+                                                        onShowDetails={items => showArticle(art, items)}
+                                                        onAdd={addToPersonal}
+                                                        onRemove={removeFromPersonal}
+                                                    />
+                                                ))}
+                                            </div>
+                                        </section>
+                                    )}
+                                    {otherParts.size > 0 && (
+                                        <section className="space-y-3">
+                                            <h3 className="text-sm font-semibold text-[var(--text)]">
+                                                {isFluids ? 'Масла и жидкости' : 'Аналоги и другие детали'}
+                                            </h3>
+                                            <div className={`${styles.partsGrid} grid gap-3`}>
+                                                {[...otherParts.values()].map(part => (
+                                                    <CatalogPartRow
+                                                        key={part.id}
+                                                        article={part}
+                                                        section={section}
+                                                        sectionIcon={sectionIconFor(part)}
+                                                        onShowDetails={() => showArticle(part)}
+                                                        originalNumber={part.originalNumbers?.join(' / ') ?? ''}
+                                                        alreadyAdded={isAlreadyAdded(part)}
+                                                        onAdd={() => addToPersonal(part)}
+                                                        onRemove={() => removeFromPersonal(part)}
+                                                    />
+                                                ))}
+                                            </div>
+                                        </section>
+                                    )}
+                                </div>
                             )}
                         </div>
-                    ))}
+                    )}
                     {articleDialog.isOpen && selectedArticle && (
                         <CatalogArticleDialog
                             dialogRef={articleDialog.dialogRef}

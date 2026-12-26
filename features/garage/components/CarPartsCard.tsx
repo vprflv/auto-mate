@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CategoryOrderDialog } from '@/components/ui/CategoryOrderDialog';
+import CategoryOrderHistoryDialog from '@/features/garage/parts/components/CategoryOrderHistoryDialog';
 
 import type { CarParts } from '@/types';
 
@@ -25,7 +25,7 @@ export type CarSummaryInfo = {
     engineCode?: string;
     drivetrain?: string;
     transmission?: string;
-    carSpecs?: Record<string, any>;
+    carSpecs?: Record<string, unknown>;
 };
 
 type Props = {
@@ -87,7 +87,7 @@ export default function CarPartsCard({
                 </div>
                 {card.categories.length > 1 && (
                     <div className="ml-auto">
-                        <CategoryOrderDialog
+                        <CategoryOrderHistoryDialog
                             key={carId}
                             getCategories={() => card.categories}
                             onSave={card.saveCategoryOrder}

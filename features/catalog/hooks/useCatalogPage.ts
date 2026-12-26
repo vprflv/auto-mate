@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { replaceCatalogRoot, rewindCatalogLevels, updateCarDetailsQuery } from '@/features/garage/lib/carDetailsHistory';
 
 import type { CatalogTreeExpansions } from '@/features/catalog/components/CatalogTree';
 import { useCatalogTreeView } from '@/features/catalog/hooks/useCatalogTreeView';
@@ -15,8 +17,8 @@ import {
 import { catalogReviewVersion } from '@/features/catalog/lib/catalogVehicleSelection';
 import { flushGarageChanges, getGarageCars } from '@/features/garage/add/lib/storage';
 import { CarPartItem,  } from '@/types';
-import type { CatalogArticle, CatalogSection } from '@/types/catalog/catalog';
-import { findCatalogNode, findCatalogNodePath, findNodePath } from '@/features/catalog/lib/findNodeName';
+import type { CatalogArticle, CatalogNode, CatalogSection } from '@/types/catalog/catalog';
+import { findCatalogNodePath, findNodePath } from '@/features/catalog/lib/findNodeName';
 
 import { CarFluidItem } from '@/types/oil';
 
@@ -35,11 +37,14 @@ function getPersonalFluids(carId: string): CarFluidItem[] {
 
 
 
-export function useCatalogPage(carId: string, section: CatalogSection) {
+const emptyNodes: CatalogNode[] = [];
+
+export function useCatalogPage(carId: string, section: CatalogSection, mobile: boolean) {
+    const requestedNodeId = useSearchParams().get('catalogNode');
     const [treeView, setTreeView] = useCatalogTreeView(`carr:vehicle-catalog-tree:${carId}:${section}`);
     const [search, setSearch] = useState('');
-    const [personalParts, setPersonalParts] = useState<CarPartItem[]>([]);
-    const [personalFluids, setPersonalFluids] = useState<CarFluidItem[]>([]);
+    const [personalParts, setPersonalParts] = useState<CarPartItem[]>(() => getPersonalParts(carId));
+    const [personalFluids, setPersonalFluids] = useState<CarFluidItem[]>(() => getPersonalFluids(carId));
 
     const [partToSave, setPartToSave] = useState<{
         article: CatalogArticle;
@@ -60,22 +65,53 @@ export function useCatalogPage(carId: string, section: CatalogSection) {
         enabled: !!car,
     });
 
-    useEffect(() => {
-        setPersonalParts(getPersonalParts(carId));
-        setPersonalFluids(getPersonalFluids(carId));
-    }, [carId]);
-
-    const firstNode = catalog?.nodes[0];
-    const requestedPath = findCatalogNodePath(catalog?.nodes ?? [], treeView.selectedId);
-    const selectedNodeId = requestedPath.at(-1)?.id ?? firstNode?.children?.[0]?.id ?? firstNode?.id ?? null;
+    const catalogNodes = catalog?.nodes ?? emptyNodes;
+    const firstNode = catalogNodes[0];
+    const groupFluids = firstNode?.id === 'fluids' && firstNode.children?.length && !firstNode.hasArticles;
+    const navigationNodes = mobile && section === 'fluids' && catalogNodes.length === 1 && groupFluids
+        ? firstNode.children ?? emptyNodes
+        : catalogNodes;
+    const requestedPath = useMemo(() => findCatalogNodePath(navigationNodes, requestedNodeId), [navigationNodes, requestedNodeId]);
+    const defaultNode = firstNode?.children?.[0] ?? firstNode;
+    const selectedNode = requestedPath.at(-1) ?? defaultNode;
+    const selectedNodeId = selectedNode?.id ?? null;
+    const selectedPath = requestedPath.length ? requestedPath : findCatalogNodePath(catalog?.nodes ?? [], selectedNodeId);
     const selectedPathIds = new Set(
-        (requestedPath.length ? requestedPath : findCatalogNodePath(catalog?.nodes ?? [], selectedNodeId))
-            .map(node => node.id)
+        selectedPath.map(node => node.id)
     );
 
-    function setSelectedNodeId(id: string | null) {
-        setTreeView(previous => ({ selectedId: id, expansions: id ? previous.expansions : {} }));
-    }
+    const openNode = (nodeId: string | null) => {
+        if (!catalog || !nodeId || nodeId === requestedNodeId) return;
+        const path = findCatalogNodePath(navigationNodes, nodeId);
+        const category = path[0];
+        if (!category) return;
+
+        const openPath = (start: number) => {
+            for (const node of path.slice(start)) {
+                updateCarDetailsQuery({ catalogNode: node.id }, 'catalog-level');
+            }
+        };
+
+        if (path.length === 1 || requestedPath[0]?.id !== category.id) {
+            replaceCatalogRoot(() => {
+                updateCarDetailsQuery({ catalogNode: category.id }, 'replace');
+                openPath(1);
+            });
+            return;
+        }
+
+        const firstDifferentLevel = requestedPath.findIndex((node, index) => node.id !== path[index]?.id);
+        if (firstDifferentLevel === -1) {
+            openPath(requestedPath.length);
+            return;
+        }
+
+        const parent = path[firstDifferentLevel - 1];
+        rewindCatalogLevels(requestedPath.length - firstDifferentLevel, () => {
+            updateCarDetailsQuery({ catalogNode: parent.id }, 'replace');
+            openPath(firstDifferentLevel);
+        });
+    };
 
     const filteredArticles = useMemo(() => {
         if (!catalog) return [];
@@ -129,10 +165,6 @@ export function useCatalogPage(carId: string, section: CatalogSection) {
 
         return [...groups, ...[...ungrouped.values()].filter(variant => !groupedVariantIds.has(variant.id))];
     }, [catalog, selectedNodeId, search, section]);
-
-    const selectedNode = catalog && selectedNodeId
-        ? findCatalogNode(catalog.nodes, selectedNodeId)
-        : undefined;
 
     const isAlreadyAdded = (article: CatalogArticle) =>
         isFluidArticle(article)
@@ -208,12 +240,14 @@ export function useCatalogPage(carId: string, section: CatalogSection) {
         setSearch,
         selectedNodeId,
         selectedPathIds,
+        requestedPath,
+        navigationNodes,
+        openNode,
         expansionControl: {
             values: treeView.expansions,
             onChange: (id: string, value: NonNullable<CatalogTreeExpansions[string]>) =>
                 setTreeView(previous => ({ ...previous, expansions: { ...previous.expansions, [id]: value } })),
         },
-        setSelectedNodeId,
         filteredArticles,
         selectedNode,
         isAlreadyAdded,

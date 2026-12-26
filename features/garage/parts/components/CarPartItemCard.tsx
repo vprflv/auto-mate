@@ -10,7 +10,6 @@ import type { CarPartItem } from '@/types';
 import { getSubcategoryLabel } from '@/features/garage/lib/getSubcategories';
 import { cleanPartAssembly } from '../utils/personalPartAssemblies';
 import { PartSectionIcon } from './CarPartsSectionCard';
-import styles from './CarPartItemCard.module.css';
 
 type Props = {
     item: CarPartItem;
@@ -34,7 +33,7 @@ export default function CarPartItemCard({ item, onEdit, onDelete }: Props) {
     const hasQuantity = item.quantity !== undefined && item.quantity > 1;
 
     return (
-        <article className={`${styles.card} flex h-full min-w-0 flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-sm transition-colors hover:border-[var(--link)]`}>
+        <article className="flex h-full min-w-0 flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-sm transition-colors hover:border-[var(--link)]">
             <button
                 type="button"
                 onClick={() => onEdit(item)}
