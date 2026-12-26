@@ -126,10 +126,7 @@ export function useSaveToCatalogModal({
     const [initialDestination] = useState(() => {
         const destination = getCatalogDestination();
         if (destination) {
-            return {
-                category: destination.category === CATALOG_CATEGORY ? '' : destination.category,
-                subcategory: destination.subcategory === NEW_SUBCATEGORY ? '' : destination.subcategory,
-            };
+            return destination;
         }
 
         // Ищем среди доступных подкатегорий всех категорий,

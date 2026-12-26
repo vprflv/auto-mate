@@ -146,7 +146,7 @@ export default function CarPartsSubcategoryView({
                         </div>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))]">
+                    <div className="grid grid-cols-1 gap-2 md:grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] md:gap-3">
                         {activeSubs.map((sub) => {
                             const count =
                                 counts.get(sub.id) ?? 0;

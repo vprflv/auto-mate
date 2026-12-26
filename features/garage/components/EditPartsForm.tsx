@@ -7,6 +7,7 @@ import {
     PART_CATEGORY_ORDER,
 } from '@/features/garage/lib/config/partCategories'; // поправь путь
 import { Plus, Trash2 } from 'lucide-react';
+import { createClientId } from '@/lib/createClientId';
 
 type Props = {
     initialParts?: CarParts;
@@ -16,7 +17,7 @@ type Props = {
 
 function createEmptyItem(category: PartCategory = 'filters'): CarPartItem {
     return {
-        id: crypto.randomUUID(),
+        id: createClientId(),
         name: '',
         category,
         quantity: 1,

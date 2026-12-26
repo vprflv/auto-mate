@@ -20,6 +20,7 @@ export function CategoryOrderDialog({ getCategories, onSave, open: controlledOpe
     const [labels, setLabels] = useState(new Map<string, string>());
     const [dragged, setDragged] = useState<string | null>(null);
     const [error, setError] = useState('');
+    const responsiveText = (base: string, mobile: string) => compactOnMobile ? `${base} ${mobile}` : base;
 
     function changeOpen(value: boolean) {
         if (value) {
@@ -70,8 +71,8 @@ export function CategoryOrderDialog({ getCategories, onSave, open: controlledOpe
             <Dialog.Portal>
                 <Dialog.Overlay className="fixed inset-0 z-[300] bg-black/60" />
                 <Dialog.Content className="fixed left-1/2 top-1/2 z-[301] flex max-h-[85vh] w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-[var(--text)]">
-                    <Dialog.Title className="text-lg font-bold">Порядок категорий</Dialog.Title>
-                    <Dialog.Description className="text-sm text-[var(--text-muted)]">
+                    <Dialog.Title className={responsiveText('text-lg font-bold', 'max-md:text-2xl')}>Порядок категорий</Dialog.Title>
+                    <Dialog.Description className={responsiveText('text-sm text-[var(--text-muted)]', 'max-md:text-lg')}>
                         Перетащите категорию или переместите её стрелками.
                     </Dialog.Description>
                     <ul className="min-h-0 space-y-1 overflow-y-auto">
@@ -79,7 +80,7 @@ export function CategoryOrderDialog({ getCategories, onSave, open: controlledOpe
                             const label = labels.get(key) ?? key;
                             return (
                                 <li key={key}
-                                    className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm"
+                                    className={responsiveText('flex items-center gap-2 rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm', 'max-md:px-3 max-md:py-2.5 max-md:text-lg')}
                                     onDragOver={event => {
                                         if (dragged && dragged !== key) event.preventDefault();
                                     }}
@@ -112,12 +113,12 @@ export function CategoryOrderDialog({ getCategories, onSave, open: controlledOpe
                             );
                         })}
                     </ul>
-                    {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+                    {error && <p role="alert" className={responsiveText('text-sm text-[var(--danger)]', 'max-md:text-base')}>{error}</p>}
                     <div className="flex justify-end gap-2">
                         <Dialog.Close asChild>
-                            <button type="button" className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm">Отмена</button>
+                            <button type="button" className={responsiveText('rounded-xl border border-[var(--border)] px-4 py-2 text-sm', 'max-md:py-2.5 max-md:text-lg')}>Отмена</button>
                         </Dialog.Close>
-                        <button type="button" onClick={save} className="rounded-xl bg-[var(--btn-primary)] px-4 py-2 text-sm font-semibold text-[var(--btn-primary-text)]">Сохранить</button>
+                        <button type="button" onClick={save} className={responsiveText('rounded-xl bg-[var(--btn-primary)] px-4 py-2 text-sm font-semibold text-[var(--btn-primary-text)]', 'max-md:py-2.5 max-md:text-lg')}>Сохранить</button>
                     </div>
                 </Dialog.Content>
             </Dialog.Portal>

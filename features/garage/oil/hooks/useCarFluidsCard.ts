@@ -13,6 +13,7 @@ import type { CarSummaryInfo } from '@/features/garage/components/CarPartsCard';
 import { FLUID_CATEGORY_OPTIONS } from '@/features/garage/lib/config/serviceItemCategories';
 import { getFluidCategoriesFor } from '@/features/garage/lib/getFluidCategories';
 import { addUserFluidCategory } from '@/features/garage/lib/userFluidCategories';
+import { createClientId } from '@/lib/createClientId';
 import { systemStore } from '@/features/admin/lib/systemStore';
 
 import { useFluidCategoryPreferences } from './useFluidCategoryPreferences';
@@ -267,7 +268,7 @@ export function useCarFluidsCard({
         updateNavigation({
             isCreating: true,
             editItem: {
-                id: crypto.randomUUID(),
+                id: createClientId(),
                 category: id,
                 categoryLabel: getCategoryLabel(id),
                 name: '',

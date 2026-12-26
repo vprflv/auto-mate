@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { emptyPartPath, replaceCatalogRoot, updateCarDetailsQuery } from '@/features/garage/lib/carDetailsHistory';
+import { createClientId } from '@/lib/createClientId';
 import { cleanPartAssembly, getPartAssemblies, partAssemblyKey } from '../utils/personalPartAssemblies';
 
 import {
@@ -98,8 +99,21 @@ export function useCarPartsCard({
     const targetCarId = carId || carInfo?.id || '';
 
     const query = useSearchParams();
-    const [editItem, setEditItem] =
+    const editorParam = query.get('partEditor');
+    const [editItemState, setEditItemState] =
         useState<CarPartItem | null>(null);
+    const editItem = editorParam && editItemState?.id === editorParam ? editItemState : null;
+
+    const setEditItem = (item: CarPartItem | null) => {
+        setEditItemState(item);
+        if (item) {
+            if (editorParam !== item.id) {
+                updateCarDetailsQuery({ partEditor: item.id }, 'catalog-level');
+            }
+        } else if (editorParam) {
+            updateCarDetailsQuery({ partEditor: null }, 'up');
+        }
+    };
 
     // Категории, которые пользователь явно добавил
     const [enabledSystemCategories, setEnabledSystemCategories] =
@@ -127,8 +141,8 @@ export function useCarPartsCard({
         setLoadedCarId(targetCarId);
         setCategoryOrder(readCategoryIds(getCategoryOrderKey(targetCarId)));
 
-        setEditItem(null);
-        const closeEditor = () => setEditItem(null);
+        setEditItemState(null);
+        const closeEditor = () => setEditItemState(null);
         window.addEventListener('popstate', closeEditor);
         return () => window.removeEventListener('popstate', closeEditor);
     }, [targetCarId]);
@@ -472,7 +486,7 @@ export function useCarPartsCard({
         if (!category) return;
 
         setEditItem({
-            id: crypto.randomUUID(),
+            id: createClientId(),
             category: category as PartCategory,
             subcategory: sub || 'other',
             assembly,

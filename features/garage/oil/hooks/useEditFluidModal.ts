@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { CarFluidItem, FluidCategory } from '@/types/oil';
+import { createClientId } from '@/lib/createClientId';
 
 type UseEditFluidModalProps = {
     open: boolean;
@@ -252,7 +253,7 @@ export function useEditFluidModal({
         if (!name.trim()) return;
 
         const saved = onSave({
-            id: item?.id || crypto.randomUUID(),
+            id: item?.id || createClientId(),
             category,
             name: name.trim(),
             brand: brand.trim() || undefined,

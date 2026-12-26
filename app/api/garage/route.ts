@@ -9,6 +9,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { splitGarageMedia } from '@/features/garage/lib/media';
 import type { GarageSnapshot } from '@/features/garage/lib/garageTypes';
 import { accountCarLimit, accountGarageLimitMessage } from '@/features/garage/lib/garageLimits';
+import { isTrustedRequestOrigin } from '@/lib/requestOrigin';
 
 export const runtime = 'nodejs';
 
@@ -109,10 +110,9 @@ async function readBatch(request: Request) {
 
 export async function PUT(request: Request) {
     try {
-        const origin = request.headers.get('origin');
         const scope = await account(request);
         if (scope instanceof Response) return scope;
-        if (origin && origin !== new URL(process.env.BETTER_AUTH_URL ?? request.url).origin) {
+        if (!isTrustedRequestOrigin(request, true)) {
             return json({ message: 'Запрос из другого источника.' }, 403);
         }
         if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ message: 'Ожидаются данные гаража.' }, 415);

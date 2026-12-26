@@ -40,9 +40,10 @@ function getPersonalFluids(carId: string): CarFluidItem[] {
 const emptyNodes: CatalogNode[] = [];
 
 export function useCatalogPage(carId: string, section: CatalogSection, mobile: boolean) {
-    const requestedNodeId = useSearchParams().get('catalogNode');
+    const searchParams = useSearchParams();
+    const requestedNodeId = searchParams.get('catalogNode');
     const [treeView, setTreeView] = useCatalogTreeView(`carr:vehicle-catalog-tree:${carId}:${section}`);
-    const [search, setSearch] = useState('');
+    const search = searchParams.get('catalogSearch') ?? '';
     const [personalParts, setPersonalParts] = useState<CarPartItem[]>(() => getPersonalParts(carId));
     const [personalFluids, setPersonalFluids] = useState<CarFluidItem[]>(() => getPersonalFluids(carId));
 
@@ -50,6 +51,10 @@ export function useCatalogPage(carId: string, section: CatalogSection, mobile: b
         article: CatalogArticle;
         catalogPath: string[];
     } | null>(null);
+
+    const setSearch = (value: string) => {
+        updateCarDetailsQuery({ catalogSearch: value || null }, 'replace');
+    };
 
 
     const car = getGarageCars().find(item => item.id === carId) || null;

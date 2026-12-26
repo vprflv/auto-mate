@@ -3,6 +3,7 @@ import type { CarFluidItem } from '@/types/oil';
 import { getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
 import { FLUID_CATEGORY_OPTIONS } from '@/features/garage/lib/config/serviceItemCategories';
 import { createEmptyPart, type PartForm } from '@/features/garage/add/types/serviceForm';
+import { createClientId } from '@/lib/createClientId';
 
 export type PreparationSource =
     | { itemType: 'part'; item: CarPartItem }
@@ -14,7 +15,7 @@ export function preparationMatches(prepared: ServicePreparationItem, source: Pre
 
 export function prepareServiceItem(source: PreparationSource): ServicePreparationItem {
     const { item } = source;
-    const common = { id: crypto.randomUUID(), catalogItemId: item.id, name: item.name, brand: item.brand };
+    const common = { id: createClientId(), catalogItemId: item.id, name: item.name, brand: item.brand };
 
     if (source.itemType === 'part') {
         return {

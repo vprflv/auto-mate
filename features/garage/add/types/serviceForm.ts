@@ -1,6 +1,7 @@
 import { PartCategory, ServicePart } from '@/types';
 import { FluidCategory } from '@/types/oil';
 import {PartAxle, PartSide} from "@/types/partInstallation";
+import { createClientId } from '@/lib/createClientId';
 
 export type PartForm = {
     id: string;
@@ -22,7 +23,7 @@ export type PartForm = {
 
 export function createEmptyPart(): PartForm {
     return {
-        id: crypto.randomUUID(),
+        id: createClientId(),
         axle: '',
         side: '',
         oemNumber: '',

@@ -61,6 +61,7 @@ function CatalogPageContent({ carId, section: defaultSection = 'parts' }: Props)
     const searchParams = useSearchParams();
     const sectionParam = searchParams.get('catalogSection');
     const choiceParam = searchParams.get('catalogChoice');
+    const articleId = searchParams.get('catalogArticle');
     const choiceMode = choiceParam === 'list' || choiceParam === 'all' ? choiceParam : null;
     const section = sectionParam === 'parts' || sectionParam === 'fluids' ? sectionParam : defaultSection;
     const isFluids = section === 'fluids';
@@ -140,11 +141,15 @@ function CatalogPageContent({ carId, section: defaultSection = 'parts' }: Props)
         }
     }
     const [selectedArticle, setSelectedArticle] = useState<{ article: CatalogArticle; oemItems?: CatalogArticle[] } | null>(null);
-    const articleDialog = useCatalogArticleDialog();
+    const articleDialog = useCatalogArticleDialog(Boolean(articleId && selectedArticle));
 
     function showArticle(article: CatalogArticle, oemItems?: CatalogArticle[]) {
         setSelectedArticle({ article, oemItems });
-        articleDialog.open();
+        updateCarDetailsQuery({ catalogArticle: article.id }, 'catalog-level');
+    }
+
+    function closeArticle() {
+        updateCarDetailsQuery({ catalogArticle: null }, 'up');
     }
 
     const selectedModification = catalog?.selectedModification;
@@ -468,12 +473,12 @@ function CatalogPageContent({ carId, section: defaultSection = 'parts' }: Props)
                             onTogglePersonal={item => {
                                 if (isAlreadyAdded(item)) void removeFromPersonal(item);
                                 else {
-                                    articleDialog.close();
+                                    closeArticle();
                                     addToPersonal(item);
                                 }
                             }}
                             catalogArticles={isFluids ? filteredArticles : catalog.articles}
-                            onClose={articleDialog.close}
+                            onClose={closeArticle}
                         />
                     )}
                 </main>

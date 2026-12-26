@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { formatFluidVolume } from '@/features/garage/add/lib/formatFluidVolume';
 import { getMileageDecrease } from '@/features/garage/lib/confirmLowerMileage';
+import { createClientId } from '@/lib/createClientId';
 import { flushGarageChanges, getGarageCars, getServiceRecords, saveGarageCars, saveServiceRecords } from '@/features/garage/add/lib/storage';
 
 import type {
@@ -281,7 +282,7 @@ export function useAddService(carId: string) {
         );
 
         const newRecord: ServiceRecord = {
-            id: crypto.randomUUID(),
+            id: createClientId(),
             carId,
             date,
             mileage: parsedMileage,

@@ -1,3 +1,5 @@
+import { createClientId } from '@/lib/createClientId';
+
 const STORAGE_KEY = 'automate-user-fluid-categories';
 
 export type UserFluidCategory = {
@@ -30,8 +32,8 @@ export function addUserFluidCategory(
     const list = getUserFluidCategories();
 
     const item: UserFluidCategory = {
-        id: crypto.randomUUID(),
-        key: `custom_fluid_${crypto.randomUUID()}`,
+        id: createClientId(),
+        key: `custom_fluid_${createClientId()}`,
         name: name.trim(),
         createdAt: new Date().toISOString(),
     };

@@ -1,4 +1,5 @@
 import { PartCategory, UserSubcategory } from '@/types';
+import { createClientId } from '@/lib/createClientId';
 
 const STORAGE_KEY = 'automate-user-subcategories';
 
@@ -24,7 +25,7 @@ export function addUserSubcategory(
     const list = getUserSubcategories();
 
     const item: UserSubcategory = {
-        id: crypto.randomUUID(),
+        id: createClientId(),
         category,
         name: name.trim(),
         key: `custom_${Date.now()}`,

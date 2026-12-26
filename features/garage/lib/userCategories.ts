@@ -1,3 +1,5 @@
+import { createClientId } from '@/lib/createClientId';
+
 const STORAGE_KEY = 'automate-user-categories';
 
 export type UserCategory = {
@@ -20,7 +22,7 @@ export function saveUserCategories(list: UserCategory[]) {
 export function addUserCategory(name: string): UserCategory {
     const list = getUserCategories();
     const item: UserCategory = {
-        id: crypto.randomUUID(),
+        id: createClientId(),
         key: `custom_${Date.now()}`,
         name: name.trim(),
         createdAt: new Date().toISOString(),

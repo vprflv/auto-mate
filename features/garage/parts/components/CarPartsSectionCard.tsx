@@ -34,7 +34,7 @@ type Props = {
 
 export default function CarPartsSectionCard({ name, subcategoryId, parentName, countLabel, onOpen, custom, action }: Props) {
     return (
-        <div className="relative flex min-w-0 rounded-2xl bg-[var(--bg-elevated)] shadow-sm transition-shadow hover:shadow-md">
+        <div className="relative flex w-full min-w-0 rounded-2xl border border-[var(--btn-primary)] bg-[var(--bg-elevated)] shadow-sm transition-shadow hover:border-[var(--link)] hover:shadow-md">
             <button
                 type="button"
                 onClick={onOpen}

@@ -10,6 +10,7 @@ import { consumeVinQuota } from '@/features/garage/add/lib/vinQuota';
 import { readLookupJson } from '@/features/garage/add/lib/readLookupJson';
 import { isValidVin } from '@/features/garage/add/lib/config/vin';
 import type { StoredMasterModel } from '@/features/admin/lib/system-store/types';
+import { isTrustedRequestOrigin } from '@/lib/requestOrigin';
 
 export const runtime = 'nodejs';
 const headers = { 'Cache-Control': 'private, no-store' };
@@ -25,8 +26,7 @@ function failure(message: string, status: number) {
 }
 
 export async function POST(request: Request) {
-    const origin = new URL(process.env.BETTER_AUTH_URL ?? request.url).origin;
-    if (request.headers.get('origin') !== origin) return failure('Запрос из другого источника.', 403);
+    if (!isTrustedRequestOrigin(request)) return failure('Запрос из другого источника.', 403);
     const body = await readLookupJson(request, 2 * 1024);
     if (body.status !== 200) return failure('Некорректный запрос.', body.status);
     const parsed = inputSchema.safeParse(body.body);

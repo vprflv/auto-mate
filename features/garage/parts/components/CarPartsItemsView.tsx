@@ -134,7 +134,7 @@ export default function CarPartsItemsView({
 
             {!activeNode && nodes.size > 0 && (
                 <section aria-label="Узлы" className="mb-5">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
                         {[...nodes].sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([key, name]) => {
                             const partCount = itemsByNode.get(key)?.length ?? 0;
                             return (

@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import Link from 'next/link';
@@ -69,7 +68,8 @@ export default function CarPersonalCatalog({
                                                parts,
                                                fluids,
                                            }: Props) {
-    const tabParam = useSearchParams().get('catalogTab');
+    const searchParams = useSearchParams();
+    const tabParam = searchParams.get('catalogTab');
     const tab = TABS.find(item => item.id === tabParam)?.id ?? 'parts';
     const openTab = (nextTab: CatalogTab) => {
         if (nextTab === tab) return;
@@ -78,7 +78,10 @@ export default function CarPersonalCatalog({
             catalogTab: nextTab === 'parts' ? null : nextTab,
         }, 'replace'));
     };
-    const [query, setQuery] = useState('');
+    const query = searchParams.get('partSearch') ?? '';
+    const setQuery = (value: string) => {
+        updateCarDetailsQuery({ partSearch: value || null }, 'replace');
+    };
     const search = query.trim();
     const searchLabel = tab === 'parts' ? 'Поиск по названию, бренду или артикулу' : 'Поиск по названию, бренду или спецификации';
 
@@ -113,15 +116,15 @@ export default function CarPersonalCatalog({
                             aria-pressed={active}
                             onClick={() => openTab(item.id)}
                             className={[
-                                'inline-flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-center text-[15px] font-medium transition-colors max-sm:leading-tight sm:min-h-0 sm:flex-row sm:gap-2 sm:px-4 sm:text-sm',
+                                'inline-flex min-h-20 min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center text-base font-medium transition-colors max-sm:leading-tight sm:min-h-0 sm:flex-row sm:gap-2 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm',
                                 active
                                     ? 'bg-[var(--btn-primary)] text-[var(--btn-primary-text)]'
                                     : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text)]',
                             ].join(' ')}
                         >
                             <Icon
-                                size={17}
-                                className="shrink-0"
+                                size={20}
+                                className="shrink-0 sm:size-[17px]"
                                 aria-hidden="true"
                             />
 
@@ -134,23 +137,23 @@ export default function CarPersonalCatalog({
 
             {tab !== 'preparation' && (
                 <div className="relative max-w-xl" role="search">
-                    <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <Search size={20} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] sm:left-3 sm:size-[17px]" />
                     <input
                         type="search"
                         value={query}
                         onChange={event => setQuery(event.target.value)}
                         aria-label={searchLabel}
                         placeholder="Поиск"
-                        className="w-full min-h-12 rounded-xl border border-[var(--border)] bg-[var(--card)] py-2.5 pl-10 pr-12 text-base text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--link)] focus:outline-none sm:min-h-0 sm:pr-11 sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+                        className="min-h-14 w-full rounded-2xl border border-[var(--border)] bg-[var(--card)] py-3 pl-12 pr-14 text-lg text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--link)] focus:outline-none sm:min-h-0 sm:rounded-xl sm:py-2.5 sm:pl-10 sm:pr-11 sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
                     />
                     {query && (
                         <button
                             type="button"
                             onClick={() => setQuery('')}
                             aria-label="Очистить поиск"
-                            className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--link)] sm:size-8"
+                            className="absolute right-1 top-1/2 grid size-12 -translate-y-1/2 place-items-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--link)] sm:size-8 sm:rounded-lg"
                         >
-                            <X size={16} aria-hidden="true" />
+                            <X size={18} aria-hidden="true" className="sm:size-4" />
                         </button>
                     )}
                 </div>

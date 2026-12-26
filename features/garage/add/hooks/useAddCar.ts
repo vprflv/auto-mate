@@ -15,6 +15,7 @@ import { isUsableCatalogModel, isUsableCatalogModification } from '@/features/ga
 import { getIdentifierCyrillicWarning, isValidVin, normalizeIdentifierLetters, normalizeVin } from "@/features/garage/add/lib/config/vin";
 import { getBelgeeS50TransmissionChoices, getGeelyEmgrandSs11VinMatches, isBelgeeS50SharedVin, isGeelyEmgrandSs11Model } from '@/features/garage/add/lib/belgeeS50Vin';
 import { addCarToGarage, flushGarageChanges } from '@/features/garage/add/lib/storage';
+import { createClientId } from '@/lib/createClientId';
 import { captureInitialPartCategories } from '@/features/garage/lib/getCategories';
 import { findCatalogFrameMatches, getFrameCode, isCompactFrameCandidate, normalizeFrameNumber, splitVehicleIdentifier } from '../lib/catalogFrameRules';
 import { getLocalVinVersionHint, type VinVersionHint } from '../lib/vinVersionHint';
@@ -543,7 +544,7 @@ export function useAddCar() {
         const enteredCar = {
             ...mapManualFormToCar(manualForm),
 
-            id: crypto.randomUUID(),
+            id: createClientId(),
 
             catalogBrandSlug:
                 manualForm.catalogBrandSlug || undefined,

@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-export function useCatalogArticleDialog() {
-    const [isOpen, setIsOpen] = useState(false);
+export function useCatalogArticleDialog(controlledOpen?: boolean) {
+    const [localOpen, setLocalOpen] = useState(false);
+    const isOpen = controlledOpen ?? localOpen;
     const dialogRef = useRef<HTMLDialogElement>(null);
 
     useEffect(() => {
@@ -33,7 +34,7 @@ export function useCatalogArticleDialog() {
     return {
         isOpen,
         dialogRef,
-        open: () => setIsOpen(true),
-        close: () => setIsOpen(false),
+        open: () => setLocalOpen(true),
+        close: () => setLocalOpen(false),
     };
 }

@@ -75,7 +75,7 @@ function CategoryCreateModalContent({
                 <div className="mb-5 flex items-center justify-between">
                     <h3
                         id="category-create-title"
-                        className="text-lg font-semibold text-[var(--text)]"
+                        className="text-lg font-semibold text-[var(--text)] max-md:text-2xl"
                     >
                         Новая категория
                     </h3>
@@ -92,7 +92,7 @@ function CategoryCreateModalContent({
 
                 {!isCustom ? (
                     <div className="space-y-2">
-                        <p className="mb-4 text-sm text-[var(--text-muted)]">
+                        <p className="mb-4 text-sm text-[var(--text-muted)] max-md:text-base">
                             Выберите категорию или создайте свою.
                         </p>
 
@@ -107,14 +107,14 @@ function CategoryCreateModalContent({
                                         key={suggestion}
                                         type="button"
                                         onClick={() => handleSelect(suggestion)}
-                                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-left text-sm font-medium text-[var(--text)] transition hover:border-[var(--btn-primary)]"
+                                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-left text-sm font-medium text-[var(--text)] transition hover:border-[var(--btn-primary)] max-md:text-lg"
                                     >
                                         <span className="min-w-0 truncate">
                                             {suggestion}
                                         </span>
 
                                         {exists ? (
-                                            <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium text-[var(--text-muted)]">
+                                            <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium text-[var(--text-muted)] max-md:text-sm">
                                                 <Check size={13} />
                                                 Уже есть
                                             </span>
@@ -132,7 +132,7 @@ function CategoryCreateModalContent({
                         <button
                             type="button"
                             onClick={() => setIsCustom(true)}
-                            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--btn-primary)] px-4 py-3 text-sm font-semibold text-[var(--text-accent)] transition hover:bg-[var(--bg-elevated)]"
+                            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--btn-primary)] px-4 py-3 text-sm font-semibold text-[var(--text-accent)] transition hover:bg-[var(--bg-elevated)] max-md:text-lg"
                         >
                             <FolderPlus size={17} aria-hidden="true" />
                             Создать свою категорию
@@ -143,7 +143,7 @@ function CategoryCreateModalContent({
                         <button
                             type="button"
                             onClick={() => setIsCustom(false)}
-                            className="flex items-center gap-2 text-sm text-[var(--text-muted)] transition hover:text-[var(--text)]"
+                            className="flex items-center gap-2 text-sm text-[var(--text-muted)] transition hover:text-[var(--text)] max-md:text-base"
                         >
                             <ArrowLeft size={16} />
                             К готовым категориям
@@ -152,7 +152,7 @@ function CategoryCreateModalContent({
                         <div>
                             <label
                                 htmlFor="custom-category-name"
-                                className="mb-2 block text-xs font-medium text-[var(--text-muted)]"
+                                className="mb-2 block text-xs font-medium text-[var(--text-muted)] max-md:text-base"
                             >
                                 Название категории
                             </label>
@@ -173,11 +173,11 @@ function CategoryCreateModalContent({
                                     }
                                 }}
                                 placeholder="Например, Дополнительное оборудование"
-                                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-sm text-[var(--text)] outline-none transition focus:border-[var(--btn-primary)]"
+                                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-sm text-[var(--text)] outline-none transition focus:border-[var(--btn-primary)] max-md:text-lg"
                             />
 
                             {isDuplicate && (
-                                <p className="mt-2 text-xs text-amber-500">
+                                <p className="mt-2 text-xs text-amber-500 max-md:text-base">
                                     Такая категория уже существует.
                                     При выборе она будет открыта.
                                 </p>
@@ -188,7 +188,7 @@ function CategoryCreateModalContent({
                             type="button"
                             disabled={!name.trim()}
                             onClick={() => handleSelect(name)}
-                            className="w-full rounded-xl bg-[var(--btn-primary)] px-4 py-3 text-sm font-semibold text-[var(--btn-primary-text)] transition disabled:cursor-not-allowed disabled:opacity-40"
+                            className="w-full rounded-xl bg-[var(--btn-primary)] px-4 py-3 text-sm font-semibold text-[var(--btn-primary-text)] transition disabled:cursor-not-allowed disabled:opacity-40 max-md:text-lg"
                         >
                             {isDuplicate
                                 ? 'Открыть категорию'

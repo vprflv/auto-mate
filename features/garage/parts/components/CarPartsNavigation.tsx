@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UIEvent } from 'react';
+import { ChevronRight } from 'lucide-react';
 import CarPartsCategoryView from '@/features/garage/parts/components/CarPartsCategoryView';
 
 type CategoryOption = {
@@ -46,26 +47,69 @@ export default function CarPartsNavigation({
                                                onDeleteCategory,
                                            }: Props) {
     const hideScrollbarTimer = useRef<number | null>(null);
+    const viewportRef = useRef<HTMLDivElement>(null);
     const [horizontalScrolling, setHorizontalScrolling] = useState(false);
     const [scrollbar, setScrollbar] = useState({ width: 100, left: 0 });
+    const [canScrollRight, setCanScrollRight] = useState(false);
+    const [scrollHintDismissed, setScrollHintDismissed] = useState(false);
+
+    const syncScrollState = useCallback((viewport: HTMLDivElement) => {
+        const maxScroll = viewport.scrollWidth - viewport.clientWidth;
+        if (maxScroll <= 1) {
+            setScrollbar({ width: 100, left: 0 });
+            setCanScrollRight(false);
+            return;
+        }
+
+        const width = Math.min(100, Math.max(18, viewport.clientWidth / viewport.scrollWidth * 100));
+        const progress = Math.min(1, Math.max(0, viewport.scrollLeft / maxScroll));
+        setScrollbar({ width, left: progress * (100 - width) });
+        setCanScrollRight(viewport.scrollLeft < maxScroll - 1);
+    }, []);
 
     useEffect(() => () => {
         if (hideScrollbarTimer.current !== null) window.clearTimeout(hideScrollbarTimer.current);
     }, []);
 
+    useEffect(() => {
+        const viewport = viewportRef.current;
+        if (!viewport) return;
+
+        const sync = () => syncScrollState(viewport);
+        const observer = new ResizeObserver(sync);
+        const frame = window.requestAnimationFrame(sync);
+        observer.observe(viewport);
+        window.addEventListener('resize', sync);
+
+        return () => {
+            window.cancelAnimationFrame(frame);
+            observer.disconnect();
+            window.removeEventListener('resize', sync);
+        };
+    }, [categories, syncScrollState]);
+
     function handleHorizontalScroll(event: UIEvent<HTMLDivElement>) {
         const viewport = event.currentTarget;
         const maxScroll = viewport.scrollWidth - viewport.clientWidth;
+        setScrollHintDismissed(true);
+        syncScrollState(viewport);
         if (maxScroll <= 0) return;
 
-        const width = Math.min(100, Math.max(18, viewport.clientWidth / viewport.scrollWidth * 100));
-        setScrollbar({
-            width,
-            left: viewport.scrollLeft / maxScroll * (100 - width),
-        });
         setHorizontalScrolling(true);
         if (hideScrollbarTimer.current !== null) window.clearTimeout(hideScrollbarTimer.current);
         hideScrollbarTimer.current = window.setTimeout(() => setHorizontalScrolling(false), 650);
+    }
+
+    function scrollCategoriesRight() {
+        const viewport = viewportRef.current;
+        if (!viewport) return;
+
+        setScrollHintDismissed(true);
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        viewport.scrollBy({
+            left: Math.max(160, viewport.clientWidth * 0.75),
+            behavior: reduceMotion ? 'auto' : 'smooth',
+        });
     }
 
     // Меняем признак только для отображения в навигации.
@@ -97,6 +141,7 @@ export default function CarPartsNavigation({
         <div className="border-b border-[var(--border)] px-4 py-3 md:hidden">
             <div className="relative">
                 <div
+                    ref={viewportRef}
                     className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     onScroll={handleHorizontalScroll}
                 >
@@ -112,7 +157,7 @@ export default function CarPartsNavigation({
                                     onOpenCategory(item.id)
                                 }
                                 className={[
-                                    'shrink-0 rounded-xl px-3 py-2 text-sm font-medium transition',
+                                    'inline-flex min-h-12 shrink-0 items-center rounded-2xl px-4 py-3 text-base font-medium leading-tight transition',
                                     isActive
                                         ? 'bg-[var(--btn-primary)] text-[var(--btn-primary-text)]'
                                         : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text)]',
@@ -125,6 +170,24 @@ export default function CarPartsNavigation({
                     })}
 
                 </div>
+                {canScrollRight && !scrollHintDismissed && (
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4">
+                        <button
+                            type="button"
+                            onClick={scrollCategoriesRight}
+                            aria-label="Показать следующие категории"
+                            title="Показать следующие категории"
+                            className="pointer-events-auto grid size-11 shrink-0 place-items-center text-[var(--btn-primary)] transition-transform active:scale-95"
+                        >
+                            <ChevronRight
+                                size={32}
+                                strokeWidth={3.5}
+                                aria-hidden="true"
+                                className="motion-safe:animate-pulse"
+                            />
+                        </button>
+                    </div>
+                )}
                 <div
                     aria-hidden="true"
                     data-visible={horizontalScrolling}

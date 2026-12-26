@@ -7,6 +7,7 @@ import {normalizeArticle} from "@/features/admin/lib/system-store/normalizeArtic
 
 
 import { getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
+import { createClientId } from '@/lib/createClientId';
 
 /**
  * Простое определение категории по названию узла / детали
@@ -149,7 +150,7 @@ export function catalogArticleToCarPart(
         options?.category || detectCategory(article, options?.nodeName);
 
     return {
-        id: crypto.randomUUID(),
+        id: createClientId(),
         category,
         subcategory: options?.subcategory || 'other',
         assembly: options?.assembly,
@@ -295,7 +296,7 @@ export function isFluidArticle(article: CatalogArticle) {
 
 export function catalogArticleToFluid(article: CatalogArticle): CarFluidItem {
     return {
-        id: crypto.randomUUID(),
+        id: createClientId(),
         category: FLUID_NODE_TO_CATEGORY[article.nodeId] || 'otherFluid',
         name: article.name,
         brand: article.brand,
