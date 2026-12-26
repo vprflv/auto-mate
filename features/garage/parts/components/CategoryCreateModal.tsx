@@ -60,7 +60,7 @@ function CategoryCreateModalContent({
     };
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div data-lock-page-scroll className="fixed inset-0 z-[100] flex items-center justify-center p-4 max-md:pt-[calc(var(--app-header-height,0px)+1rem)]">
             <div
                 className="absolute inset-0 bg-black/60 backdrop-blur-sm"
                 onClick={onClose}
@@ -70,7 +70,7 @@ function CategoryCreateModalContent({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="category-create-title"
-                className="relative w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl"
+                className="relative flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl"
             >
                 <div className="mb-5 flex items-center justify-between">
                     <h3
@@ -91,12 +91,12 @@ function CategoryCreateModalContent({
                 </div>
 
                 {!isCustom ? (
-                    <div className="space-y-2">
+                    <div className="flex min-h-0 flex-1 flex-col space-y-2">
                         <p className="mb-4 text-sm text-[var(--text-muted)] max-md:text-base">
                             Выберите категорию или создайте свою.
                         </p>
 
-                        <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+                        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-1">
                             {SUGGESTED_CATEGORIES.map((suggestion) => {
                                 const exists = existingNames.has(
                                     normalizeName(suggestion)
@@ -139,7 +139,7 @@ function CategoryCreateModalContent({
                         </button>
                     </div>
                 ) : (
-                    <div className="space-y-4">
+                    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1">
                         <button
                             type="button"
                             onClick={() => setIsCustom(false)}

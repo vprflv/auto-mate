@@ -2,6 +2,8 @@
 
 import type { useCarPartsCard } from '@/features/garage/parts/hooks/useCarPartsCard';
 
+import { Trash2 } from 'lucide-react';
+
 import { useEnabledPartSubcategories } from '@/features/garage/parts/hooks/useEnabledPartSubcategories';
 import { getPartSubcategorySuggestions } from '@/features/garage/lib/config/partSubcategorySuggestions';
 
@@ -31,6 +33,7 @@ type Props = Pick<
 > & {
     carId: string;
     onCreateSubcategory: () => void;
+    onDeleteCategory: (id: string) => void;
 };
 
 export default function CarPartsContent({
@@ -52,6 +55,7 @@ export default function CarPartsContent({
                                             addItemToSection,
                                             back,
                                             onCreateSubcategory,
+                                            onDeleteCategory,
                                         }: Props) {
     const categoryAssemblies = assemblies.filter(node => node.category === category);
     const selectedCategory = categories.find(
@@ -89,14 +93,26 @@ export default function CarPartsContent({
                 </div>
             ) : !sub ? (
                 <div>
-                    <div className="mb-5">
-                        <h3 className="text-base font-semibold text-[var(--text)]">
-                            {selectedCategory?.label}
-                        </h3>
+                    <div className="mb-5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                            <h3 className="text-base font-semibold text-[var(--text)]">
+                                {selectedCategory?.label}
+                            </h3>
 
-                        <p className="mt-0.5 text-sm text-[var(--text-muted)]">
-                            Выберите подкатегорию
-                        </p>
+                            <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                                Выберите подкатегорию
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => onDeleteCategory(category)}
+                            aria-label={`Удалить категорию ${selectedCategory?.label ?? ''}`.trim()}
+                            title="Удалить категорию"
+                            className="grid size-11 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--danger)] transition hover:border-[var(--danger)]/50 hover:bg-[var(--danger)]/10 active:scale-95 md:hidden"
+                        >
+                            <Trash2 size={20} aria-hidden="true" />
+                        </button>
                     </div>
 
                     <CarPartsSubcategoryView

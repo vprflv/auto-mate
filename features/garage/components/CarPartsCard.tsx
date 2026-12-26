@@ -154,6 +154,7 @@ export default function CarPartsCard({
                         onCreateSubcategory={() =>
                             setSubcategoryModalOpen(true)
                         }
+                        onDeleteCategory={setDeleteCategoryId}
                     />
                 </div>
             </div>

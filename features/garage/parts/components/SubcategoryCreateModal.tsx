@@ -48,6 +48,7 @@ export default function SubcategoryCreateModal({
 
     return (
         <div
+            data-lock-page-scroll
             className="fixed inset-0 z-[100] flex items-center justify-center p-4"
             onKeyDown={(event) => {
                 if (event.key === 'Escape') {

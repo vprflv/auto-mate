@@ -57,6 +57,7 @@ export default function EditPartModal({
 
     return createPortal(
         <div
+            data-lock-page-scroll
             className="fixed inset-0 z-50 flex items-end justify-center pt-[calc(var(--app-header-height,0px)+0.75rem)] sm:items-center sm:pb-3"
         >
             <div

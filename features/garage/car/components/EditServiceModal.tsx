@@ -342,7 +342,7 @@ export default function EditServiceModal({
     };
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center px-4 pb-4 pt-[calc(var(--app-header-height,0px)+1rem)] sm:px-6 sm:pb-6">
+        <div data-lock-page-scroll className="fixed inset-0 z-[200] flex items-center justify-center px-4 pb-4 pt-[calc(var(--app-header-height,0px)+1rem)] sm:px-6 sm:pb-6">
             {/* Overlay */}
             <div
                 className="absolute inset-0 z-0 bg-black/50 backdrop-blur-[2px]"

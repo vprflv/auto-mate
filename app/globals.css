@@ -167,6 +167,10 @@ html[data-theme='light'] [data-carr-light-palette] :is(a, button):focus-visible 
     --btn-primary-text: #000000;
 }
 
+html:has(dialog:modal, [data-lock-page-scroll]) {
+    overflow: hidden;
+}
+
 
 /* Scrollbar */
 html {

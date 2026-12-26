@@ -46,7 +46,7 @@ export default function NamePromptModal({
     };
 
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
+        <div data-lock-page-scroll className="fixed inset-0 z-[60] flex items-center justify-center px-4">
             {/* Backdrop */}
             <div
                 className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"

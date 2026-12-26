@@ -84,7 +84,7 @@ export default function EditFluidModal({
     };
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6">
+        <div data-lock-page-scroll className="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6">
             {/* Overlay */}
             <div
                 className="absolute inset-0 z-0 bg-black/50 backdrop-blur-[2px]"
