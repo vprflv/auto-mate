@@ -124,14 +124,6 @@ export default function CarPartsNavigation({
                         );
                     })}
 
-                    <button
-                        type="button"
-                        onClick={onCreateCategory}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-dashed border-[var(--border)] px-3 py-2 text-sm font-medium text-[var(--text-muted)] transition hover:border-[var(--btn-primary)] hover:text-[var(--text)]"
-                    >
-                        <span>＋</span>
-                        Категория
-                    </button>
                 </div>
                 <div
                     aria-hidden="true"

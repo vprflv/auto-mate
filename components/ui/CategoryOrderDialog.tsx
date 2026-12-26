@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Dialog } from 'radix-ui';
-import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, ListOrdered } from 'lucide-react';
 type Category = { id: string; label: string };
 
 type Props = {
@@ -10,9 +10,10 @@ type Props = {
     onSave: (ids: string[]) => void;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
+    compactOnMobile?: boolean;
 };
 
-export function CategoryOrderDialog({ getCategories, onSave, open: controlledOpen, onOpenChange }: Props) {
+export function CategoryOrderDialog({ getCategories, onSave, open: controlledOpen, onOpenChange, compactOnMobile }: Props) {
     const [internalOpen, setInternalOpen] = useState(false);
     const open = controlledOpen ?? internalOpen;
     const [order, setOrder] = useState<string[]>([]);
@@ -56,8 +57,14 @@ export function CategoryOrderDialog({ getCategories, onSave, open: controlledOpe
     return (
         <Dialog.Root open={open} onOpenChange={changeOpen}>
             <Dialog.Trigger asChild>
-                <button type="button" className="rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-sm font-medium hover:bg-[var(--bg-elevated)]">
-                    Порядок категорий
+                <button
+                    type="button"
+                    aria-label="Порядок категорий"
+                    title="Порядок категорий"
+                    className={`rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-sm font-medium hover:bg-[var(--bg-elevated)] max-md:min-h-11 ${compactOnMobile ? 'max-md:inline-grid max-md:size-11 max-md:place-items-center max-md:p-0' : ''}`}
+                >
+                    {compactOnMobile && <ListOrdered size={20} className="md:hidden" aria-hidden="true" />}
+                    <span className={compactOnMobile ? 'hidden md:inline' : undefined}>Порядок категорий</span>
                 </button>
             </Dialog.Trigger>
             <Dialog.Portal>

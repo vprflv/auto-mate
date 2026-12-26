@@ -51,7 +51,7 @@ export default function CarPartsItemsView({
     const count = activeNode ? visibleItems.length : items.length;
     const addPart = () => onAdd(activeNode);
 
-    const deleteButton = (key: string, name: string, showLabel = false) => {
+    const deleteButton = (key: string, name: string) => {
         const partCount = itemsByNode.get(key)?.length ?? 0;
         return (
             <ConfirmDeleteDialog
@@ -69,12 +69,9 @@ export default function CarPartsItemsView({
                 <button
                     type="button"
                     aria-label={`Удалить узел ${name}`}
-                    className={showLabel
-                        ? 'inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/10'
-                        : 'mr-1 mt-1 flex size-10 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]'}
+                    className="mr-1 mt-1 flex size-10 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]"
                 >
                     <Trash2 size={16} aria-hidden="true" />
-                    {showLabel && 'Удалить узел'}
                 </button>
             </ConfirmDeleteDialog>
         );
@@ -108,7 +105,7 @@ export default function CarPartsItemsView({
                 </div>
 
                 <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
-                    {activeNode ? deleteButton(selectedNode, activeNode, true) : (
+                    {!activeNode && (
                         <button
                             type="button"
                             onClick={() => setCreateOpen(true)}

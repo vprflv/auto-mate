@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import CategoryOrderHistoryDialog from '@/features/garage/parts/components/CategoryOrderHistoryDialog';
 
 import type { CarParts } from '@/types';
@@ -71,7 +72,7 @@ export default function CarPartsCard({
 
     return (
         <section className="overflow-hidden rounded-3xl border border-[var(--border)]/20 bg-[var(--card)] transition-colors duration-200">
-            <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-5 py-4">
+            <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-4 py-3 md:px-5 md:py-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-accent)]">
                     <span className="text-lg">🔧</span>
                 </div>
@@ -81,19 +82,27 @@ export default function CarPartsCard({
                         Запчасти
                     </h2>
 
-                    <p className="text-sm text-[var(--text-muted)]">
+                    <p className="hidden text-sm text-[var(--text-muted)] md:block">
                         Каталог деталей автомобиля
                     </p>
                 </div>
-                {card.categories.length > 1 && (
-                    <div className="ml-auto">
-                        <CategoryOrderHistoryDialog
-                            key={carId}
-                            getCategories={() => card.categories}
-                            onSave={card.saveCategoryOrder}
-                        />
-                    </div>
-                )}
+                <div className={`ml-auto flex shrink-0 items-center gap-2 ${card.categories.length > 1 ? '' : 'md:hidden'}`}>
+                    <button
+                        type="button"
+                        aria-label="Создать категорию"
+                        title="Создать категорию"
+                        onClick={openCategoryModal}
+                        className="inline-grid size-11 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--bg-elevated)] md:hidden"
+                    >
+                        <Plus size={20} aria-hidden="true" />
+                    </button>
+                    <CategoryOrderHistoryDialog
+                        key={carId}
+                        compactOnMobile
+                        getCategories={() => card.categories}
+                        onSave={card.saveCategoryOrder}
+                    />
+                </div>
             </div>
 
             {search && (
