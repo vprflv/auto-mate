@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useRef } from 'react';
+import MileageConfirmationDialog from '@/features/garage/components/MileageConfirmationDialog';
 
 import { useEditCar } from '../hooks/useEditCar';
 import { useCatalogCarSelection } from '@/features/garage/add/hooks/useCatalogCarSelection';
@@ -8,6 +10,7 @@ import { CarVinField } from '@/features/garage/add/components/CarVinField';
 import { CarCatalogFields } from '@/features/garage/add/components/CarCatalogFields';
 import { CarBasicsFields } from '@/features/garage/add/components/CarBasicsFields';
 import { CarSpecificationFields } from '@/features/garage/add/components/CarSpecificationFields';
+import styles from '@/features/garage/add/components/AddCar.module.css';
 
 export default function EditCarForm() {
     const {
@@ -17,8 +20,11 @@ export default function EditCarForm() {
         error,
         form,
         updateField,
+        updateIdentifier,
         handleSave,
+        mileagePrompt,
     } = useEditCar();
+    const mileageRef = useRef<HTMLInputElement>(null);
 
     const selection = useCatalogCarSelection({
         form,
@@ -53,12 +59,12 @@ export default function EditCarForm() {
     }
 
     return (
-        <main className="mx-auto max-w-3xl px-6 py-10">
+        <main className={`${styles.page} ${styles.content} mx-auto max-w-3xl px-6 py-10`}>
             <h1 className="mb-2 text-3xl font-bold text-[var(--text)]">
                 Редактировать автомобиль
             </h1>
 
-            <p className="mb-8 text-[var(--text-muted)]">
+            <p className={`${styles.intro} mb-8 text-[var(--text-muted)]`}>
                 {car.make} {car.model} · {car.year}
             </p>
 
@@ -71,7 +77,7 @@ export default function EditCarForm() {
 
                     handleSave(event);
                 }}
-                className="space-y-6"
+                className={`${styles.manual} space-y-6`}
             >
                 <fieldset
                     disabled={saving}
@@ -83,6 +89,7 @@ export default function EditCarForm() {
                         </span>
                         <input
                             id="current-mileage"
+                            ref={mileageRef}
                             name="currentMileage"
                             type="text"
                             inputMode="numeric"
@@ -93,15 +100,9 @@ export default function EditCarForm() {
                         />
                     </label>
 
-                    <CarVinField
-                        value={form.vin}
-                        onChange={value =>
-                            updateField('vin', value)
-                        }
-                    />
-                    <CarVinField mode="frame" value={form.frameNumber} onChange={value => updateField('frameNumber', value)} />
+                    <CarVinField mode="combined" value={form.vin || form.frameNumber} onChange={updateIdentifier} />
 
-                    <CarCatalogFields selection={selection} />
+                    <CarCatalogFields selection={selection} styledSelects selectsDisabled={saving} />
 
                     <CarBasicsFields
                         form={form}
@@ -109,19 +110,19 @@ export default function EditCarForm() {
                     />
 
                     <fieldset disabled={!!form.catalogModificationId} className="min-w-0">
-                        <CarSpecificationFields form={form} onChange={updateField} />
+                        <CarSpecificationFields form={form} onChange={updateField} styledSelects selectsDisabled={saving || Boolean(form.catalogModificationId)} />
                     </fieldset>
 
                     {error && (
                         <p
                             role="alert"
-                            className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-500"
+                            className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 px-4 py-3 text-sm text-[var(--danger)]"
                         >
                             {error}
                         </p>
                     )}
 
-                    <div className="flex gap-4">
+                    <div className={`${styles.formActions} flex gap-4`}>
                         <button
                             type="submit"
                             disabled={saving || !selection.loaded}
@@ -141,6 +142,10 @@ export default function EditCarForm() {
                     </div>
                 </fieldset>
             </form>
+            <MileageConfirmationDialog confirmation={mileagePrompt.confirmation}
+                onCancel={() => mileagePrompt.resolveConfirmation(false)}
+                onConfirm={() => mileagePrompt.resolveConfirmation(true)}
+                onReturnToMileage={() => mileageRef.current?.focus()} />
         </main>
     );
 }

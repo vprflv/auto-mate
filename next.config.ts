@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
+import { networkInterfaces } from "node:os";
+
+const localDevOrigins = Object.values(networkInterfaces())
+    .flatMap((addresses) => addresses ?? [])
+    .filter((address) => address.family === "IPv4" && !address.internal)
+    .map((address) => address.address);
 
 const nextConfig: NextConfig = {
+    allowedDevOrigins: [...new Set(localDevOrigins)],
   outputFileTracingExcludes: {
     '/*': ['./data/catalog/pilot/**/*', './data/catalog/published/**/*', './scripts/__pycache__/**/*', './.local-mail/**/*', './.env*'],
   },

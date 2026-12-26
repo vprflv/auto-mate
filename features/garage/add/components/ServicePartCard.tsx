@@ -17,12 +17,14 @@ import ServicePartClassification from './ServicePartClassification';
 import ServicePartDetails from './ServicePartDetails';
 import {addUserFluidCategory} from "@/features/garage/lib/userFluidCategories";
 
+import type { FluidFillOption } from '@/types/oil';
+
 type Props = {
     carId: string;
     part: PartForm;
     articles: ServiceArticleMatch[];
     index: number;
-    referenceFillCapacity?: string;
+    referenceFillCapacities?: FluidFillOption[];
     recommendedFillCapacity?: string;
     onChange: (
         id: string,
@@ -37,7 +39,7 @@ export default function ServicePartCard({
     part,
     articles,
     index,
-    referenceFillCapacity,
+    referenceFillCapacities,
     recommendedFillCapacity,
     onChange,
     onRemove,
@@ -142,7 +144,7 @@ export default function ServicePartCard({
             <ServicePartDetails
                 part={part}
                 articles={articles}
-                referenceFillCapacity={referenceFillCapacity}
+                referenceFillCapacities={referenceFillCapacities}
                 recommendedFillCapacity={recommendedFillCapacity}
                 onChange={onChange}
             />

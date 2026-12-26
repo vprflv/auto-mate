@@ -9,6 +9,7 @@ import {
 import { Car } from '@/types';
 import type { CatalogSection } from '@/types/catalog/catalog';
 import styles from './CatalogPageView.module.css';
+import CatalogPurchaseNotice from './CatalogPurchaseNotice';
 
 type Props = {
     car: Car;
@@ -54,22 +55,25 @@ export default function CatalogHeader({
                         </div>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={onRefresh}
-                        disabled={isFetching}
-                        className={`${styles.refresh} rounded-lg p-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--link)] disabled:opacity-50`}
-                        title="Обновить каталог"
-                    >
-                        <RefreshCw
-                            size={18}
-                            className={
-                                isFetching
-                                    ? 'animate-spin'
-                                    : ''
-                            }
-                        />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                        <CatalogPurchaseNotice carId={car.id} automated={showDisclaimer} />
+                        <button
+                            type="button"
+                            onClick={onRefresh}
+                            disabled={isFetching}
+                            className={`${styles.refresh} rounded-lg p-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--link)] disabled:opacity-50`}
+                            title="Обновить каталог"
+                        >
+                            <RefreshCw
+                                size={18}
+                                className={
+                                    isFetching
+                                        ? 'animate-spin'
+                                        : ''
+                                }
+                            />
+                        </button>
+                    </div>
                 </div>
 
                 <div className={`${styles.search} relative mt-3`}>

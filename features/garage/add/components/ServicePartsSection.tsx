@@ -15,11 +15,12 @@ import { catalogPreferenceFor, catalogReviewVersion, resolveCatalogPreference } 
 import { effectiveCatalogModels, getPublishedServiceFillOptions, loadVehicleCatalogIndex } from '@/features/catalog/lib/publishedCatalogClient';
 import { storedCatalogTarget } from '@/features/catalog/lib/publishedCatalogTypes';
 import { resolveCarCatalogIdentity } from '@/features/catalog/lib/carCatalogIdentity';
-import { formatFluidFillOption, getServiceFillCapacities, type ServiceFluidFillOptions } from '@/features/catalog/lib/fluidFillCapacities';
+import { getServiceFillCapacities, type ServiceFluidFillOptions } from '@/features/catalog/lib/fluidFillCapacities';
 
-function getReferenceFillCapacity(part: PartForm, capacities?: ServiceFluidFillOptions) {
+function getReferenceFillCapacities(part: PartForm, capacities?: ServiceFluidFillOptions) {
     if (part.itemType === 'fluid') {
-        return capacities?.[part.fluidCategory]?.map(formatFluidFillOption).join('; ');
+        const options = capacities?.[part.fluidCategory];
+        return options?.length ? options : undefined;
     }
 }
 
@@ -166,7 +167,7 @@ export default function ServicePartsSection({
                         part={part}
                         articles={articles}
                         index={index}
-                        referenceFillCapacity={getReferenceFillCapacity(part, capacities)}
+                        referenceFillCapacities={getReferenceFillCapacities(part, capacities)}
                         recommendedFillCapacity={getRecommendedFillCapacity(part, records, serviceDate, excludedRecordId)}
                         onChange={onChange}
                         onRemove={onRemove}

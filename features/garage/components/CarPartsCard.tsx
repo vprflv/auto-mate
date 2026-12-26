@@ -99,7 +99,7 @@ export default function CarPartsCard({
             {search && (
                 <PersonalCatalogSearchResults wideCards>
                     {results.map(item => (
-                        <CarPartItemCard key={item.id} carId={carId} item={item} onEdit={card.setEditItem} onDelete={card.deleteItem} />
+                        <CarPartItemCard key={item.id} item={item} onEdit={card.setEditItem} onDelete={card.deleteItem} />
                     ))}
                 </PersonalCatalogSearchResults>
             )}
@@ -136,6 +136,8 @@ export default function CarPartsCard({
                         createAssembly={card.createAssembly}
                         deleteAssembly={card.deleteAssembly}
                         openSubcategory={card.openSubcategory}
+                        selectedNode={card.selectedNode}
+                        openNode={card.openNode}
                         setEditItem={card.setEditItem}
                         deleteItem={card.deleteItem}
                         addItemToSection={card.addItemToSection}

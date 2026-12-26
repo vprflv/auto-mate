@@ -1,11 +1,10 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
 import { useCar } from '@/features/garage/car/hooks/useCar';
-import { replaceGarageQuery } from '@/features/garage/lib/replaceGarageQuery';
 
 import CarHeader from '@/features/garage/car/components/CarHeader';
 import CarTitle from '@/features/garage/car/components/CarTitle';
@@ -13,16 +12,30 @@ import CarSectionNav from '@/features/garage/car/components/CarSectionNav';
 import CarSectionContent from '@/features/garage/car/components/CarSectionContent';
 
 import type { CarSection } from '@/features/garage/car/types/types';
+import { emptyPartPath, getCarSection, updateCarDetailsQuery } from '@/features/garage/lib/carDetailsHistory';
 import styles from '@/features/garage/car/components/CarDetails.module.css';
 
 const CONTENT_ID = 'car-section-content';
 
-export default function CarPage() {
-    return <Suspense fallback={<p role="status">Загрузка...</p>}><CarPageContent /></Suspense>;
+function CarLoading() {
+    return (
+        <div data-carr-light-palette className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--text)]">
+            <p className="animate-pulse text-lg font-medium text-[var(--text-muted)]">Загрузка...</p>
+        </div>
+    );
 }
 
-function CarPageContent() {
+export default function CarPage() {
+    return <Suspense fallback={<CarLoading />}><CarDetails /></Suspense>;
+}
+
+function CarDetails() {
     const { id } = useParams<{ id: string }>();
+    const section = getCarSection(useSearchParams().get('section'));
+    const openSection = (nextSection: CarSection) => {
+        if (nextSection === section) return;
+        updateCarDetailsQuery({ ...emptyPartPath, catalogTab: null, section: nextSection === 'overview' ? null : nextSection });
+    };
 
     const {
         car,
@@ -34,25 +47,7 @@ function CarPageContent() {
         updateRecord,
     } = useCar(id);
 
-    const [otherSection, setOtherSection] =
-        useState<CarSection>('overview');
-    const requestedSection = useSearchParams().get('section');
-    const section = requestedSection === 'catalog' || requestedSection === 'service' ? requestedSection : otherSection;
-
-    function setSection(next: CarSection) {
-        if (next !== 'catalog' && next !== 'service') setOtherSection(next);
-        replaceGarageQuery({ section: next === 'catalog' || next === 'service' ? next : null });
-    }
-
-    if (loading) {
-        return (
-            <div data-carr-light-palette className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--text)]">
-                <p className="animate-pulse text-lg font-medium text-[var(--text-muted)]">
-                    Загрузка...
-                </p>
-            </div>
-        );
-    }
+    if (loading) return <CarLoading />;
 
     if (!car) {
         return (
@@ -82,7 +77,7 @@ function CarPageContent() {
 
                 <CarSectionNav
                     section={section}
-                    onChange={setSection}
+                    onChange={openSection}
                     contentId={CONTENT_ID}
                 />
 

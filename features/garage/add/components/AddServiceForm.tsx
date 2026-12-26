@@ -1,5 +1,7 @@
 'use client';
 
+import { useRef } from 'react';
+import MileageConfirmationDialog from '@/features/garage/components/MileageConfirmationDialog';
 import Link from 'next/link';
 import LoadingScreen from '@/components/layout/LoadingScreen';
 
@@ -43,9 +45,14 @@ export default function AddServiceForm({
         updatePart,
         removePart,
         submit,
+        mileageConfirmation,
+        confirmMileage,
+        cancelMileageConfirmation,
         photos,
         setPhotos,
     } = useAddService(carId);
+    const formRef = useRef<HTMLFormElement>(null);
+
 
     if (loading) return <LoadingScreen message="Загрузка…" />;
 
@@ -80,6 +87,7 @@ export default function AddServiceForm({
                 </p>
 
                 <form
+                    ref={formRef}
                     onSubmit={submit}
                     className={`${styles.form} space-y-6`}
                 >
@@ -137,6 +145,10 @@ export default function AddServiceForm({
                     </div>
                 </form>
             </main>
+
+            <MileageConfirmationDialog confirmation={mileageConfirmation}
+                onCancel={cancelMileageConfirmation} onConfirm={confirmMileage}
+                onReturnToMileage={() => formRef.current?.querySelector<HTMLInputElement>('[name="mileage"]')?.focus()} />
         </div>
     );
 }

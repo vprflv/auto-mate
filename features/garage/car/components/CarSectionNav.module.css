@@ -344,6 +344,189 @@
     transform: none;
 }
 
+.swipeHint {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    :global(html[data-theme='light']) .viewport {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    :global(html[data-theme='light']) .tab {
+        min-width: 0;
+        min-height: 48px;
+        padding: 6px 8px;
+        text-align: left;
+    }
+
+    :global(html[data-theme='light']) .tile {
+        flex-shrink: 0;
+    }
+
+    :global(html[data-theme='light']) .icon {
+        width: 18px;
+        height: 18px;
+    }
+
+    :global(html[data-theme='light']) .overviewMask {
+        width: 24px;
+    }
+
+    :global(html[data-theme='light']) .label {
+        line-height: 1.25;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    :global(html[data-theme='light']) .tab[data-danger='true'] {
+        grid-column: 1 / -1;
+        margin-top: 4px;
+        justify-content: center;
+    }
+
+    :global(html[data-theme='dark']) .root {
+        position: relative;
+        display: block;
+        padding: 0;
+    }
+
+    :global(html[data-theme='dark']) .arrow[data-at-edge='true'],
+    :global(html[data-theme='dark']) .viewport::before {
+        display: none;
+    }
+
+    :global(html[data-theme='dark']) .arrow {
+        position: absolute;
+        z-index: 1;
+        top: 50%;
+        height: 44px;
+        color: var(--btn-primary);
+        translate: 0 -50%;
+    }
+
+    :global(html[data-theme='dark']) .arrow[data-direction='previous'] {
+        inset-inline-start: 4px;
+    }
+
+    :global(html[data-theme='dark']) .arrow[data-direction='next'] {
+        inset-inline-end: 4px;
+    }
+
+    :global(html[data-theme='dark']) .arrow svg {
+        width: 30px;
+        height: 30px;
+    }
+
+    :global(html[data-theme='dark']) .viewport {
+        display: grid;
+        grid-auto-columns: 100%;
+        grid-auto-flow: column;
+        height: auto;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+    }
+
+    :global(html[data-theme='dark']) .viewport::-webkit-scrollbar {
+        display: none;
+    }
+
+    :global(html[data-theme='dark']) .tab {
+        position: relative;
+        inset: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 210px;
+        aspect-ratio: 4 / 3;
+        margin: 0;
+        padding: 12px;
+        border-radius: 16px;
+        text-align: center;
+        opacity: 1;
+        transform: none;
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+    }
+
+    :global(html[data-theme='dark']) .tab:focus-visible {
+        outline-offset: -3px;
+    }
+
+    :global(html[data-theme='dark']) .tab .tile,
+    :global(html[data-theme='dark']) .tab[aria-selected='true'] .tile {
+        width: clamp(106.4px, 36.1vw, 174.8px);
+        height: auto;
+        aspect-ratio: 1;
+        flex-shrink: 0;
+        border: 0;
+        background: transparent;
+        outline: none;
+        box-shadow: none;
+    }
+
+    :global(html[data-theme='dark']) .tab[aria-selected='true'] .tile {
+        color: var(--btn-primary);
+    }
+
+    :global(html[data-theme='dark']) .tab[data-danger='true'][aria-selected='true'] .tile {
+        color: var(--danger);
+    }
+
+    :global(html[data-theme='dark']) .icon {
+        width: 75.24%;
+        height: auto;
+        aspect-ratio: 1;
+    }
+
+    :global(html[data-theme='dark']) .overviewMask {
+        width: min(45.6vw, 212.8px);
+        flex-shrink: 0;
+    }
+
+    :global(html[data-theme='dark']) .label {
+        position: static;
+        width: auto;
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 600;
+        white-space: normal;
+        transform: none;
+    }
+
+    :global(html[data-theme='dark']) .swipeHint {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: block;
+        border-radius: inherit;
+        background: rgb(0 0 0 / 82%);
+        pointer-events: none;
+    }
+}
+
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+    :global(html[data-theme='dark']) .root[data-swipe-hint='true'] .arrow[data-direction='next'] svg {
+        animation: car-swipe-hint 1.5s ease-in-out infinite;
+    }
+}
+
+@keyframes car-swipe-hint {
+    0%, 60%, 100% {
+        opacity: 0.3;
+    }
+
+    25% {
+        opacity: 1;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .arrow,
     .tab,

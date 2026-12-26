@@ -5,7 +5,6 @@ import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import PartCardPhoto from '@/features/garage/components/PartCardPhoto';
 
 import { PartInstallationBadge } from '@/features/garage/components/PartInstallationBadge';
-import { BuyPartAction } from '@/features/price/components/BuyPartAction';
 import { PrepareForServiceButton } from '@/features/garage/components/ServicePreparation';
 import type { CarPartItem } from '@/types';
 import { getSubcategoryLabel } from '@/features/garage/lib/getSubcategories';
@@ -14,13 +13,12 @@ import { PartSectionIcon } from './CarPartsSectionCard';
 import styles from './CarPartItemCard.module.css';
 
 type Props = {
-    carId: string;
     item: CarPartItem;
     onEdit: (item: CarPartItem) => void;
     onDelete: (id: string) => boolean;
 };
 
-export default function CarPartItemCard({ carId, item, onEdit, onDelete }: Props) {
+export default function CarPartItemCard({ item, onEdit, onDelete }: Props) {
     const article = item.analogNumber?.trim() || item.oemNumber?.trim();
     const photo = item.photo?.trim();
     const subcategoryId = item.subcategory || 'other';
@@ -78,7 +76,6 @@ export default function CarPartItemCard({ carId, item, onEdit, onDelete }: Props
 
             <div className="mx-4 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pb-3 pt-2.5 max-sm:mx-5 max-sm:pb-4 max-sm:pt-3">
                 <PrepareForServiceButton source={{ itemType: 'part', item }} />
-                <BuyPartAction carId={carId} name={item.name} brand={item.brand} article={article} />
                 <ConfirmDeleteDialog
                     title={`Удалить запчасть «${item.name}»?`}
                     description="Запчасть будет удалена из личного каталога автомобиля."

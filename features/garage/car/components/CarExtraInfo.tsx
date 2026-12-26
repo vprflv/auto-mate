@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Pencil } from 'lucide-react';
 
 import type { Car } from '@/types';
 import { getGarageCars } from '@/features/garage/add/lib/storage';
-import { confirmLowerMileage } from '@/features/garage/lib/confirmLowerMileage';
+import { useMileageDecreaseConfirmation } from '@/features/garage/hooks/useMileageDecreaseConfirmation';
+import MileageConfirmationDialog from '@/features/garage/components/MileageConfirmationDialog';
 
 type Props = {
     car: Car;
@@ -15,13 +16,15 @@ type Props = {
 export default function CarExtraInfo({ car, onUpdateCar }: Props) {
     const [draft, setDraft] = useState<string | null>(null);
     const [error, setError] = useState('');
+    const mileageRef = useRef<HTMLInputElement>(null);
+    const mileagePrompt = useMileageDecreaseConfirmation();
 
     const closeMileageEdit = () => {
         setDraft(null);
         setError('');
     };
 
-    const saveMileage = (event: FormEvent<HTMLFormElement>) => {
+    const saveMileage = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (draft === null) return;
 
@@ -33,13 +36,14 @@ export default function CarExtraInfo({ car, onUpdateCar }: Props) {
         }
 
         try {
-            const savedCar = getGarageCars().find(item => item.id === car.id);
+            const findCar = () => getGarageCars().find(item => item.id === car.id);
+            if (!await mileagePrompt.requestConfirmation(mileage, () => findCar()?.currentMileage)) return;
+
+            const savedCar = findCar();
             if (!savedCar) {
                 setError('Автомобиль больше не найден в гараже.');
                 return;
             }
-
-            if (!confirmLowerMileage(mileage, savedCar.currentMileage)) return;
 
             if (mileage !== savedCar.currentMileage) {
                 onUpdateCar({ ...savedCar, currentMileage: mileage, updatedAt: new Date().toISOString() });
@@ -87,6 +91,7 @@ export default function CarExtraInfo({ car, onUpdateCar }: Props) {
                                 <input
                                     type="text"
                                     inputMode="numeric"
+                                    ref={mileageRef}
                                     autoFocus
                                     value={draft}
                                     onChange={event => {
@@ -153,6 +158,10 @@ export default function CarExtraInfo({ car, onUpdateCar }: Props) {
                     </p>
                 </div>
             )}
+            <MileageConfirmationDialog confirmation={mileagePrompt.confirmation}
+                onCancel={() => mileagePrompt.resolveConfirmation(false)}
+                onConfirm={() => mileagePrompt.resolveConfirmation(true)}
+                onReturnToMileage={() => mileageRef.current?.focus()} />
         </section>
     );
 }

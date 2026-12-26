@@ -47,6 +47,7 @@ function upsertFluid(
         name,
         brand:
             part.brand?.trim() || undefined,
+        oemNumber: part.oemNumber?.trim() || undefined,
         spec: part.spec?.trim() || undefined,
         volume: part.volume?.trim() || undefined,
     };
@@ -80,6 +81,7 @@ function upsertFluid(
         items[index] = {
             ...items[index],
             ...newItem,
+            oemNumber: newItem.oemNumber ?? items[index].oemNumber,
             volume: newItem.volume ?? items[index].volume,
             spec: newItem.spec ?? items[index].spec,
             categoryLabel:

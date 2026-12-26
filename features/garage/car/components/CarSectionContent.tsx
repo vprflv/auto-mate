@@ -3,7 +3,6 @@
 import {
     ClipboardPlus,
     Pencil,
-    Sparkles,
 } from 'lucide-react';
 
 import type { Car, ServiceRecord } from '@/types';
@@ -17,6 +16,7 @@ import ServiceHistory from './ServiceHistory';
 import DangerZone from './DangerZone';
 import CarPersonalCatalog from './CarPersonalCatalog';
 import CarSectionAction from './CarSectionAction';
+import SharedCatalogIcon from './SharedCatalogIcon';
 import styles from './CarDetails.module.css';
 
 import CarFluidsCard from '@/features/garage/oil/components/CarFluidsCard';
@@ -109,7 +109,7 @@ export default function CarSectionContent({
                 description="Каталог запчастей и технических жидкостей для этого автомобиля. Найденные позиции можно добавлять в личный каталог."
                 href={`/garage/${car.id}/catalog`}
                 actionLabel="Открыть общий каталог"
-                icon={Sparkles}
+                icon={SharedCatalogIcon}
             />
         );
     }

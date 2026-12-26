@@ -1,6 +1,7 @@
 'use client';
 
 import type { CatalogArticle, CatalogSection } from '@/types/catalog/catalog';
+import { catalogOriginalArticle } from '@/features/catalog/lib/catalogOriginalArticle';
 import { CatalogPartRow } from './article-card/CatalogPartRow';
 
 type Props = {
@@ -17,13 +18,7 @@ export default function CatalogArticleCard({ section, article, onShowDetails, on
         ...(article.isOem && article.oem ? [article.oem] : []),
         ...(article.originalNumbers ?? []),
     ])];
-    const items: CatalogArticle[] = numbers.map(number => article.canSave !== false && number === article.oem ? article : {
-        id: `${article.id}:oem:${number}`,
-        oem: number,
-        name: article.name,
-        nodeId: article.nodeId,
-        isOem: true,
-    });
+    const items = numbers.map(number => catalogOriginalArticle(article, number));
     const [primary = article] = items;
 
     return (

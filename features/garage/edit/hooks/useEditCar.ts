@@ -8,7 +8,9 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 
 import type { Car } from '@/types';
-import { confirmLowerMileage } from '@/features/garage/lib/confirmLowerMileage';
+import { isCompactFrameCandidate, splitVehicleIdentifier } from '@/features/garage/add/lib/catalogFrameRules';
+import { isValidVin, normalizeVin } from '@/features/garage/add/lib/config/vin';
+import { useMileageDecreaseConfirmation } from '@/features/garage/hooks/useMileageDecreaseConfirmation';
 import {
     flushGarageChanges,
     getGarageCars,
@@ -44,6 +46,7 @@ function createEmptyEditForm(): EditCarFormValues {
 export function useEditCar() {
     const params = useParams();
     const router = useRouter();
+    const mileagePrompt = useMileageDecreaseConfirmation();
 
     const id = typeof params.id === 'string'
         ? params.id
@@ -133,6 +136,13 @@ export function useEditCar() {
         setError('');
     };
 
+    const updateIdentifier = (value: string) => {
+        const vin = isValidVin(value) ? normalizeVin(value) : '';
+        const frameNumber = !vin && (value.includes('-') || isCompactFrameCandidate(value)) ? value : '';
+        setForm(previous => ({ ...previous, vin: frameNumber ? '' : vin || value, frameNumber }));
+        setError('');
+    };
+
     const handleChange = (
         event: ChangeEvent<
             HTMLInputElement |
@@ -154,7 +164,11 @@ export function useEditCar() {
 
         if (!car || saving) return;
 
-        const validationError = getManualFormError(form);
+        const resolvedFrame = isCompactFrameCandidate(form.frameNumber)
+            ? splitVehicleIdentifier(form.frameNumber, effectiveCatalogModels(storage.getState().masterModels)).frameNumber
+            : '';
+        const editedForm = resolvedFrame ? { ...form, frameNumber: resolvedFrame } : form;
+        const validationError = getManualFormError(editedForm);
 
         if (validationError) {
             setError(validationError);
@@ -182,20 +196,19 @@ export function useEditCar() {
         setError('');
 
         try {
-            const cars = getGarageCars();
+            if (!await mileagePrompt.requestConfirmation(mileage, () =>
+                getGarageCars().find(candidate => candidate.id === id)?.currentMileage
+            )) return;
 
-            const existingCar = cars.find(
-                candidate => candidate.id === id
-            );
+            const cars = getGarageCars();
+            const existingCar = cars.find(candidate => candidate.id === id);
 
             if (!existingCar) {
                 setError('Автомобиль больше не найден в гараже.');
                 return;
             }
 
-            if (!confirmLowerMileage(mileage, existingCar.currentMileage)) return;
-
-            const manualValues = mapManualFormToCar(form);
+            const manualValues = mapManualFormToCar(editedForm);
 
             const candidate: Car = {
                 ...existingCar,
@@ -282,7 +295,9 @@ export function useEditCar() {
         error,
         form,
         updateField,
+        updateIdentifier,
         handleChange,
         handleSave,
+        mileagePrompt,
     };
 }

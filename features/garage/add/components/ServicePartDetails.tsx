@@ -8,12 +8,15 @@ import { PartForm } from '@/features/garage/add/types/serviceForm';
 import { formatFluidVolume } from '@/features/garage/add/lib/formatFluidVolume';
 import {PartInstallationFields} from "@/features/garage/components/PartInstallationFields";
 
+import FillCapacityDetails, { FillCapacityRows } from '@/features/catalog/components/FillCapacityDetails';
 import { FLUID_FILL_CAPACITY_NOTICE } from '@/features/catalog/lib/fluidFillCapacities';
+
+import type { FluidFillOption } from '@/types/oil';
 
 type Props = {
     part: PartForm;
     articles: ServiceArticleMatch[];
-    referenceFillCapacity?: string;
+    referenceFillCapacities?: FluidFillOption[];
     recommendedFillCapacity?: string;
     onChange: (
         id: string,
@@ -31,7 +34,7 @@ const labelClass =
 export default function ServicePartDetails({
     part,
     articles,
-    referenceFillCapacity,
+    referenceFillCapacities,
     recommendedFillCapacity,
     onChange,
 }: Props) {
@@ -185,16 +188,14 @@ export default function ServicePartDetails({
                             />
                         </label>
 
-                        {referenceFillCapacity && (
-                            <div className="mt-2 space-y-1 text-xs">
-                                <p className="font-medium text-[var(--text)]">
-                                    Справочный заправочный объём: {referenceFillCapacity}
-                                </p>
-                                <p className="text-[var(--text-muted)]">{FLUID_FILL_CAPACITY_NOTICE}</p>
-                            </div>
+                        {referenceFillCapacities && (
+                            <FillCapacityDetails className="mt-2">
+                                <FillCapacityRows options={referenceFillCapacities} />
+                                <p className="text-xs text-[var(--text-muted)]">{FLUID_FILL_CAPACITY_NOTICE}</p>
+                            </FillCapacityDetails>
                         )}
 
-                        {!referenceFillCapacity && recommendedFillCapacity && (
+                        {!referenceFillCapacities && recommendedFillCapacity && (
                             <Tooltip.Provider delayDuration={250}>
                                 <Tooltip.Root>
                                     <Tooltip.Trigger asChild>

@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef } from 'react';
-import type { ComponentProps, ComponentType, CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { ComponentProps, ComponentType, CSSProperties, KeyboardEvent, ReactNode, UIEvent } from 'react';
 
 import {
     ChevronLeft,
@@ -9,12 +9,12 @@ import {
     ClipboardPlus,
     History,
     Pencil,
-    Settings,
     Trash2,
 } from 'lucide-react';
 
 import type { CarSection } from '@/features/garage/car/types/types';
 
+import SharedCatalogIcon from './SharedCatalogIcon';
 import styles from './CarSectionNav.module.css';
 
 type SectionIconProps = Pick<ComponentProps<'svg'>, 'className' | 'aria-hidden'>;
@@ -54,18 +54,6 @@ function PersonalCatalogIcon(props: SectionIconProps) {
             <circle cx="12" cy="9.3" r="2.3" />
             <path d="M8 16.8v-.7a4 4 0 0 1 8 0v.7Z" />
         </CatalogGearIcon>
-    );
-}
-
-function SharedCatalogIcon(props: SectionIconProps) {
-    return (
-        <svg {...props} viewBox="0 0 24 24" fill="currentColor" overflow="visible">
-            <Settings size={12} x={6} y={-1.5} strokeWidth={2.25} />
-            <circle cx="5.3" cy="14.2" r="1.85" />
-            <circle cx="12" cy="14.2" r="1.85" />
-            <circle cx="18.7" cy="14.2" r="1.85" />
-            <path d="M2.6 22v-2a2.7 2.7 0 0 1 5.4 0v2Zm6.7 0v-2a2.7 2.7 0 0 1 5.4 0v2Zm6.7 0v-2a2.7 2.7 0 0 1 5.4 0v2Z" />
-        </svg>
     );
 }
 
@@ -131,6 +119,10 @@ function getOffset(
     return index - activeIndex;
 }
 
+function isSwipeMenu(viewport: HTMLDivElement) {
+    return getComputedStyle(viewport).scrollSnapType === 'x mandatory';
+}
+
 export default function CarSectionNav({
                                           section,
                                           onChange,
@@ -139,10 +131,42 @@ export default function CarSectionNav({
     const buttons = useRef(
         new Map<CarSection, HTMLButtonElement>()
     );
+    const viewportRef = useRef<HTMLDivElement>(null);
+    const [swipeHintSeen, setSwipeHintSeen] = useState(false);
 
     const activeIndex = MENU.findIndex(
         (item) => item.id === section
     );
+    const showSwipeHint = activeIndex === 0 && !swipeHintSeen;
+
+    useLayoutEffect(() => {
+        const viewport = viewportRef.current;
+        if (!viewport) return;
+
+        const alignActiveTab = () => {
+            if (isSwipeMenu(viewport)) {
+                viewport.scrollLeft = activeIndex * viewport.clientWidth;
+            }
+        };
+
+        alignActiveTab();
+        const observer = new ResizeObserver(alignActiveTab);
+        observer.observe(viewport);
+        return () => observer.disconnect();
+    }, [activeIndex]);
+
+    const handleScroll = (event: UIEvent<HTMLDivElement>) => {
+        const viewport = event.currentTarget;
+        if (!isSwipeMenu(viewport) || !viewport.clientWidth) return;
+
+        const index = Math.round(viewport.scrollLeft / viewport.clientWidth);
+        const next = MENU[index];
+        const settled = Math.abs(viewport.scrollLeft - index * viewport.clientWidth) <= 1;
+        if (settled && next && next.id !== section) {
+            setSwipeHintSeen(true);
+            onChange(next.id);
+        }
+    };
 
     const move = (
         direction: number,
@@ -158,6 +182,9 @@ export default function CarSectionNav({
 
         if (nextIndex === activeIndex) return;
 
+        const viewport = viewportRef.current;
+        if (viewport && isSwipeMenu(viewport)) setSwipeHintSeen(true);
+
         const nextSection: CarSection = MENU[nextIndex].id;
 
         onChange(nextSection);
@@ -165,7 +192,7 @@ export default function CarSectionNav({
         const nextButton = buttons.current.get(nextSection);
 
         if (focusTab && nextButton) {
-            nextButton.focus();
+            nextButton.focus({ preventScroll: true });
         }
     };
 
@@ -196,11 +223,14 @@ export default function CarSectionNav({
     return (
         <div
             className={styles.root}
+            data-swipe-hint={showSwipeHint}
             onKeyDown={handleKeyDown}
         >
             <button
                 type="button"
                 className={styles.arrow}
+                data-direction="previous"
+                data-at-edge={activeIndex === 0}
                 aria-label="Предыдущий раздел"
                 onClick={() => move(-1)}
             >
@@ -208,10 +238,12 @@ export default function CarSectionNav({
             </button>
 
             <div
+                ref={viewportRef}
                 className={styles.viewport}
                 role="tablist"
                 aria-label="Разделы автомобиля"
                 aria-orientation="horizontal"
+                onScroll={handleScroll}
             >
                 {MENU.map((item, index) => {
                     const offset = getOffset(
@@ -289,6 +321,9 @@ export default function CarSectionNav({
                             <span className={styles.label}>
                                 {item.label}
                             </span>
+                            {index === 0 && showSwipeHint && (
+                                <span className={styles.swipeHint} aria-hidden="true" />
+                            )}
                         </button>
                     );
                 })}
@@ -297,6 +332,8 @@ export default function CarSectionNav({
             <button
                 type="button"
                 className={styles.arrow}
+                data-direction="next"
+                data-at-edge={activeIndex === MENU.length - 1}
                 aria-label="Следующий раздел"
                 onClick={() => move(1)}
             >

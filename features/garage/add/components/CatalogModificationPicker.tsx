@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ListChecks, Pencil } from 'lucide-react';
-import { CatalogSelect } from './CatalogSelect';
+import CatalogSearchSelect from './CatalogSearchSelect';
 import type { StoredMasterModel } from '@/features/admin/lib/system-store/types';
 import { compareCatalogModificationAttributes } from '@/features/catalog/lib/sortCatalogModifications';
 import type { CatalogVinMatch } from '../lib/catalogVinRules';
@@ -20,12 +20,9 @@ interface Props {
     onManual?: (model?: StoredMasterModel) => void;
     onNoMatch?: () => void;
     backLabel?: string;
-    styledSelects?: boolean;
 }
 
-const selectClass = 'w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-3 text-[var(--text)] focus-visible:outline-2 focus-visible:outline-[var(--link)] disabled:opacity-50';
-
-export function CatalogModificationPicker({ correctedVin, models, reason, identifier, hint, onBack, onChoose, onManual, onNoMatch, backLabel = 'К поиску автомобиля', styledSelects = false }: Props) {
+export function CatalogModificationPicker({ correctedVin, models, reason, identifier, hint, onBack, onChoose, onManual, onNoMatch, backLabel = 'К поиску автомобиля' }: Props) {
     const [brandSlug, setBrandSlug] = useState('');
     const [modelSlug, setModelSlug] = useState('');
     const [showAll, setShowAll] = useState(false);
@@ -82,34 +79,44 @@ export function CatalogModificationPicker({ correctedVin, models, reason, identi
                 )}
                 {models.length > 0 && showCatalog && (
                     <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                        <label className="min-w-0 space-y-1 text-sm font-medium" htmlFor={selectId + '-brand'}>
-                            <span>Марка</span>
-                            <CatalogSelect
+                        <div className="min-w-0 space-y-1">
+                            <label className="block text-sm font-medium" htmlFor={selectId + '-brand'}>Марка</label>
+                            <CatalogSearchSelect
+                                field="brand"
                                 id={selectId + '-brand'}
-                                placeholder="Выберите марку"
                                 options={brands.map(([value, label]) => ({ value, label }))}
                                 value={brandSlug}
                                 onChange={value => {
                                     setBrandSlug(value);
                                     setModelSlug('');
                                 }}
-                                nativeClassName={selectClass}
-                                styled={styledSelects}
                             />
-                        </label>
-                        <label className="min-w-0 space-y-1 text-sm font-medium" htmlFor={selectId + '-model'}>
-                            <span>Модель</span>
-                            <CatalogSelect
+                        </div>
+                        <div className="min-w-0 space-y-1">
+                            <label className="block text-sm font-medium" htmlFor={selectId + '-model'}>Модель</label>
+                            <CatalogSearchSelect
+                                field="model"
                                 id={selectId + '-model'}
-                                placeholder="Выберите модель"
                                 options={brandModels.map(item => ({ value: item.modelSlug, label: item.modelName }))}
                                 value={modelSlug}
                                 onChange={setModelSlug}
                                 disabled={!brandSlug}
-                                nativeClassName={selectClass}
-                                styled={styledSelects}
                             />
-                        </label>
+                        </div>
+                        <div className="min-w-0 space-y-1 sm:col-span-2">
+                            <label className="block text-sm font-medium" htmlFor={selectId + '-modification'}>Модификация</label>
+                            <CatalogSearchSelect
+                                field="modification"
+                                id={selectId + '-modification'}
+                                options={modifications.map(item => ({ value: item.id, label: item.name }))}
+                                value=""
+                                onChange={id => {
+                                    const modification = modifications.find(item => item.id === id);
+                                    if (model && modification) onChoose({ model, modification });
+                                }}
+                                disabled={modifications.length === 0}
+                            />
+                        </div>
                     </div>
                 )}
             </div>
@@ -120,11 +127,6 @@ export function CatalogModificationPicker({ correctedVin, models, reason, identi
                         Выбрать из всего каталога
                     </button>
                 </div>
-            )}
-            {model && showCatalog && (
-                <ul aria-label="Готовые модификации" className="grid gap-2">
-                    {modifications.map(modification => renderChoice({ model, modification }))}
-                </ul>
             )}
             {(onManual || onNoMatch) && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] p-4">
                 {models.length > 0 && <p className="text-sm text-[var(--text-muted)]">Нет вашей модели или модификации?</p>}

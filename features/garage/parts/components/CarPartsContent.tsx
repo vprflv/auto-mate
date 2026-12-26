@@ -22,6 +22,8 @@ type Props = Pick<
     | 'createAssembly'
     | 'deleteAssembly'
     | 'openSubcategory'
+    | 'selectedNode'
+    | 'openNode'
     | 'setEditItem'
     | 'deleteItem'
     | 'addItemToSection'
@@ -43,6 +45,8 @@ export default function CarPartsContent({
                                             createAssembly,
                                             deleteAssembly,
                                             openSubcategory,
+                                            selectedNode,
+                                            openNode,
                                             setEditItem,
                                             deleteItem,
                                             addItemToSection,
@@ -111,7 +115,6 @@ export default function CarPartsContent({
             ) : (
                 <CarPartsItemsView
                     key={JSON.stringify([carId, category, sub])}
-                    carId={carId}
                     items={inSub}
                     assemblies={categoryAssemblies.filter(node => node.subcategory === sub)}
                     onCreateAssembly={createAssembly}
@@ -120,6 +123,8 @@ export default function CarPartsContent({
                       onDelete={deleteItem}
                     onAdd={addItemToSection}
                     onBack={back}
+                    selectedNode={selectedNode}
+                    onOpenNode={openNode}
                     title={
                         selectedSubcategory?.label ??
                         'Запчасти'

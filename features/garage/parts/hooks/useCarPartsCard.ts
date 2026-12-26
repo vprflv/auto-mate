@@ -3,8 +3,8 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { replaceGarageQuery } from '@/features/garage/lib/replaceGarageQuery';
-import { cleanPartAssembly, partAssemblyKey } from '../utils/personalPartAssemblies';
+import { emptyPartPath, replaceCatalogRoot, updateCarDetailsQuery } from '@/features/garage/lib/carDetailsHistory';
+import { cleanPartAssembly, getPartAssemblies, partAssemblyKey } from '../utils/personalPartAssemblies';
 
 import {
     CarPartItem,
@@ -128,6 +128,9 @@ export function useCarPartsCard({
         setCategoryOrder(readCategoryIds(getCategoryOrderKey(targetCarId)));
 
         setEditItem(null);
+        const closeEditor = () => setEditItem(null);
+        window.addEventListener('popstate', closeEditor);
+        return () => window.removeEventListener('popstate', closeEditor);
     }, [targetCarId]);
 
     const activeEnabledCategories =
@@ -220,18 +223,32 @@ export function useCarPartsCard({
         )
         : [];
 
-    // Навигация назад
-    const back = () => {
-        if (sub) {
-            replaceGarageQuery({ partSubcategory: null, partNode: null });
-        } else {
-            replaceGarageQuery({ partCategory: null, partSubcategory: null, partNode: null });
+    const requestedNode = query.get('partNode');
+    const selectedNode = sub && requestedNode && getPartAssemblies(
+        inSub,
+        assemblies.filter(node => node.category === category && node.subcategory === sub),
+    ).has(requestedNode) ? requestedNode : '';
+
+    const openSubcategory = (id: string, node = '') => {
+        if (!category) return;
+        if (id !== sub || !node) {
+            updateCarDetailsQuery({ partCategory: category, partSubcategory: id, partNode: null }, 'catalog-level');
         }
+        if (node) updateCarDetailsQuery({ partNode: node }, 'catalog-level');
+    };
+
+    const openNode = (node: string) => {
+        if (sub) updateCarDetailsQuery({ partNode: node }, 'catalog-level');
+    };
+
+    const back = () => {
+        if (selectedNode) updateCarDetailsQuery({ partNode: null }, 'up');
+        else if (sub) updateCarDetailsQuery({ partSubcategory: null, partNode: null }, 'up');
+        else replaceCatalogRoot(() => updateCarDetailsQuery(emptyPartPath, 'replace'));
     };
 
     // Открытие категории
     const openCategory = (id: string) => {
-        if (id === category) return;
         const existing = getCategoriesFor(targetCarId).find(
             (item) => item.id === id
         );
@@ -240,12 +257,7 @@ export function useCarPartsCard({
             enableSystemCategory(existing.id);
         }
 
-        replaceGarageQuery({ partCategory: id, partSubcategory: null, partNode: null });
-    };
-
-    const openSubcategory = (id: string) => {
-        if (id === sub) return;
-        replaceGarageQuery({ partSubcategory: id, partNode: null });
+        replaceCatalogRoot(() => updateCarDetailsQuery({ ...emptyPartPath, partCategory: id }, 'replace'));
     };
 
     // Добавление и редактирование запчасти
@@ -349,7 +361,7 @@ export function useCarPartsCard({
 
         refresh();
 
-        openCategory(created.key);
+        replaceCatalogRoot(() => updateCarDetailsQuery({ ...emptyPartPath, partCategory: created.key }, 'replace'));
     };
 
     // Создание подкатегории
@@ -417,7 +429,7 @@ export function useCarPartsCard({
         refresh();
 
         if (category === categoryId) {
-            replaceGarageQuery({ partCategory: null, partSubcategory: null, partNode: null });
+            replaceCatalogRoot(() => updateCarDetailsQuery(emptyPartPath, 'replace'));
             setEditItem(null);
         }
     };
@@ -490,6 +502,8 @@ export function useCarPartsCard({
         back,
         openCategory,
         openSubcategory,
+        selectedNode,
+        openNode,
 
         saveItem,
         deleteItem,

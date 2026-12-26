@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import type { ComponentProps, ComponentType } from 'react';
 
 type Props = {
     title: string;
     description: string;
     href: string;
     actionLabel: string;
-    icon: LucideIcon;
+    icon: ComponentType<Pick<ComponentProps<'svg'>, 'className' | 'aria-hidden'>>;
 };
 
 export default function CarSectionAction({
@@ -23,7 +23,7 @@ export default function CarSectionAction({
         <section className="flex min-h-[280px] flex-col rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 sm:p-8">
             <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-elevated)] text-[var(--link)]">
                 <Icon
-                    size={24}
+                    className="size-6"
                     aria-hidden="true"
                 />
             </div>

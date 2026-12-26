@@ -62,7 +62,7 @@ export default function CarFluidsCard(props: Props) {
     const matchesSearch = createPersonalCatalogMatcher(search);
     const results = search ? card.items.filter(item => matchesSearch(
         [item.name, item.brand, item.spec],
-        [item.spec]
+        [item.oemNumber, item.spec]
     )) : [];
 
     function renderFluid(item: (typeof card.items)[number]) {

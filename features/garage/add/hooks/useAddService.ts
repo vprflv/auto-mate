@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { formatFluidVolume } from '@/features/garage/add/lib/formatFluidVolume';
-import { confirmLowerMileage } from '@/features/garage/lib/confirmLowerMileage';
+import { getMileageDecrease } from '@/features/garage/lib/confirmLowerMileage';
 import { flushGarageChanges, getGarageCars, getServiceRecords, saveGarageCars, saveServiceRecords } from '@/features/garage/add/lib/storage';
 
 import type {
@@ -50,6 +50,7 @@ export function useAddService(carId: string) {
     const [car, setCar] = useState<Car | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [mileageConfirmation, setMileageConfirmation] = useState<{ mileage: number | undefined; previousMileage?: number } | null>(null);
 
     const [title, setTitle] = useState('');
 
@@ -58,6 +59,7 @@ export function useAddService(carId: string) {
     );
 
     const [mileage, setMileage] = useState('');
+    const mileageWasEdited = useRef(false);
     const [description, setDescription] = useState('');
     const [cost, setCost] = useState('');
     const [parts, setParts] = useState<PartForm[]>([]);
@@ -70,7 +72,8 @@ export function useAddService(carId: string) {
     useEffect(() => {
         const found = getGarageCars().find(item => item.id === carId) ?? null;
         setCar(found);
-        if (found?.currentMileage !== undefined) setMileage(String(found.currentMileage));
+        mileageWasEdited.current = false;
+        setMileage(found?.currentMileage === undefined ? '' : String(found.currentMileage));
         setLoading(false);
 
         const refreshCar = () => setCar(getGarageCars().find(item => item.id === carId) ?? null);
@@ -92,6 +95,11 @@ export function useAddService(carId: string) {
             const alreadyImported = new Set(previous.map(part => part.preparationItemId));
             return [...previous, ...prepared.filter(part => !alreadyImported.has(part.preparationItemId))];
         });
+    };
+
+    const updateMileage = (value: string) => {
+        if (value !== mileage) mileageWasEdited.current = true;
+        setMileage(value);
     };
 
     const addPart = () => {
@@ -174,11 +182,9 @@ export function useAddService(carId: string) {
         );
     };
 
-    const submit = async (event: React.FormEvent) => {
+    const submit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (saving) return;
-
-        if (!car || saving) return;
+        if (!car || saving || mileageConfirmation) return;
 
         if (!title.trim()) {
             toast.error('Укажите название работы');
@@ -199,8 +205,36 @@ export function useAddService(carId: string) {
             : undefined;
 
         const savedCar = getGarageCars().find(item => item.id === carId);
-        if (!confirmLowerMileage(parsedMileage, savedCar?.currentMileage)) return;
+        const decrease = getMileageDecrease(parsedMileage, savedCar?.currentMileage);
+        if (decrease) {
+            setMileageConfirmation(decrease);
+            return;
+        }
 
+        if (!mileageWasEdited.current && parsedMileage === savedCar?.currentMileage) {
+            setMileageConfirmation({ mileage: parsedMileage });
+            return;
+        }
+
+        void saveService(parsedMileage);
+    };
+
+    const confirmMileage = async () => {
+        if (!mileageConfirmation || saving) return;
+        const { mileage } = mileageConfirmation;
+        const currentMileage = getGarageCars().find(item => item.id === carId)?.currentMileage;
+        const decrease = getMileageDecrease(mileage, currentMileage);
+        if (decrease && decrease.previousMileage !== mileageConfirmation.previousMileage) {
+            setMileageConfirmation(decrease);
+            return;
+        }
+
+        setMileageConfirmation(null);
+        await saveService(mileage);
+    };
+
+    const saveService = async (parsedMileage: number | undefined) => {
+        if (!car || saving) return;
         setSaving(true);
 
         const serviceParts: ServicePart[] = parts.map(
@@ -490,7 +524,7 @@ export function useAddService(carId: string) {
         setDate,
 
         mileage,
-        setMileage,
+        setMileage: updateMileage,
 
         description,
         setDescription,
@@ -506,6 +540,9 @@ export function useAddService(carId: string) {
         removePart,
 
         submit,
+        mileageConfirmation,
+        confirmMileage,
+        cancelMileageConfirmation: () => setMileageConfirmation(null),
 
         photos,
         setPhotos,

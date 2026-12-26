@@ -4,12 +4,12 @@ import { useId, type RefObject } from 'react';
 import { BookmarkMinus, BookmarkPlus } from 'lucide-react';
 import type { CatalogArticle, CatalogSection } from '@/types/catalog/catalog';
 import { compactAnalogArticleNumber } from '@/features/catalog/lib/catalogArticleNumber';
+import { catalogOriginalArticle } from '@/features/catalog/lib/catalogOriginalArticle';
 import { catalogProductKey, normalizeArticle } from '@/features/admin/lib/system-store/normalizeArticle';
 import { formatFillCapacity } from '@/features/catalog/lib/fluidFillCapacities';
 import { installationKey } from '@/features/catalog/lib/partInstallations';
 import PartCardPhoto from '@/features/garage/components/PartCardPhoto';
 import { PartInstallationBadge } from '@/features/garage/components/PartInstallationBadge';
-import { BuyPartAction } from '@/features/price/components/BuyPartAction';
 import CatalogArticleTrust from '../CatalogTrustBadge';
 import { CatalogFitmentList } from './CatalogFitmentList';
 import { CopyNumberButton } from './CopyNumberButton';
@@ -17,18 +17,15 @@ import { CopyNumberButton } from './CopyNumberButton';
 type Props = {
     dialogRef: RefObject<HTMLDialogElement | null>;
     article: CatalogArticle;
-    carId: string;
-    oemActions?: {
-        items: CatalogArticle[];
-        isAlreadyAdded: (item: CatalogArticle) => boolean;
-        onToggle: (item: CatalogArticle) => void;
-    };
+    oemItems?: CatalogArticle[];
+    isAlreadyAdded: (item: CatalogArticle) => boolean;
+    onTogglePersonal: (item: CatalogArticle) => void;
     section: CatalogSection;
     catalogArticles: readonly CatalogArticle[];
     onClose: () => void;
 };
 
-export function CatalogArticleDialog({ dialogRef, article, carId, section, catalogArticles, oemActions, onClose }: Props) {
+export function CatalogArticleDialog({ dialogRef, article, section, catalogArticles, oemItems, isAlreadyAdded, onTogglePersonal, onClose }: Props) {
     const titleId = useId();
     const number = compactAnalogArticleNumber(article, section) ?? article.oem;
     const groups = catalogArticles.filter(group =>
@@ -41,15 +38,22 @@ export function CatalogArticleDialog({ dialogRef, article, carId, section, catal
         if (key && !oemNumbers.has(key)) oemNumbers.set(key, number);
     };
 
-    const actionableOem = new Map((oemActions?.items ?? []).map(item => [normalizeArticle(item.oem), item]));
     for (const number of article.originalNumbers ?? []) addOem(number);
     for (const group of groups) {
         if (group.isOem || group.canSave === false) addOem(group.oem);
         for (const number of group.originalNumbers ?? []) addOem(number);
     }
 
-    for (const item of oemActions?.items ?? []) addOem(item.oem);
-    if (article.isOem && !oemActions) oemNumbers.delete(normalizeArticle(article.oem));
+    for (const item of oemItems ?? []) addOem(item.oem);
+    if (article.isOem && !oemItems) oemNumbers.delete(normalizeArticle(article.oem));
+
+    const actionableOem = new Map((oemItems ?? []).map(item => [normalizeArticle(item.oem), item]));
+    for (const group of groups) {
+        if (group.isOem && group.canSave !== false && group.oem) {
+            const key = normalizeArticle(group.oem);
+            if (!actionableOem.has(key)) actionableOem.set(key, group);
+        }
+    }
 
     const variants = new Map<string, CatalogArticle>();
     const ownKey = catalogProductKey(article.brand, article.oem);
@@ -58,6 +62,21 @@ export function CatalogArticleDialog({ dialogRef, article, carId, section, catal
         const key = catalogProductKey(variant.brand, variant.oem);
         if (variant.id === article.id || key === ownKey) continue;
         if (!variants.has(key)) variants.set(key, variant);
+    }
+
+    function personalAction(item: CatalogArticle) {
+        if (item.canSave === false) return null;
+
+        const added = isAlreadyAdded(item);
+        const Icon = added ? BookmarkMinus : BookmarkPlus;
+        const label = added ? 'Убрать из личного каталога' : 'Сохранить в личный каталог';
+        return (
+            <button type="button" onClick={() => onTogglePersonal(item)}
+                aria-label={`${label}: ${item.oem}`} title={label}
+                className="shrink-0 rounded-lg p-1.5 text-[var(--link)] hover:bg-[var(--bg-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--link)]">
+                <Icon size={16} aria-hidden="true" />
+            </button>
+        );
     }
 
     return (
@@ -95,10 +114,11 @@ export function CatalogArticleDialog({ dialogRef, article, carId, section, catal
                         {article.oem && (
                             <div className="space-y-1">
                                 <p className="text-sm text-[var(--text-muted)]">{article.isOem ? 'OEM-номер' : 'Артикул'}</p>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1">
                                     <span title={number !== article.oem ? article.oem : undefined}
                                         className="min-w-0 break-all font-mono text-lg font-semibold text-[var(--link)] sm:text-xl">{number}</span>
                                     <CopyNumberButton value={article.oem} size="large" />
+                                    {personalAction(article)}
                                 </div>
                             </div>
                         )}
@@ -115,7 +135,6 @@ export function CatalogArticleDialog({ dialogRef, article, carId, section, catal
                             <p className="text-sm">Упаковка · {formatFillCapacity(article.packageVolumeLiters)}</p>
                         )}
                         {article.note && <p className="whitespace-pre-line break-words text-sm text-[var(--text-muted)]">{article.note}</p>}
-                        {article.canSave !== false && <BuyPartAction carId={carId} name={article.name} brand={article.brand} article={article.oem} />}
                     </div>
                 </section>
                 <section className="space-y-2">
@@ -135,21 +154,12 @@ export function CatalogArticleDialog({ dialogRef, article, carId, section, catal
                         <h3 className="text-sm font-semibold">Оригинальные номера</h3>
                         <ul className="divide-y divide-[var(--border)]">
                             {[...oemNumbers].map(([key, number]) => {
-                                const item = actionableOem.get(key);
-                                const added = Boolean(item && oemActions?.isAlreadyAdded(item));
-                                const PersonalIcon = added ? BookmarkMinus : BookmarkPlus;
-                                const action = added ? 'Убрать из личного каталога' : 'Сохранить в личный каталог';
+                                const item = actionableOem.get(key) ?? catalogOriginalArticle(article, number);
                                 return (
-                                    <li key={key} className="flex items-center gap-2 py-1">
-                                        <span className="min-w-0 flex-1 break-all font-mono text-sm font-semibold text-[var(--link)]">{number}</span>
+                                    <li key={key} className="flex min-w-0 items-center gap-1 py-1">
+                                        <span className="min-w-0 break-all font-mono text-sm font-semibold text-[var(--link)]">{number}</span>
                                         <CopyNumberButton value={number} />
-                                        {item && oemActions && (
-                                            <button type="button" onClick={() => oemActions.onToggle(item)}
-                                                aria-label={`${action}: ${number}`} title={action}
-                                                className="shrink-0 rounded-lg p-2 text-[var(--link)] hover:bg-[var(--bg-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--link)]">
-                                                <PersonalIcon size={16} aria-hidden="true" />
-                                            </button>
-                                        )}
+                                        {personalAction(item)}
                                     </li>
                                 );
                             })}
@@ -168,9 +178,11 @@ export function CatalogArticleDialog({ dialogRef, article, carId, section, catal
                                 return (
                                     <li key={key} className="flex flex-wrap items-center gap-x-2 py-1 text-sm">
                                         {variant.brand && <span className="font-medium">{variant.brand}</span>}
-                                        <span title={number !== variant.oem ? variant.oem : undefined} className="break-all font-mono font-semibold text-[var(--link)]">{number}</span>
-                                        <CopyNumberButton value={variant.oem} />
-                                        <BuyPartAction carId={carId} name={variant.name} brand={variant.brand} article={variant.oem} compact />
+                                        <div className="flex min-w-0 items-center gap-1">
+                                            <span title={number !== variant.oem ? variant.oem : undefined} className="min-w-0 break-all font-mono font-semibold text-[var(--link)]">{number}</span>
+                                            <CopyNumberButton value={variant.oem} />
+                                            {personalAction(variant)}
+                                        </div>
                                     </li>
                                 );
                             })}

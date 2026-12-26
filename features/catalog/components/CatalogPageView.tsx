@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CarCatalogPreference } from '@/types';
 import { requestCarCatalogReview, saveCarCatalogPreference } from '@/features/admin/lib/system-store/carCatalogReview';
@@ -9,8 +10,10 @@ import { useCarCatalog } from '@/features/garage/add/hooks/useCarCatalog';
 import { catalogPreferenceFor, catalogReviewVersion } from '../lib/catalogVehicleSelection';
 import type { CatalogArticle, CatalogNode, CatalogSection } from '@/types/catalog/catalog';
 import type { PartSectionIconProps } from '@/features/garage/parts/components/CarPartsSectionCard';
-import { FLUID_FILL_CAPACITY_NOTICE, formatFluidFillOption } from '../lib/fluidFillCapacities';
+import { FLUID_FILL_CAPACITY_NOTICE, getNodeFluidCategory } from '../lib/fluidFillCapacities';
+import { findNodePath } from '../lib/findNodeName';
 import { CatalogSectionLinks } from './CatalogSectionLinks';
+import FillCapacityDetails, { FillCapacityRows } from './FillCapacityDetails';
 import CatalogSubsectionCards from './CatalogSubsectionCards';
 import { useCatalogArticleDialog } from '../hooks/useCatalogArticleDialog';
 import { CatalogArticleDialog } from './article-card/CatalogArticleDialog';
@@ -233,6 +236,21 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
         return sectionIcons.get(nodeId);
     }
 
+    const fillCapacities = selectedNode?.fillCapacities ?? [];
+    const fluidCategory = selectedNode && 'fluidCategory' in selectedNode ? selectedNode.fluidCategory : undefined;
+    const isEngineOil = fluidCategory === 'engineOil' ||
+        (fluidCategory === undefined && !!catalog && !!selectedNode &&
+            findNodePath(catalog.nodes, selectedNode.id).some(title => getNodeFluidCategory({ title }) === 'engineOil'));
+    const engineOilVolume = isEngineOil
+        ? fillCapacities.find(option => option.method === 'unspecified') ??
+          fillCapacities.find(option => option.method === 'withFilter') ??
+          fillCapacities.find(option => option.method === 'full')
+        : undefined;
+    const visibleFillCapacities = engineOilVolume ? [engineOilVolume] : fillCapacities.filter(option =>
+        option.method !== 'unspecified' ||
+        !fillCapacities.some(other => other.method !== 'unspecified' && other.liters === option.liters)
+    );
+
     const searching = Boolean(search.trim());
     const subsectionNode = !searching && selectedNode?.children?.length ? selectedNode : undefined;
     const showPositions = !subsectionNode || filteredArticles.length > 0;
@@ -316,26 +334,14 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
                     )}
                     {showPositions && <CatalogArticlesHeader title={positionsTitle} count={filteredArticles.length} />}
 
-                    {isFluids && (
-                        <aside aria-label="Перед покупкой" className="mb-5 space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 text-sm">
-                            <p className="font-semibold">Перед покупкой</p>
-                            <p className="leading-relaxed text-[var(--text-muted)]">
-                                Информация в каталоге масел и технических жидкостей носит справочный характер.
-                                Перед покупкой уточните у продавца совместимость с вашей модификацией автомобиля и сверьте допуск с руководством производителя.
-                            </p>
-                        </aside>
-                    )}
-
-                    {isFluids && !searching && !!selectedNode?.fillCapacities?.length && (
-                        <div className="mb-5 space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
-                            <p className="text-sm font-semibold">
-                                Справочный заправочный объём
-                            </p>
-                            <ul className="space-y-1 text-sm">
-                                {selectedNode.fillCapacities.map(option => <li key={option.method}>{formatFluidFillOption(option)}</li>)}
-                            </ul>
-                            <p className="text-xs leading-relaxed text-[var(--text-muted)]">{FLUID_FILL_CAPACITY_NOTICE}</p>
-                        </div>
+                    {isFluids && !searching && visibleFillCapacities.length > 0 && (
+                        <FillCapacityDetails key={selectedNodeId ?? undefined} className="mb-3 md:w-1/2">
+                            <FillCapacityRows options={visibleFillCapacities} hideMethod={Boolean(engineOilVolume)} />
+                            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-950 [html[data-theme=dark]_&]:border-amber-400/30 [html[data-theme=dark]_&]:bg-amber-400/10 [html[data-theme=dark]_&]:text-amber-200">
+                                <TriangleAlert aria-hidden="true" className="mt-1 size-4 shrink-0" />
+                                <p>{FLUID_FILL_CAPACITY_NOTICE}</p>
+                            </div>
+                        </FillCapacityDetails>
                     )}
 
                     {showPositions && (filteredArticles.length === 0 ? (
@@ -395,19 +401,16 @@ function VehicleCatalogView({ carId, section }: Required<Props>) {
                     {articleDialog.isOpen && selectedArticle && (
                         <CatalogArticleDialog
                             dialogRef={articleDialog.dialogRef}
-                            carId={carId}
                             article={selectedArticle.article}
                             section={section}
-                            oemActions={selectedArticle.oemItems && {
-                                items: selectedArticle.oemItems,
-                                isAlreadyAdded,
-                                onToggle: item => {
-                                    if (isAlreadyAdded(item)) void removeFromPersonal(item);
-                                    else {
-                                        articleDialog.close();
-                                        addToPersonal(item);
-                                    }
-                                },
+                            oemItems={selectedArticle.oemItems}
+                            isAlreadyAdded={isAlreadyAdded}
+                            onTogglePersonal={item => {
+                                if (isAlreadyAdded(item)) void removeFromPersonal(item);
+                                else {
+                                    articleDialog.close();
+                                    addToPersonal(item);
+                                }
                             }}
                             catalogArticles={isFluids ? filteredArticles : catalog.articles}
                             onClose={articleDialog.close}

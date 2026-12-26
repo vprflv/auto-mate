@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import { compareCatalogModificationAttributes } from '@/features/catalog/lib/sortCatalogModifications';
 import VinDecodeForm from './VinDecodeForm';
 import ManualCarForm from './ManualCarForm';
@@ -102,19 +103,20 @@ export default function AddCarForm() {
     if (catalogPicker) {
         return (
             <div className={styles.picker}>
-                <CatalogModificationPicker
-                    correctedVin={correctedVin}
-                    models={catalogPicker.models}
-                    reason={catalogPicker.reason}
-                    styledSelects
-                    identifier={catalogPicker.identifier}
-                    hint={catalogPicker.hint}
-                    onBack={closeCatalogPicker}
-                    backLabel={manualMode ? 'К заполнению автомобиля' : undefined}
-                    onNoMatch={manualMode ? closeCatalogPicker : undefined}
-                    onChoose={chooseCatalogModification}
-                    onManual={enableManualMode}
-                />
+                <Suspense>
+                    <CatalogModificationPicker
+                        correctedVin={correctedVin}
+                        models={catalogPicker.models}
+                        reason={catalogPicker.reason}
+                        identifier={catalogPicker.identifier}
+                        hint={catalogPicker.hint}
+                        onBack={closeCatalogPicker}
+                        backLabel={manualMode ? 'К заполнению автомобиля' : undefined}
+                        onNoMatch={manualMode ? closeCatalogPicker : undefined}
+                        onChoose={chooseCatalogModification}
+                        onManual={enableManualMode}
+                    />
+                </Suspense>
             </div>
         );
     }

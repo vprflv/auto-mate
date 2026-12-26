@@ -88,6 +88,7 @@ export function useEditFluidModal({
                                   }: UseEditFluidModalProps) {
     const [name, setName] = useState('');
     const [brand, setBrand] = useState('');
+    const [oemNumber, setOemNumber] = useState('');
     const [spec, setSpec] = useState('');
     const [volume, setVolume] = useState('');
 
@@ -111,6 +112,7 @@ export function useEditFluidModal({
         if (item) {
             setName(item.name);
             setBrand(item.brand || '');
+            setOemNumber(item.oemNumber || '');
             setSpec(item.spec || '');
             setVolume(item.volume || '');
             setCategory(item.category);
@@ -133,6 +135,7 @@ export function useEditFluidModal({
         } else {
             setName('');
             setBrand('');
+            setOemNumber('');
             setSpec('');
             setVolume('');
             setCategory('engineOil');
@@ -253,6 +256,7 @@ export function useEditFluidModal({
             category,
             name: name.trim(),
             brand: brand.trim() || undefined,
+            oemNumber: oemNumber.trim() || undefined,
             spec: spec.trim() || undefined,
             volume: volume.trim() || undefined,
             photos: photos.length ? photos : undefined,
@@ -269,6 +273,9 @@ export function useEditFluidModal({
 
         brand,
         setBrand,
+
+        oemNumber,
+        setOemNumber,
 
         spec,
         setSpec,

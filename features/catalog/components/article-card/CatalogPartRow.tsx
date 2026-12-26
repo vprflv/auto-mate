@@ -53,7 +53,7 @@ export function CatalogPartRow({
             </div>
             {showAllOem && (
                 <button type="button" aria-haspopup="dialog" onClick={onShowDetails}
-                    className="shrink-0 rounded-sm px-1 py-1.5 text-xs font-semibold text-[var(--link)] underline decoration-dashed underline-offset-4 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]">
+                    className="shrink-0 rounded-sm px-1 py-1.5 text-xs font-semibold text-[var(--link)] underline decoration-dashed underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link)]">
                     Все OEM
                 </button>
             )}

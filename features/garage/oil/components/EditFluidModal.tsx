@@ -43,6 +43,8 @@ export default function EditFluidModal({
         setName,
         brand,
         setBrand,
+        oemNumber,
+        setOemNumber,
         spec,
         setSpec,
         volume,
@@ -162,6 +164,13 @@ export default function EditFluidModal({
                                 setBrand(event.target.value)
                             }
                             placeholder="Например: Motul"
+                        />
+
+                        <EditFluidField
+                            id="fluid-article"
+                            label="Артикул"
+                            value={oemNumber}
+                            onChange={event => setOemNumber(event.target.value)}
                         />
 
                         <EditFluidField
