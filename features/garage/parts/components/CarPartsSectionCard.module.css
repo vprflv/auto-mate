@@ -4,3 +4,11 @@
     mask-repeat: no-repeat;
     mask-size: 300% 300%;
 }
+
+.sectionIcon {
+    background-color: var(--link);
+    mask-image: url('/images/catalog/part-section-box.png');
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}

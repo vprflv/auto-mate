@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChevronRight, Layers3 } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getPartSectionIcon } from '../utils/partSectionIcons';
 import styles from './CarPartsSectionCard.module.css';
@@ -44,7 +44,7 @@ export default function CarPartsSectionCard({ name, countLabel, onOpen, custom, 
                     aria-hidden="true"
                     className="grid aspect-square w-full max-w-24 shrink-0 self-center place-items-center rounded-[28%] border border-[var(--link)]/20 bg-[var(--link)]/10 text-[var(--link)] md:max-w-28"
                 >
-                    <Layers3 className="size-1/2" strokeWidth={1.6} />
+                    <span className={cn(styles.sectionIcon, 'size-4/5')} />
                 </span>
 
                 <span className="flex min-h-7 w-full min-w-0 items-center justify-center text-center">
