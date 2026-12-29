@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, FolderTree } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getPartSectionIcon } from '../utils/partSectionIcons';
 import styles from './CarPartsSectionCard.module.css';
@@ -32,7 +32,7 @@ type Props = {
     action?: ReactNode;
 };
 
-export default function CarPartsSectionCard({ name, subcategoryId, parentName, countLabel, onOpen, custom, action }: Props) {
+export default function CarPartsSectionCard({ name, countLabel, onOpen, custom, action }: Props) {
     return (
         <div className="relative flex w-full min-w-0 rounded-2xl border border-[var(--btn-primary)] bg-[var(--bg-elevated)] shadow-sm transition-shadow hover:border-[var(--link)] hover:shadow-md">
             <button
@@ -40,7 +40,12 @@ export default function CarPartsSectionCard({ name, subcategoryId, parentName, c
                 onClick={onOpen}
                 className="group flex min-h-52 min-w-0 flex-1 flex-col items-start gap-3 rounded-2xl p-3 md:min-h-56 md:p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--btn-primary)]"
             >
-                <PartSectionIcon name={name} subcategoryId={subcategoryId} parentName={parentName} className="aspect-square w-full max-w-24 md:max-w-28" />
+                <span
+                    aria-hidden="true"
+                    className="grid aspect-square w-full max-w-24 shrink-0 self-center place-items-center rounded-[28%] border border-[var(--link)]/20 bg-[var(--link)]/10 text-[var(--link)] md:max-w-28"
+                >
+                    <FolderTree className="size-1/2" strokeWidth={1.6} />
+                </span>
 
                 <span className="flex min-h-7 w-full min-w-0 items-center justify-center text-center">
                     <span className="min-w-0 wrap-anywhere text-base font-semibold leading-snug text-[var(--text)] md:text-lg">
