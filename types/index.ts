@@ -66,6 +66,8 @@ export type Car = CarCatalogSelection & {
     facelift?: string;
     engine?: string;
     partsCatalog?: CarParts;
+    // Серверная схема гаража пока сохраняет только items/assemblies внутри partsCatalog.
+    partsCatalogSections?: CarPartSection[];
     servicePreparation?: ServicePreparationItem[];
     displacementL?: string;
     cylinders?: string;

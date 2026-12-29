@@ -13,7 +13,19 @@ function readLocal<T>(key: string): T[] {
 }
 
 export function getGarageCars(): Car[] {
-    return readAccountGarage()?.cars ?? readLocal<Car>(STORAGE_KEYS.garage);
+    const cars = readAccountGarage()?.cars ?? readLocal<Car>(STORAGE_KEYS.garage);
+    return cars.map(car => {
+        if (car.partsCatalogSections === undefined || car.partsCatalog?.sections !== undefined) {
+            return car;
+        }
+        return {
+            ...car,
+            partsCatalog: {
+                ...(car.partsCatalog ?? { items: [] }),
+                sections: car.partsCatalogSections,
+            },
+        };
+    });
 }
 
 export function saveGarageCars(cars: Car[]) {

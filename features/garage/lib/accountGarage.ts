@@ -30,8 +30,14 @@ async function loadAccount(accountId: string, signal?: AbortSignal) {
 }
 
 async function saveAccount(accountId: string, revision: number, snapshot: GarageSnapshot) {
+    const cars = snapshot.cars.map(car => {
+        const partsCatalogSections = car.partsCatalog?.sections ?? car.partsCatalogSections;
+        return partsCatalogSections === undefined
+            ? car
+            : { ...car, partsCatalogSections };
+    });
     const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accountId, revision, ...snapshot }) });
+        body: JSON.stringify({ accountId, revision, ...snapshot, cars }) });
     return { response, result: await response.json() };
 }
 
