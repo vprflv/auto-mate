@@ -42,10 +42,8 @@ export default function CarPartsSectionCard({ name, countLabel, onOpen, custom, 
             >
                 <span
                     aria-hidden="true"
-                    className="grid aspect-square w-full max-w-24 shrink-0 self-center place-items-center rounded-[28%] border border-[var(--link)]/20 bg-[var(--link)]/10 text-[var(--link)] md:max-w-28"
-                >
-                    <span className={cn(styles.sectionIcon, 'size-4/5')} />
-                </span>
+                    className={cn(styles.sectionIcon, 'aspect-square w-full max-w-24 shrink-0 self-center md:max-w-28')}
+                />
 
                 <span className="flex min-h-7 w-full min-w-0 items-center justify-center text-center">
                     <span className="min-w-0 wrap-anywhere text-base font-semibold leading-snug text-[var(--text)] md:text-lg">
