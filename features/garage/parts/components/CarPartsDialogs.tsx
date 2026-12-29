@@ -100,16 +100,18 @@ export default function CarPartsDialogs({
         createSubcategory(name);
     };
 
-    const closeAfterMove = (destinationId: string | null) => {
+    const closeAfterMove = (destinationId: string) => {
         if (!deleteSectionId) return;
-        deleteSection(deleteSectionId, 'move', destinationId);
-        onCloseDeleteModal();
+        if (deleteSection(deleteSectionId, 'move', destinationId)) {
+            onCloseDeleteModal();
+        }
     };
 
     const closeAfterDeleteAll = () => {
         if (!deleteSectionId) return;
-        deleteSection(deleteSectionId, 'cascade');
-        onCloseDeleteModal();
+        if (deleteSection(deleteSectionId, 'cascade')) {
+            onCloseDeleteModal();
+        }
     };
 
     return (

@@ -1,6 +1,7 @@
 import type { CarPartItem, CarPartSection } from '@/types';
 
-export const UNSORTED_SECTION_ID = 'section_unsorted';
+const LEGACY_UNSORTED_SECTION_ID = 'section_unsorted';
+const LEGACY_UNSORTED_SOURCE_KEY = '__unsorted__';
 
 export type SectionStats = {
     directParts: number;
@@ -19,6 +20,26 @@ export function sectionNameKey(value: string): string {
 
 export function isRootSection(section: CarPartSection): boolean {
     return section.parentId === null;
+}
+
+export function isLegacyUnsortedSection(section: CarPartSection): boolean {
+    return section.id === LEGACY_UNSORTED_SECTION_ID
+        || section.sourceKey === LEGACY_UNSORTED_SOURCE_KEY;
+}
+
+export function removeLegacyUnsortedSections(
+    sections: readonly CarPartSection[],
+): CarPartSection[] {
+    const removedIds = new Set(
+        sections.filter(isLegacyUnsortedSection).map(section => section.id),
+    );
+    if (removedIds.size === 0) return [...sections];
+
+    return sections
+        .filter(section => !removedIds.has(section.id))
+        .map(section => section.parentId && removedIds.has(section.parentId)
+            ? { ...section, parentId: null }
+            : section);
 }
 
 export function getChildSections(
@@ -114,20 +135,25 @@ export function resolveItemSectionId(
     item: CarPartItem,
     sections: readonly CarPartSection[],
 ): string {
-    if (item.sectionId && sections.some(section => section.id === item.sectionId)) {
-        return item.sectionId;
+    if (item.sectionId) {
+        const selected = sections.find(section => section.id === item.sectionId);
+        if (selected && !isLegacyUnsortedSection(selected)) return selected.id;
     }
 
-    const legacyRoot = sections.find(
-        section => section.parentId === null && section.sourceKey === item.category,
+    const rootSections = sections.filter(
+        section => section.parentId === null && !isLegacyUnsortedSection(section),
+    );
+    const legacyRoot = rootSections.find(
+        section => section.sourceKey === item.category,
     );
     if (legacyRoot) return legacyRoot.id;
 
-    if (sections.some(section => section.id === UNSORTED_SECTION_ID)) {
-        return UNSORTED_SECTION_ID;
-    }
+    const otherRoot = rootSections.find(section => section.sourceKey === 'other');
+    if (otherRoot) return otherRoot.id;
 
-    return sections[0]?.id ?? UNSORTED_SECTION_ID;
+    return rootSections[0]?.id
+        ?? sections.find(section => !isLegacyUnsortedSection(section))?.id
+        ?? '';
 }
 
 export function buildSectionStats(

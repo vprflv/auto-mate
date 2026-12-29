@@ -5,15 +5,13 @@ import { FolderInput, Trash2, X } from 'lucide-react';
 import SectionSelectDropdown from '@/features/garage/parts/components/SectionSelectDropdown';
 import SubcategoryCreateModal from '@/features/garage/parts/components/SubcategoryCreateModal';
 
-export const NEW_UNSORTED_DESTINATION = '__new_unsorted__';
-
 type DestinationOption = {
     id: string;
     label: string;
 };
 
 type PendingAction =
-    | { kind: 'move'; destinationId: string | null; destinationLabel: string }
+    | { kind: 'move'; destinationId: string; destinationLabel: string }
     | { kind: 'cascade' }
     | { kind: 'empty' };
 
@@ -26,7 +24,7 @@ type Props = {
     defaultDestinationId: string | null;
     onCreateSection: (name: string) => string | null;
     onClose: () => void;
-    onMoveAndDelete: (destinationId: string | null) => void;
+    onMoveAndDelete: (destinationId: string) => void;
     onDeleteAll: () => void;
 };
 
@@ -49,41 +47,27 @@ function ConfirmDeleteSectionModalContent({
     const initialDestination = defaultDestinationId
         && destinationOptions.some(option => option.id === defaultDestinationId)
         ? defaultDestinationId
-        : destinationOptions[0]?.id ?? NEW_UNSORTED_DESTINATION;
+        : destinationOptions[0]?.id ?? '';
     const [destinationId, setDestinationId] = useState(initialDestination);
     const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
     const [createSectionOpen, setCreateSectionOpen] = useState(false);
 
     const hasContents = itemCount > 0 || sectionCount > 0;
-    const allDestinationOptions = destinationOptions.some(
-        option => option.id === NEW_UNSORTED_DESTINATION,
-    )
-        ? destinationOptions
-        : [
-            ...destinationOptions,
-            {
-                id: NEW_UNSORTED_DESTINATION,
-                label: 'Новый корневой раздел «Без раздела»',
-            },
-        ];
-    const selectedDestination = allDestinationOptions.find(option => option.id === destinationId);
+    const selectedDestination = destinationOptions.find(option => option.id === destinationId);
 
     const askToMove = () => {
-        const destinationLabel = destinationId === NEW_UNSORTED_DESTINATION
-            ? 'новый корневой раздел «Без раздела»'
-            : `раздел «${selectedDestination?.label ?? ''}»`;
+        if (!destinationId || !selectedDestination) return;
         setPendingAction({
             kind: 'move',
-            destinationId: destinationId === NEW_UNSORTED_DESTINATION ? null : destinationId,
-            destinationLabel,
+            destinationId,
+            destinationLabel: `раздел «${selectedDestination.label}»`,
         });
     };
 
     const confirmPendingAction = () => {
         if (!pendingAction) return;
         if (pendingAction.kind === 'move') onMoveAndDelete(pendingAction.destinationId);
-        else if (pendingAction.kind === 'cascade') onDeleteAll();
-        else onMoveAndDelete(null);
+        else onDeleteAll();
     };
 
     return (
@@ -143,11 +127,16 @@ function ConfirmDeleteSectionModalContent({
                             id="delete-section-destination"
                             label="Куда перенести содержимое"
                             value={destinationId}
-                            options={allDestinationOptions}
+                            options={destinationOptions}
                             onChange={setDestinationId}
                             onCreate={() => setCreateSectionOpen(true)}
                             className="mb-4"
                         />
+                        {destinationOptions.length === 0 && (
+                            <p className="mb-4 text-sm text-[var(--text-muted)]">
+                                Создайте новый раздел, чтобы перенести в него содержимое.
+                            </p>
+                        )}
                     </>
                 )}
 
@@ -156,7 +145,8 @@ function ConfirmDeleteSectionModalContent({
                         <button
                             type="button"
                             onClick={askToMove}
-                            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--btn-primary)] px-4 py-3 text-sm font-semibold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)] active:scale-[0.98]"
+                            disabled={!destinationId}
+                            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--btn-primary)] px-4 py-3 text-sm font-semibold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <FolderInput size={18} aria-hidden="true" />
                             Перенести и удалить

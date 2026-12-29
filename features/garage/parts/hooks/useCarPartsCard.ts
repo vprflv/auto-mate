@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
 import type { CarPartItem, CarPartSection, CarParts, PartCategory } from '@/types';
@@ -11,12 +11,13 @@ import { emptyPartPath, replaceCatalogRoot, updateCarDetailsQuery } from '@/feat
 import { getCategoriesFor } from '@/features/garage/lib/getCategories';
 import { PART_CATEGORY_LABELS, PART_CATEGORY_ORDER } from '@/features/garage/lib/config/partCategories';
 import {
-    UNSORTED_SECTION_ID,
     buildSectionStats,
     getChildSections,
     getDescendantIds,
     getRootSection,
+    isLegacyUnsortedSection,
     normalizeSectionName,
+    removeLegacyUnsortedSections,
     reorderRootSections,
     resolveItemSectionId,
     sectionNameKey,
@@ -30,10 +31,19 @@ type Params = {
     onUpdateParts?: (parts: CarParts) => void;
 };
 
-const UNKNOWN_SOURCE_KEY = '__unsorted__';
-
 function createSectionId(): string {
     return `section_${createClientId()}`;
+}
+
+function getDefaultSections(carId: string): CarPartSection[] {
+    return getCategoriesFor(carId)
+        .filter(category => !category.isCustom)
+        .map(category => ({
+            id: `system:${category.id}`,
+            parentId: null,
+            name: category.label,
+            sourceKey: category.id,
+        }));
 }
 
 function buildDefaultSections(
@@ -42,35 +52,23 @@ function buildDefaultSections(
     storedSections?: CarPartSection[],
 ): CarPartSection[] {
     const sections: CarPartSection[] = storedSections
-        ? [...storedSections]
-        : getCategoriesFor(carId)
-            .filter(category => !category.isCustom)
-            .map(category => ({
-                id: `system:${category.id}`,
-                parentId: null,
-                name: category.label,
-                sourceKey: category.id,
-            }));
+        ? removeLegacyUnsortedSections(storedSections)
+        : getDefaultSections(carId);
 
-    const needsUnsorted = items.some(item => {
-        if (item.sectionId && sections.some(section => section.id === item.sectionId)) {
-            return false;
-        }
-        return !sections.some(
-            section => section.parentId === null && section.sourceKey === item.category,
-        );
+    return sections.length === 0 && items.length > 0
+        ? getDefaultSections(carId)
+        : sections;
+}
+
+function normalizeItemSections(
+    items: readonly CarPartItem[],
+    sections: readonly CarPartSection[],
+): CarPartItem[] {
+    return items.map(item => {
+        const sectionId = resolveItemSectionId(item, sections);
+        if (item.sectionId === sectionId || (!sectionId && !item.sectionId)) return item;
+        return { ...item, sectionId: sectionId || undefined };
     });
-
-    if (needsUnsorted && !sections.some(section => section.id === UNSORTED_SECTION_ID)) {
-        sections.push({
-            id: UNSORTED_SECTION_ID,
-            parentId: null,
-            name: 'Без раздела',
-            sourceKey: UNKNOWN_SOURCE_KEY,
-        });
-    }
-
-    return sections;
 }
 
 function getSectionCategory(sections: readonly CarPartSection[], sectionId: string): PartCategory {
@@ -87,9 +85,18 @@ export function useCarPartsCard({
                                     parts,
                                     onUpdateParts,
                                 }: Params) {
-    const items = parts?.items ?? [];
+    const items = useMemo(() => parts?.items ?? [], [parts?.items]);
     const targetCarId = carId || carInfo?.id || '';
-    const sections = buildDefaultSections(targetCarId, items, parts?.sections);
+    const sections = useMemo(
+        () => buildDefaultSections(targetCarId, items, parts?.sections),
+        [items, parts?.sections, targetCarId],
+    );
+    const legacyUnsortedSignature = (parts?.sections ?? [])
+        .filter(isLegacyUnsortedSection)
+        .map(section => section.id)
+        .sort()
+        .join('|');
+    const migratedLegacySignature = useRef<string | null>(null);
 
     const query = useSearchParams();
     const editorParam = query.get('partEditor');
@@ -146,13 +153,30 @@ export function useCarPartsCard({
         }));
 
     const persist = (nextSections: CarPartSection[], nextItems: CarPartItem[] = items) => {
+        const normalizedItems = normalizeItemSections(nextItems, nextSections);
         onUpdateParts?.({
             ...parts,
-            items: nextItems,
+            items: normalizedItems,
             assemblies: parts?.assemblies,
             sections: nextSections,
         });
     };
+
+    useEffect(() => {
+        if (!legacyUnsortedSignature) {
+            migratedLegacySignature.current = null;
+            return;
+        }
+        if (!onUpdateParts || migratedLegacySignature.current === legacyUnsortedSignature) return;
+
+        migratedLegacySignature.current = legacyUnsortedSignature;
+        onUpdateParts({
+            ...parts,
+            items: normalizeItemSections(items, sections),
+            assemblies: parts?.assemblies,
+            sections,
+        });
+    }, [items, legacyUnsortedSignature, onUpdateParts, parts, sections]);
 
     const openSection = (id: string) => {
         if (!sections.some(section => section.id === id) || id === selectedSectionId) return;
@@ -317,7 +341,7 @@ export function useCarPartsCard({
     const deleteSection = (
         sectionId: string,
         mode: 'move' | 'cascade',
-        destinationId?: string | null,
+        destinationId?: string,
     ) => {
         const target = sections.find(section => section.id === sectionId);
         if (!target || !onUpdateParts) return false;
@@ -335,33 +359,12 @@ export function useCarPartsCard({
         } else {
             nextSections = sections.filter(section => section.id !== sectionId);
 
-            const directItems = items.filter(
-                item => resolveItemSectionId(item, sections) === sectionId,
-            );
-            let targetDestinationId = destinationId === undefined
-                ? fallbackSectionId
-                : destinationId && !subtree.has(destinationId)
-                    && nextSections.some(section => section.id === destinationId)
-                    ? destinationId
-                    : null;
-
-            if ((destinationId === null || (directItems.length > 0 && !targetDestinationId))) {
-                let bucket = nextSections.find(
-                    section => section.parentId === null
-                        && sectionNameKey(section.name) === sectionNameKey('Без раздела'),
-                );
-                if (!bucket) {
-                    bucket = {
-                        id: createSectionId(),
-                        parentId: null,
-                        name: 'Без раздела',
-                        sourceKey: UNKNOWN_SOURCE_KEY,
-                        createdAt: new Date().toISOString(),
-                    };
-                    nextSections = [...nextSections, bucket];
-                }
-                targetDestinationId = bucket.id;
-            }
+            const targetDestinationId = destinationId
+                && !subtree.has(destinationId)
+                && nextSections.some(section => section.id === destinationId)
+                ? destinationId
+                : null;
+            if (!targetDestinationId) return false;
 
             nextSections = nextSections.map(section => section.parentId === sectionId
                 ? { ...section, parentId: targetDestinationId }
@@ -369,7 +372,7 @@ export function useCarPartsCard({
 
             nextItems = items.map(item =>
                 resolveItemSectionId(item, sections) === sectionId
-                    ? { ...item, sectionId: targetDestinationId ?? undefined }
+                    ? { ...item, sectionId: targetDestinationId }
                     : item,
             );
         }
