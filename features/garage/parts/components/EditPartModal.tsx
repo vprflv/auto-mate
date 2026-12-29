@@ -7,7 +7,11 @@ import type { CarPartItem, CarPartSection } from '@/types';
 
 import { useEditPartModal } from '@/features/garage/parts/hooks/useEditPartModal';
 import {PartInstallationFields} from "@/features/garage/components/PartInstallationFields";
-import { getOrderedSectionOptions } from '@/features/garage/lib/personalCatalogSections';
+import {
+    getRootSection,
+    getSectionOptionsWithinRoot,
+    isRootSection,
+} from '@/features/garage/lib/personalCatalogSections';
 import SectionSelectDropdown from '@/features/garage/parts/components/SectionSelectDropdown';
 import SubcategoryCreateModal from '@/features/garage/parts/components/SubcategoryCreateModal';
 
@@ -52,7 +56,19 @@ function EditPartModalContent({
     if (!form) return null;
 
     const articleField = item?.analogNumber?.trim() ? 'analogNumber' : 'oemNumber';
-    const sectionOptions = getOrderedSectionOptions(sections);
+    const rootOptions = sections
+        .filter(isRootSection)
+        .map(section => ({
+            id: section.id,
+            label: section.name,
+            fullLabel: section.name,
+        }));
+    const selectedRoot = form.sectionId ? getRootSection(sections, form.sectionId) : undefined;
+    const selectedRootId = selectedRoot?.id ?? rootOptions[0]?.id ?? '';
+    const sectionOptions = getSectionOptionsWithinRoot(sections, selectedRootId);
+    const selectedSectionId = sectionOptions.some(option => option.id === form.sectionId)
+        ? form.sectionId ?? selectedRootId
+        : selectedRootId;
 
     return createPortal(
         <div
@@ -130,14 +146,28 @@ function EditPartModalContent({
                     </div>
                 </div>
 
-                <SectionSelectDropdown
-                    id="edit-part-section"
-                    label="Раздел"
-                    value={form.sectionId ?? ''}
-                    options={sectionOptions}
-                    onChange={sectionId => set({ sectionId })}
-                    onCreate={() => setCreateSectionOpen(true)}
-                />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <SectionSelectDropdown
+                        id="edit-part-category"
+                        label="Категория"
+                        value={selectedRootId}
+                        options={rootOptions}
+                        onChange={rootId => set({ sectionId: rootId })}
+                        onCreate={() => setCreateSectionOpen(true)}
+                        multiline
+                    />
+
+                    <SectionSelectDropdown
+                        id="edit-part-section"
+                        label="Раздел"
+                        value={selectedSectionId}
+                        options={sectionOptions}
+                        onChange={sectionId => set({ sectionId })}
+                        searchable
+                        searchPlaceholder="Поиск по разделам"
+                        multiline
+                    />
+                </div>
 
                 <PartInstallationFields
                     partName={form.name}
@@ -264,9 +294,7 @@ function EditPartModalContent({
                 elevated
                 categoryName="Корневой раздел"
                 suggestions={[]}
-                existingNames={sectionOptions
-                    .filter(option => !option.label.includes(' / '))
-                    .map(option => option.label)}
+                existingNames={rootOptions.map(option => option.label)}
                 onClose={() => setCreateSectionOpen(false)}
                 onSubmit={name => {
                     const createdId = onCreateSection(name);

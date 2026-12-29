@@ -131,6 +131,67 @@ export function getOrderedSectionOptions(
     return result;
 }
 
+export type SectionDestinationOption = {
+    id: string;
+    label: string;
+    menuLabel: string;
+    fullLabel: string;
+    depth: number;
+};
+
+const MAX_FULL_SECTION_PATH_LENGTH = 5;
+const COMPACT_LEADING_SECTIONS = 2;
+
+export function getSectionOptionsWithinRoot(
+    sections: readonly CarPartSection[],
+    rootId: string,
+): SectionDestinationOption[] {
+    const root = sections.find(section => section.id === rootId && section.parentId === null);
+    if (!root) return [];
+
+    const result: SectionDestinationOption[] = [];
+    const visited = new Set<string>();
+
+    const visit = (section: CarPartSection, parentPath: readonly CarPartSection[]) => {
+        if (visited.has(section.id)) return;
+        visited.add(section.id);
+
+        const fullPath = [...parentPath, section];
+        const depth = fullPath.length - 1;
+        const relativeNames = fullPath.slice(1).map(item => item.name);
+        let label: string;
+
+        if (depth === 0) {
+            label = `${section.name} — без вложенного раздела`;
+        } else if (fullPath.length > MAX_FULL_SECTION_PATH_LENGTH) {
+            label = [
+                ...relativeNames.slice(0, COMPACT_LEADING_SECTIONS),
+                '…',
+                relativeNames[relativeNames.length - 1],
+            ].join(' / ');
+        } else {
+            label = relativeNames.join(' / ');
+        }
+
+        result.push({
+            id: section.id,
+            label,
+            menuLabel: depth === 0 ? label : section.name,
+            fullLabel: depth === 0
+                ? label
+                : fullPath.map(item => item.name).join(' / '),
+            depth,
+        });
+
+        for (const child of sections) {
+            if (child.parentId === section.id) visit(child, fullPath);
+        }
+    };
+
+    visit(root, []);
+    return result;
+}
+
 export function resolveItemSectionId(
     item: CarPartItem,
     sections: readonly CarPartSection[],
