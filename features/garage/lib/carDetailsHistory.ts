@@ -2,7 +2,12 @@ import type { CarSection } from '@/features/garage/car/types/types';
 
 const sections: readonly CarSection[] = ['overview', 'catalog', 'ai-catalog', 'service', 'add-service', 'edit', 'danger'];
 
-export const emptyPartPath = { partCategory: null, partSubcategory: null, partNode: null };
+export const emptyPartPath = {
+    partCategory: null,
+    partSubcategory: null,
+    partNode: null,
+    partSection: null,
+};
 
 export function getCarSection(value: string | null): CarSection {
     return sections.find(section => section === value) ?? 'overview';

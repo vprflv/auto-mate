@@ -1,36 +1,27 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { emptyPartPath, replaceCatalogRoot, updateCarDetailsQuery } from '@/features/garage/lib/carDetailsHistory';
-import { createClientId } from '@/lib/createClientId';
-import { cleanPartAssembly, getPartAssemblies, partAssemblyKey } from '../utils/personalPartAssemblies';
 
-import {
-    CarPartItem,
-    CarParts,
-    PartCategory,
-} from '@/types';
-
-import { getSubcategoriesFor } from '@/features/garage/lib/getSubcategories';
-
-import {
-    addUserSubcategory,
-    getUserSubcategories,
-    saveUserSubcategories,
-} from '@/features/garage/lib/userSubcategories';
-
-import {
-    addUserCategory,
-    getUserCategories,
-    saveUserCategories,
-} from '@/features/garage/lib/userCategories';
-
-import { getCategoriesFor, getCategoryLabel } from '@/features/garage/lib/getCategories';
-import { systemStore } from '@/features/admin/lib/systemStore';
-
+import type { CarPartItem, CarPartSection, CarParts, PartCategory } from '@/types';
 import type { CarSummaryInfo } from '@/features/garage/components/CarPartsCard';
+
+import { systemStore } from '@/features/admin/lib/systemStore';
+import { emptyPartPath, replaceCatalogRoot, updateCarDetailsQuery } from '@/features/garage/lib/carDetailsHistory';
+import { getCategoriesFor } from '@/features/garage/lib/getCategories';
+import { PART_CATEGORY_LABELS, PART_CATEGORY_ORDER } from '@/features/garage/lib/config/partCategories';
+import {
+    UNSORTED_SECTION_ID,
+    buildSectionStats,
+    getChildSections,
+    getDescendantIds,
+    getRootSection,
+    normalizeSectionName,
+    reorderRootSections,
+    resolveItemSectionId,
+    sectionNameKey,
+} from '@/features/garage/lib/personalCatalogSections';
+import { createClientId } from '@/lib/createClientId';
 
 type Params = {
     carId?: string;
@@ -39,52 +30,55 @@ type Params = {
     onUpdateParts?: (parts: CarParts) => void;
 };
 
-const normalizeCategoryName = (value: string): string =>
-    value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
+const UNKNOWN_SOURCE_KEY = '__unsorted__';
 
-const getEnabledCategoriesKey = (carId: string): string =>
-    `automate-enabled-part-categories:${carId}`;
-const getCategoryOrderKey = (carId: string): string =>
-    `automate-part-category-order:${carId}`;
-const hiddenCategory = (id: string) => `hidden:${id}`;
-
-function readEnabledCategories(carId: string): string[] {
-    return readCategoryIds(getEnabledCategoriesKey(carId));
+function createSectionId(): string {
+    return `section_${createClientId()}`;
 }
 
-function readCategoryIds(key: string): string[] {
-    if (typeof window === 'undefined') return [];
-
-    try {
-        const raw = localStorage.getItem(
-            key
-        );
-
-        if (!raw) return [];
-
-        const parsed: unknown = JSON.parse(raw);
-
-        if (!Array.isArray(parsed)) return [];
-
-        return parsed.filter(
-            (value): value is string =>
-                typeof value === 'string'
-        );
-    } catch {
-        return [];
-    }
-}
-
-function writeEnabledCategories(
+function buildDefaultSections(
     carId: string,
-    categories: string[]
-): void {
-    if (typeof window === 'undefined') return;
+    items: readonly CarPartItem[],
+    storedSections?: CarPartSection[],
+): CarPartSection[] {
+    const sections: CarPartSection[] = storedSections
+        ? [...storedSections]
+        : getCategoriesFor(carId)
+            .filter(category => !category.isCustom)
+            .map(category => ({
+                id: `system:${category.id}`,
+                parentId: null,
+                name: category.label,
+                sourceKey: category.id,
+            }));
 
-    localStorage.setItem(
-        getEnabledCategoriesKey(carId),
-        JSON.stringify(categories)
-    );
+    const needsUnsorted = items.some(item => {
+        if (item.sectionId && sections.some(section => section.id === item.sectionId)) {
+            return false;
+        }
+        return !sections.some(
+            section => section.parentId === null && section.sourceKey === item.category,
+        );
+    });
+
+    if (needsUnsorted && !sections.some(section => section.id === UNSORTED_SECTION_ID)) {
+        sections.push({
+            id: UNSORTED_SECTION_ID,
+            parentId: null,
+            name: 'Без раздела',
+            sourceKey: UNKNOWN_SOURCE_KEY,
+        });
+    }
+
+    return sections;
+}
+
+function getSectionCategory(sections: readonly CarPartSection[], sectionId: string): PartCategory {
+    const root = getRootSection(sections, sectionId);
+    const sourceKey = root?.sourceKey;
+    return sourceKey && PART_CATEGORY_ORDER.includes(sourceKey as PartCategory)
+        ? sourceKey as PartCategory
+        : 'other';
 }
 
 export function useCarPartsCard({
@@ -94,402 +88,313 @@ export function useCarPartsCard({
                                     onUpdateParts,
                                 }: Params) {
     const items = parts?.items ?? [];
-    const assemblies = parts?.assemblies ?? [];
-
     const targetCarId = carId || carInfo?.id || '';
+    const sections = buildDefaultSections(targetCarId, items, parts?.sections);
 
     const query = useSearchParams();
     const editorParam = query.get('partEditor');
-    const [editItemState, setEditItemState] =
-        useState<CarPartItem | null>(null);
+    const [editItemState, setEditItemState] = useState<CarPartItem | null>(null);
     const editItem = editorParam && editItemState?.id === editorParam ? editItemState : null;
 
+    useEffect(() => {
+        const closeEditor = () => setEditItemState(null);
+        window.addEventListener('popstate', closeEditor);
+        return () => window.removeEventListener('popstate', closeEditor);
+    }, []);
+
     const setEditItem = (item: CarPartItem | null) => {
-        setEditItemState(item);
-        if (item) {
-            if (editorParam !== item.id) {
-                updateCarDetailsQuery({ partEditor: item.id }, 'catalog-level');
+        const normalized = item
+            ? { ...item, sectionId: resolveItemSectionId(item, sections) }
+            : null;
+        setEditItemState(normalized);
+
+        if (normalized) {
+            if (editorParam !== normalized.id) {
+                updateCarDetailsQuery({ partEditor: normalized.id }, 'catalog-level');
             }
         } else if (editorParam) {
             updateCarDetailsQuery({ partEditor: null }, 'up');
         }
     };
 
-    // Категории, которые пользователь явно добавил
-    const [enabledSystemCategories, setEnabledSystemCategories] =
-        useState<string[]>([]);
-    const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
+    const requestedSection = query.get('partSection');
+    const legacyCategory = query.get('partCategory');
+    const legacySelectedId = legacyCategory
+        ? sections.find(section => section.parentId === null && section.sourceKey === legacyCategory)?.id
+        : undefined;
+    const selectedSection = sections.find(section => section.id === requestedSection)
+        ?? sections.find(section => section.id === legacySelectedId)
+        ?? null;
+    const selectedSectionId = selectedSection?.id ?? null;
+    const activeRoot = selectedSectionId
+        ? getRootSection(sections, selectedSectionId)
+        : undefined;
 
-    // Ключ автомобиля, для которого загружены категории
-    const [loadedCarId, setLoadedCarId] =
-        useState<string | null>(null);
+    const childSections = selectedSectionId
+        ? getChildSections(sections, selectedSectionId)
+        : [];
+    const sectionItems = selectedSectionId
+        ? items.filter(item => resolveItemSectionId(item, sections) === selectedSectionId)
+        : [];
+    const sectionStats = buildSectionStats(sections, items);
+    const categories = sections
+        .filter(section => section.parentId === null)
+        .map(section => ({
+            id: section.id,
+            label: section.name,
+            isCustom: !section.sourceKey,
+        }));
 
-    // Принудительное обновление после изменения
-    // пользовательских категорий и подкатегорий
-    const [, setRevision] = useState(0);
-
-    const refresh = () => {
-        setRevision((value) => value + 1);
+    const persist = (nextSections: CarPartSection[], nextItems: CarPartItem[] = items) => {
+        onUpdateParts?.({
+            ...parts,
+            items: nextItems,
+            assemblies: parts?.assemblies,
+            sections: nextSections,
+        });
     };
 
-    // Загружаем выбранные категории при смене автомобиля
-    useEffect(() => {
-        setEnabledSystemCategories(
-            readEnabledCategories(targetCarId)
+    const openSection = (id: string) => {
+        if (!sections.some(section => section.id === id) || id === selectedSectionId) return;
+        updateCarDetailsQuery(
+            { ...emptyPartPath, partSection: id },
+            'catalog-level',
         );
-
-        setLoadedCarId(targetCarId);
-        setCategoryOrder(readCategoryIds(getCategoryOrderKey(targetCarId)));
-
-        setEditItemState(null);
-        const closeEditor = () => setEditItemState(null);
-        window.addEventListener('popstate', closeEditor);
-        return () => window.removeEventListener('popstate', closeEditor);
-    }, [targetCarId]);
-
-    const activeEnabledCategories =
-        loadedCarId === targetCarId
-            ? enabledSystemCategories
-            : [];
-
-    // Сохраняем выбор системной категории
-    const enableSystemCategory = (id: string) => {
-        if (!targetCarId) return;
-
-        const current = readEnabledCategories(targetCarId);
-
-        if (current.includes(id) && !current.includes(hiddenCategory(id))) return;
-
-        const next = [...new Set([...current.filter(key => key !== hiddenCategory(id)), id])];
-
-        writeEnabledCategories(targetCarId, next);
-        setEnabledSystemCategories(next);
-        setLoadedCarId(targetCarId);
-    };
-
-    // Убираем системную категорию из выбранных
-    const disableSystemCategory = (id: string) => {
-        if (!targetCarId) return;
-
-        const current = readEnabledCategories(targetCarId);
-
-        const next = [...new Set([...current.filter(categoryId => categoryId !== id), hiddenCategory(id)])];
-
-        writeEnabledCategories(targetCarId, next);
-        setEnabledSystemCategories(next);
-        setLoadedCarId(targetCarId);
-    };
-
-    // Все существующие категории
-    const allCategories = getCategoriesFor(targetCarId);
-    for (const part of [...items, ...assemblies]) {
-        if (!allCategories.some(item => item.id === part.category)) {
-            allCategories.push({ id: part.category, label: getCategoryLabel(part.category, targetCarId), isCustom: false });
-        }
-    }
-
-    // Показываем:
-    // 1. Пользовательские категории
-    // 2. Явно добавленные системные категории
-    // 3. Системные категории с запчастями
-    const categoryRanks = new Map(
-        (loadedCarId === targetCarId ? categoryOrder : []).map((id, index) => [id, index])
-    );
-    const categories = allCategories.filter(
-        (item) =>
-            item.isCustom ||
-            (item.isDefault && !activeEnabledCategories.includes(hiddenCategory(item.id))) ||
-            activeEnabledCategories.includes(item.id) ||
-            assemblies.some(node => node.category === item.id) ||
-            items.some(
-                (part) => part.category === item.id
-            )
-    ).sort((a, b) =>
-        (categoryRanks.get(a.id) ?? categoryRanks.size) - (categoryRanks.get(b.id) ?? categoryRanks.size)
-    );
-
-    function saveCategoryOrder(ids: string[]) {
-        if (!targetCarId) return;
-        localStorage.setItem(getCategoryOrderKey(targetCarId), JSON.stringify(ids));
-        setCategoryOrder(ids);
-    }
-
-    const requestedCategory = query.get('partCategory');
-    const category = categories.some(item => item.id === requestedCategory) ? requestedCategory : null;
-    const inCategory = category
-        ? items.filter(
-            (item) => item.category === category
-        )
-        : [];
-
-    const subs = category
-        ? getSubcategoriesFor(
-            category as PartCategory
-        )
-        : [];
-
-    const requestedSubcategory = query.get('partSubcategory');
-    const sub = subs.some(item => item.id === requestedSubcategory) ? requestedSubcategory : null;
-    const inSub = sub
-        ? inCategory.filter(
-            (item) =>
-                (item.subcategory || 'other') === sub
-        )
-        : [];
-
-    const requestedNode = query.get('partNode');
-    const selectedNode = sub && requestedNode && getPartAssemblies(
-        inSub,
-        assemblies.filter(node => node.category === category && node.subcategory === sub),
-    ).has(requestedNode) ? requestedNode : '';
-
-    const openSubcategory = (id: string, node = '') => {
-        if (!category) return;
-        if (id !== sub || !node) {
-            updateCarDetailsQuery({ partCategory: category, partSubcategory: id, partNode: null }, 'catalog-level');
-        }
-        if (node) updateCarDetailsQuery({ partNode: node }, 'catalog-level');
-    };
-
-    const openNode = (node: string) => {
-        if (sub) updateCarDetailsQuery({ partNode: node }, 'catalog-level');
     };
 
     const back = () => {
-        if (selectedNode) updateCarDetailsQuery({ partNode: null }, 'up');
-        else if (sub) updateCarDetailsQuery({ partSubcategory: null, partNode: null }, 'up');
-        else replaceCatalogRoot(() => updateCarDetailsQuery(emptyPartPath, 'replace'));
+        if (!selectedSection) return;
+        const parentId = selectedSection.parentId
+            && sections.some(section => section.id === selectedSection.parentId)
+            ? selectedSection.parentId
+            : null;
+        updateCarDetailsQuery(
+            { ...emptyPartPath, partSection: parentId },
+            'up',
+        );
     };
 
-    // Открытие категории
-    const openCategory = (id: string) => {
-        const existing = getCategoriesFor(targetCarId).find(
-            (item) => item.id === id
-        );
+    const createStandaloneRootSection = (
+        name: string,
+        excludedIds: ReadonlySet<string> = new Set(),
+    ): string | null => {
+        const normalizedName = normalizeSectionName(name);
+        if (!normalizedName) return null;
 
-        if (existing && !existing.isCustom) {
-            enableSystemCategory(existing.id);
+        const existing = sections.find(
+            section => section.parentId === null
+                && sectionNameKey(section.name) === sectionNameKey(normalizedName),
+        );
+        if (existing && !excludedIds.has(existing.id)) return existing.id;
+
+        const created: CarPartSection = {
+            id: createSectionId(),
+            parentId: null,
+            name: normalizedName,
+            sourceKey: PART_CATEGORY_ORDER.find(
+                id => sectionNameKey(PART_CATEGORY_LABELS[id]) === sectionNameKey(normalizedName),
+            ),
+            createdAt: new Date().toISOString(),
+        };
+        persist([...sections, created]);
+        return created.id;
+    };
+
+    const createRootSection = (name: string) => {
+        const createdId = createStandaloneRootSection(name);
+        if (!createdId) return;
+        updateCarDetailsQuery(
+            { ...emptyPartPath, partSection: createdId },
+            'catalog-level',
+        );
+    };
+
+    const createChildSection = (name: string) => {
+        if (!selectedSection) return;
+        const normalizedName = normalizeSectionName(name);
+        if (!normalizedName) return;
+
+        const existing = sections.find(
+            section => section.parentId === selectedSection.id
+                && sectionNameKey(section.name) === sectionNameKey(normalizedName),
+        );
+        if (existing) {
+            openSection(existing.id);
+            return;
         }
 
-        replaceCatalogRoot(() => updateCarDetailsQuery({ ...emptyPartPath, partCategory: id }, 'replace'));
+        const created: CarPartSection = {
+            id: createSectionId(),
+            parentId: selectedSection.id,
+            name: normalizedName,
+            createdAt: new Date().toISOString(),
+        };
+        persist([...sections, created]);
+        updateCarDetailsQuery(
+            { ...emptyPartPath, partSection: created.id },
+            'catalog-level',
+        );
     };
 
-    // Добавление и редактирование запчасти
+    const saveCategoryOrder = (ids: string[]) => {
+        persist(reorderRootSections(sections, ids));
+    };
+
     const saveItem = (updated: CarPartItem) => {
-        const exists = items.some(
-            (item) => item.id === updated.id
-        );
+        const targetSectionId = updated.sectionId && sections.some(section => section.id === updated.sectionId)
+            ? updated.sectionId
+            : selectedSectionId ?? resolveItemSectionId(updated, sections);
+        const targetSection = sections.find(section => section.id === targetSectionId);
+        const saved: CarPartItem = {
+            ...updated,
+            sectionId: targetSectionId,
+            category: getSectionCategory(sections, targetSectionId),
+            subcategory: 'other',
+            assembly: targetSection?.name,
+        };
+        const exists = items.some(item => item.id === saved.id);
+        const nextItems = exists
+            ? items.map(item => item.id === saved.id ? saved : item)
+            : [...items, saved];
 
-        const next = exists
-            ? items.map((item) =>
-                item.id === updated.id
-                    ? updated
-                    : item
-            )
-            : [...items, updated];
-
-        onUpdateParts?.({ ...parts, items: next });
+        persist(sections, nextItems);
 
         const currentCarId = carId || carInfo?.id;
-
-        if (currentCarId && updated.name.trim()) {
-            const article =
-                (updated as any).oemNumber ||
-                (updated as any).article ||
-                '—';
-
-            const brand =
-                (updated as any).brand ||
-                ((updated as any).isOem
-                    ? 'Оригинал'
-                    : 'Не указан');
+        if (currentCarId && saved.name.trim()) {
+            const legacy = saved as CarPartItem & {
+                article?: string;
+                isOem?: boolean;
+                price?: number;
+            };
+            const article = saved.oemNumber || legacy.article || '—';
+            const brand = saved.brand || (legacy.isOem ? 'Оригинал' : 'Не указан');
 
             systemStore.addUserPart({
                 carId: currentCarId,
                 carBrand: carInfo?.brand,
                 carModel: carInfo?.model,
                 carYear: carInfo?.year,
-                axle: updated.axle,
-                side: updated.side,
+                axle: saved.axle,
+                side: saved.side,
                 carSpecs: carInfo?.carSpecs,
                 carVin: carInfo?.vin,
                 engine: carInfo?.engine,
                 engineCode: carInfo?.engineCode,
                 drivetrain: carInfo?.drivetrain,
                 transmission: carInfo?.transmission,
-                partName: updated.name.trim(),
+                partName: saved.name.trim(),
                 partBrand: brand,
                 partArticle: article,
-                isOem: Boolean(
-                    (updated as any).isOem ||
-                    (
-                        (updated as any).oemNumber &&
-                        !(updated as any).brand
-                    )
-                ),
+                isOem: Boolean(legacy.isOem || (saved.oemNumber && !saved.brand)),
                 itemType: 'Запчасть / Расходник',
-                category: updated.category,
-                subcategory: updated.subcategory,
-                quantity: updated.quantity || 1,
-                price: (updated as any).price,
+                category: saved.category,
+                subcategory: saved.subcategory,
+                quantity: saved.quantity || 1,
+                price: legacy.price,
                 source: 'user_manual',
                 note: 'Добавлено пользователем вручную в каталог автомобиля',
             });
         }
     };
 
-    // Удаление запчасти
     const deleteItem = (id: string) => {
         if (!onUpdateParts) return false;
-        onUpdateParts({
-            ...parts,
-            items: items.filter(
-                (item) => item.id !== id
-            ),
-        });
+        persist(sections, items.filter(item => item.id !== id));
         return true;
     };
 
-    // Создание или подключение категории
-    const createCategory = (name: string) => {
-        const trimmedName = name.trim();
-        if (!trimmedName) return;
-
-        const normalizedName =
-            normalizeCategoryName(trimmedName);
-
-        const existing = getCategoriesFor(targetCarId).find(
-            (item) =>
-                normalizeCategoryName(item.label) ===
-                normalizedName
-        );
-
-        // Если категория существует, не создаём дубль
-        if (existing) {
-            openCategory(existing.id);
-            return;
-        }
-
-        // Создаём пользовательскую категорию
-        const created = addUserCategory(trimmedName);
-
-        refresh();
-
-        replaceCatalogRoot(() => updateCarDetailsQuery({ ...emptyPartPath, partCategory: created.key }, 'replace'));
+    const getSectionDeleteSummary = (sectionId: string) => {
+        const descendants = new Set(getDescendantIds(sections, sectionId));
+        const target = sections.find(section => section.id === sectionId);
+        const resolvedItems = items.map(item => resolveItemSectionId(item, sections));
+        return {
+            itemCount: resolvedItems.filter(id => descendants.has(id)).length,
+            sectionCount: Math.max(0, descendants.size - 1),
+            parentId: target?.parentId && !descendants.has(target.parentId) ? target.parentId : null,
+        };
     };
 
-    // Создание подкатегории
-    const createSubcategory = (name: string) => {
-        if (!category) return;
+    const deleteSection = (
+        sectionId: string,
+        mode: 'move' | 'cascade',
+        destinationId?: string | null,
+    ) => {
+        const target = sections.find(section => section.id === sectionId);
+        if (!target || !onUpdateParts) return false;
 
-        const trimmedName = name.trim();
-        if (!trimmedName) return;
+        const subtree = new Set(getDescendantIds(sections, sectionId));
+        const fallbackSectionId = target.parentId && !subtree.has(target.parentId)
+            ? target.parentId
+            : null;
+        let nextSections: CarPartSection[];
+        let nextItems: CarPartItem[];
 
-        const created = addUserSubcategory(
-            category as PartCategory,
-            trimmedName
-        );
+        if (mode === 'cascade') {
+            nextSections = sections.filter(section => !subtree.has(section.id));
+            nextItems = items.filter(item => !subtree.has(resolveItemSectionId(item, sections)));
+        } else {
+            nextSections = sections.filter(section => section.id !== sectionId);
 
-        refresh();
+            const directItems = items.filter(
+                item => resolveItemSectionId(item, sections) === sectionId,
+            );
+            let targetDestinationId = destinationId === undefined
+                ? fallbackSectionId
+                : destinationId && !subtree.has(destinationId)
+                    && nextSections.some(section => section.id === destinationId)
+                    ? destinationId
+                    : null;
 
-        openSubcategory(created.key);
-    };
+            if ((destinationId === null || (directItems.length > 0 && !targetDestinationId))) {
+                let bucket = nextSections.find(
+                    section => section.parentId === null
+                        && sectionNameKey(section.name) === sectionNameKey('Без раздела'),
+                );
+                if (!bucket) {
+                    bucket = {
+                        id: createSectionId(),
+                        parentId: null,
+                        name: 'Без раздела',
+                        sourceKey: UNKNOWN_SOURCE_KEY,
+                        createdAt: new Date().toISOString(),
+                    };
+                    nextSections = [...nextSections, bucket];
+                }
+                targetDestinationId = bucket.id;
+            }
 
-    // Удаление категории
-    const deleteCategory = (categoryId: string) => {
-        const categoryInfo = getCategoriesFor(targetCarId).find(
-            (item) => item.id === categoryId
-        );
+            nextSections = nextSections.map(section => section.parentId === sectionId
+                ? { ...section, parentId: targetDestinationId }
+                : section);
 
-        // Удаляем детали категории, как и раньше.
-        // Вызывается после подтверждения в интерфейсе.
-        const nextItems = items.filter(
-            (item) => item.category !== categoryId
-        );
-
-        onUpdateParts?.({
-            ...parts,
-            items: nextItems,
-            assemblies: parts?.assemblies?.filter(node => node.category !== categoryId),
-        });
-
-        // Удаляем пользовательскую категорию
-        // только если она действительно пользовательская
-        if (categoryInfo?.isCustom) {
-            const userCategories = getUserCategories();
-
-            saveUserCategories(
-                userCategories.filter(
-                    (item) => item.key !== categoryId
-                )
+            nextItems = items.map(item =>
+                resolveItemSectionId(item, sections) === sectionId
+                    ? { ...item, sectionId: targetDestinationId ?? undefined }
+                    : item,
             );
         }
 
-        // Удаляем пользовательские подкатегории
-        const userSubcategories = getUserSubcategories();
+        persist(nextSections, nextItems);
 
-        saveUserSubcategories(
-            userSubcategories.filter(
-                (item) => item.category !== categoryId
-            )
-        );
-
-        // Системную категорию не удаляем из справочника,
-        // а только отключаем для этого автомобиля
-        if (categoryInfo && !categoryInfo.isCustom) {
-            disableSystemCategory(categoryId);
+        if (selectedSectionId && subtree.has(selectedSectionId)) {
+            replaceCatalogRoot(() => updateCarDetailsQuery(
+                { ...emptyPartPath, partSection: fallbackSectionId },
+                'replace',
+            ));
+            setEditItemState(null);
         }
-
-        refresh();
-
-        if (category === categoryId) {
-            replaceCatalogRoot(() => updateCarDetailsQuery(emptyPartPath, 'replace'));
-            setEditItem(null);
-        }
-    };
-
-    const createAssembly = (value: string) => {
-        const name = cleanPartAssembly(value);
-        if (!category || !sub || !name) return;
-
-        if (assemblies.some(node =>
-            node.category === category && node.subcategory === sub && partAssemblyKey(node.name) === partAssemblyKey(name)
-        )) return;
-
-        onUpdateParts?.({
-            ...parts,
-            items,
-            assemblies: [...assemblies, { category: category as PartCategory, subcategory: sub, name }],
-        });
-    };
-
-    const deleteAssembly = (key: string) => {
-        if (!category || !sub || !key || !onUpdateParts) return false;
-
-        onUpdateParts({
-            ...parts,
-            items: items.map(item =>
-                item.category === category && (item.subcategory || 'other') === sub && partAssemblyKey(item.assembly) === key
-                    ? { ...item, assembly: undefined }
-                    : item
-            ),
-            assemblies: assemblies.filter(node =>
-                !(node.category === category && node.subcategory === sub && partAssemblyKey(node.name) === key)
-            ),
-        });
 
         return true;
     };
 
-    // Открытие формы добавления запчасти
-    const addItemToSection = (assembly?: string) => {
-        if (!category) return;
-
+    const addItemToSection = () => {
+        if (!selectedSection) return;
         setEditItem({
             id: createClientId(),
-            category: category as PartCategory,
-            subcategory: sub || 'other',
-            assembly,
+            sectionId: selectedSection.id,
+            category: getSectionCategory(sections, selectedSection.id),
+            subcategory: 'other',
+            assembly: selectedSection.name,
             name: '',
             quantity: 1,
         });
@@ -497,35 +402,27 @@ export function useCarPartsCard({
 
     return {
         items,
-        assemblies,
-        createAssembly,
-        deleteAssembly,
-
-        category,
-        sub,
+        sections,
+        sectionStats,
+        categories,
+        category: activeRoot?.id ?? null,
+        selectedSection,
+        childSections,
+        sectionItems,
 
         editItem,
         setEditItem,
 
-        categories,
-        saveCategoryOrder,
-        inCategory,
-        subs,
-        inSub,
-
+        openSection,
         back,
-        openCategory,
-        openSubcategory,
-        selectedNode,
-        openNode,
-
+        createCategory: createRootSection,
+        createStandaloneRootSection,
+        createSubcategory: createChildSection,
+        saveCategoryOrder,
         saveItem,
         deleteItem,
-
-        deleteCategory,
-        createCategory,
-        createSubcategory,
-
+        getSectionDeleteSummary,
+        deleteSection,
         addItemToSection,
     };
 }

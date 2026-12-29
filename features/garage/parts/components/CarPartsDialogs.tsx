@@ -1,212 +1,161 @@
 'use client';
 
-import type { PartCategory } from '@/types';
 import type { useCarPartsCard } from '@/features/garage/parts/hooks/useCarPartsCard';
-
-import { getCategoriesFor } from '@/features/garage/lib/getCategories';
-import { getSubcategoriesFor } from '@/features/garage/lib/getSubcategories';
-import { getPartSubcategorySuggestions } from '@/features/garage/lib/config/partSubcategorySuggestions';
-
 import {
-    enablePartSubcategory, useEnabledPartSubcategories,
-    useHiddenPartSubcategories
-} from '@/features/garage/parts/hooks/useEnabledPartSubcategories';
+    getChildSections,
+    getDescendantIds,
+    getOrderedSectionOptions,
+    sectionNameKey,
+} from '@/features/garage/lib/personalCatalogSections';
 
-import EditPartModal from '@/features/garage/parts/components/EditPartModal';
 import CategoryCreateModal from '@/features/garage/parts/components/CategoryCreateModal';
+import ConfirmDeleteSectionModal from '@/features/garage/parts/components/ConfirmDeleteSectionModal';
+import EditPartModal from '@/features/garage/parts/components/EditPartModal';
 import SubcategoryCreateModal from '@/features/garage/parts/components/SubcategoryCreateModal';
-import ConfirmDeleteCategoryModal from '@/features/garage/components/ConfirmDeleteCategoryModal';
 
 type CardState = ReturnType<typeof useCarPartsCard>;
 
 type Props = Pick<
     CardState,
     | 'items'
-    | 'assemblies'
-    | 'category'
     | 'categories'
-    | 'subs'
+    | 'sections'
+    | 'selectedSection'
     | 'editItem'
     | 'setEditItem'
     | 'saveItem'
     | 'deleteItem'
     | 'createCategory'
+    | 'createStandaloneRootSection'
     | 'createSubcategory'
-    | 'deleteCategory'
-    | 'openCategory'
-    | 'openSubcategory'
+    | 'openSection'
+    | 'getSectionDeleteSummary'
+    | 'deleteSection'
 > & {
-    carId: string;
     categoryModalOpen: boolean;
     onCloseCategoryModal: () => void;
     subcategoryModalOpen: boolean;
     onCloseSubcategoryModal: () => void;
-    deleteCategoryId: string | null;
+    deleteSectionId: string | null;
     onCloseDeleteModal: () => void;
 };
 
-const normalize = (value: string): string =>
-    value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
-
 export default function CarPartsDialogs({
-                                            carId,
                                             items,
-                                            assemblies,
-                                            category,
                                             categories,
-                                            subs,
+                                            sections,
+                                            selectedSection,
                                             editItem,
                                             setEditItem,
                                             saveItem,
                                             deleteItem,
                                             createCategory,
+                                            createStandaloneRootSection,
                                             createSubcategory,
-                                            deleteCategory,
-                                            openCategory,
-                                            openSubcategory,
+                                            openSection,
+                                            getSectionDeleteSummary,
+                                            deleteSection,
                                             categoryModalOpen,
                                             onCloseCategoryModal,
                                             subcategoryModalOpen,
                                             onCloseSubcategoryModal,
-                                            deleteCategoryId,
+                                            deleteSectionId,
                                             onCloseDeleteModal,
                                         }: Props) {
-    const isCreating = editItem !== null && !items.some((item) => item.id === editItem.id);
-    const selectedCategory = categories.find(
-        (item) => item.id === category
-    );
-
-    const categoryToDelete = categories.find(
-        (item) => item.id === deleteCategoryId
-    );
-
-    const deleteCategoryItemsCount = deleteCategoryId
-        ? items.filter(
-            (item) => item.category === deleteCategoryId
-        ).length
-        : 0;
-
-    const deleteCategorySubcategoryCount = deleteCategoryId
-        ? getSubcategoriesFor(
-            deleteCategoryId as PartCategory
-        ).filter((item) => item.isCustom).length
-        : 0;
-
-    const suggestions = category
-        ? getPartSubcategorySuggestions(
-            category,
-            selectedCategory?.label ?? ''
-        )
+    const isCreating = editItem !== null && !items.some(item => item.id === editItem.id);
+    const siblingSections = selectedSection
+        ? getChildSections(sections, selectedSection.id)
         : [];
+    const sectionToDelete = deleteSectionId
+        ? sections.find(section => section.id === deleteSectionId)
+        : undefined;
+    const deleteSummary = deleteSectionId
+        ? getSectionDeleteSummary(deleteSectionId)
+        : { itemCount: 0, sectionCount: 0, parentId: null };
+    const parentSection = deleteSummary.parentId
+        ? sections.find(section => section.id === deleteSummary.parentId)
+        : undefined;
+    const excludedDestinationIds = new Set(
+        deleteSectionId ? getDescendantIds(sections, deleteSectionId) : [],
+    );
+    const destinationOptions = getOrderedSectionOptions(sections)
+        .filter(option => !excludedDestinationIds.has(option.id));
 
     const handleSelectExistingCategory = (name: string) => {
-        const existing = getCategoriesFor(carId).find(
-            (item) =>
-                normalize(item.label) === normalize(name)
+        const existing = categories.find(
+            category => sectionNameKey(category.label) === sectionNameKey(name),
         );
-
-        if (existing) {
-            openCategory(existing.id);
-        }
+        if (existing) openSection(existing.id);
     };
 
-    const handleSubmitSubcategory = (name: string) => {
-        if (!category) return;
-
-        const existing = subs.find(
-            (item) =>
-                normalize(item.label) === normalize(name)
+    const handleSubmitChildSection = (name: string) => {
+        if (!selectedSection) return;
+        const existing = siblingSections.find(
+            section => sectionNameKey(section.name) === sectionNameKey(name),
         );
-
         if (existing) {
-            enablePartSubcategory(
-                carId,
-                category,
-                existing.id
-            );
-
-            openSubcategory(existing.id);
+            openSection(existing.id);
             return;
         }
-
         createSubcategory(name);
     };
 
-    const handleDeleteCategory = () => {
-        if (!deleteCategoryId) return;
-
-        deleteCategory(deleteCategoryId);
+    const closeAfterMove = (destinationId: string | null) => {
+        if (!deleteSectionId) return;
+        deleteSection(deleteSectionId, 'move', destinationId);
         onCloseDeleteModal();
     };
 
-    const enabledSubcategoryIds =
-        useEnabledPartSubcategories(carId, category);
-
-    const hiddenSubcategoryIds =
-        useHiddenPartSubcategories(carId, category);
-
-    const existingSubcategoryNames = subs
-        .filter((sub) => {
-            const hasItems = items.some(
-                (item) =>
-                    item.category === category &&
-                    (item.subcategory || 'other') === sub.id
-            );
-
-            return (
-                hasItems ||
-                (!hiddenSubcategoryIds.includes(sub.id) &&
-                    (sub.isCustom ||
-                        enabledSubcategoryIds.includes(sub.id) ||
-                        assemblies.some(node => node.category === category && node.subcategory === sub.id)))
-            );
-        })
-        .map((sub) => sub.label);
+    const closeAfterDeleteAll = () => {
+        if (!deleteSectionId) return;
+        deleteSection(deleteSectionId, 'cascade');
+        onCloseDeleteModal();
+    };
 
     return (
         <>
             <EditPartModal
-                carId={carId}
-                items={items}
-                assemblies={assemblies}
-                open={!!editItem}
+                sections={sections}
+                open={Boolean(editItem)}
                 item={editItem}
                 isCreating={isCreating}
                 onClose={() => setEditItem(null)}
                 onSave={saveItem}
                 onDelete={isCreating ? undefined : deleteItem}
+                onCreateSection={name => createStandaloneRootSection(name)}
             />
 
             <CategoryCreateModal
                 open={categoryModalOpen}
-                existingCategories={categories.map(
-                    (item) => item.label
-                )}
+                existingCategories={categories.map(category => category.label)}
                 onClose={onCloseCategoryModal}
                 onCreate={createCategory}
-                onSelectExisting={
-                    handleSelectExistingCategory
-                }
+                onSelectExisting={handleSelectExistingCategory}
             />
 
             <SubcategoryCreateModal
-                open={subcategoryModalOpen && !!category}
-                categoryName={selectedCategory?.label ?? ''}
-                suggestions={suggestions}
-                existingNames={existingSubcategoryNames}
+                open={subcategoryModalOpen && Boolean(selectedSection)}
+                categoryName={selectedSection?.name ?? ''}
+                suggestions={[]}
+                existingNames={siblingSections.map(section => section.name)}
                 onClose={onCloseSubcategoryModal}
-                onSubmit={handleSubmitSubcategory}
+                onSubmit={handleSubmitChildSection}
             />
 
-            <ConfirmDeleteCategoryModal
-                open={!!deleteCategoryId}
-                categoryName={categoryToDelete?.label ?? ''}
-                itemCount={deleteCategoryItemsCount}
-                subcategoryCount={
-                    deleteCategorySubcategoryCount
-                }
+            <ConfirmDeleteSectionModal
+                open={Boolean(sectionToDelete)}
+                name={sectionToDelete?.name ?? ''}
+                itemCount={deleteSummary.itemCount}
+                sectionCount={deleteSummary.sectionCount}
+                destinationOptions={destinationOptions}
+                defaultDestinationId={parentSection?.id ?? destinationOptions[0]?.id ?? null}
+                onCreateSection={name => createStandaloneRootSection(
+                    name,
+                    excludedDestinationIds,
+                )}
                 onClose={onCloseDeleteModal}
-                onConfirm={handleDeleteCategory}
+                onMoveAndDelete={closeAfterMove}
+                onDeleteAll={closeAfterDeleteAll}
             />
         </>
     );

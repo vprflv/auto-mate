@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 
 type Props = {
@@ -8,6 +8,7 @@ type Props = {
     categoryName: string;
     suggestions: string[];
     existingNames: string[];
+    elevated?: boolean;
     onClose: () => void;
     onSubmit: (name: string) => void;
 };
@@ -15,21 +16,20 @@ type Props = {
 const normalize = (value: string): string =>
     value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
 
-export default function SubcategoryCreateModal({
-                                                   open,
-                                                   categoryName,
-                                                   suggestions,
-                                                   existingNames,
-                                                   onClose,
-                                                   onSubmit,
-                                               }: Props) {
-    const [name, setName] = useState('');
-
-    useEffect(() => {
-        if (open) setName('');
-    }, [open, categoryName]);
-
+export default function SubcategoryCreateModal({ open, ...props }: Props) {
     if (!open) return null;
+    return <SubcategoryCreateModalContent key={props.categoryName} {...props} />;
+}
+
+function SubcategoryCreateModalContent({
+                                           categoryName,
+                                           suggestions,
+                                           existingNames,
+                                           elevated = false,
+                                           onClose,
+                                           onSubmit,
+                                       }: Omit<Props, 'open'>) {
+    const [name, setName] = useState('');
 
     const existing = new Set(
         existingNames.map(normalize)
@@ -49,7 +49,7 @@ export default function SubcategoryCreateModal({
     return (
         <div
             data-lock-page-scroll
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+            className={`fixed inset-0 flex items-center justify-center p-4 ${elevated ? 'z-[180]' : 'z-[100]'}`}
             onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                     event.stopPropagation();
@@ -74,7 +74,7 @@ export default function SubcategoryCreateModal({
                             id="subcategory-create-title"
                             className="text-lg font-semibold text-[var(--text)]"
                         >
-                            Новая подкатегория
+                            Новый раздел
                         </h3>
 
                         <p className="mt-1 text-sm text-[var(--text-muted)]">
@@ -145,7 +145,7 @@ export default function SubcategoryCreateModal({
                         htmlFor="custom-subcategory-name"
                         className="block text-xs font-medium text-[var(--text-muted)]"
                     >
-                        Своя подкатегория
+                        Название раздела
                     </label>
 
                     <input
@@ -155,7 +155,7 @@ export default function SubcategoryCreateModal({
                         onChange={(event) =>
                             setName(event.target.value)
                         }
-                        placeholder="Введите название"
+                        placeholder="Например, Ремень ГРМ"
                         className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 text-sm text-[var(--text)] outline-none transition focus:border-[var(--btn-primary)]"
                     />
 
@@ -165,8 +165,8 @@ export default function SubcategoryCreateModal({
                         className="w-full rounded-xl bg-[var(--btn-primary)] px-4 py-3 text-sm font-semibold text-[var(--btn-primary-text)] transition disabled:cursor-not-allowed disabled:opacity-40"
                     >
                         {isDuplicate
-                            ? 'Открыть подкатегорию'
-                            : 'Создать подкатегорию'}
+                            ? 'Открыть раздел'
+                            : 'Создать раздел'}
                     </button>
                 </form>
             </div>

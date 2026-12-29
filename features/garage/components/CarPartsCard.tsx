@@ -57,7 +57,7 @@ export default function CarPartsCard({
     const [subcategoryModalOpen, setSubcategoryModalOpen] =
         useState(false);
 
-    const [deleteCategoryId, setDeleteCategoryId] =
+    const [deleteSectionId, setDeleteSectionId] =
         useState<string | null>(null);
 
     const matchesSearch = createPersonalCatalogMatcher(search);
@@ -118,9 +118,9 @@ export default function CarPartsCard({
                     variant="mobile"
                     categories={card.categories}
                     activeCategory={card.category}
-                    onOpenCategory={card.openCategory}
+                    onOpenCategory={card.openSection}
                     onCreateCategory={openCategoryModal}
-                    onDeleteCategory={setDeleteCategoryId}
+                    onDeleteCategory={setDeleteSectionId}
                 />
 
                 <div className="flex min-h-[360px]">
@@ -128,53 +128,42 @@ export default function CarPartsCard({
                         variant="desktop"
                         categories={card.categories}
                         activeCategory={card.category}
-                        onOpenCategory={card.openCategory}
+                        onOpenCategory={card.openSection}
                         onCreateCategory={openCategoryModal}
-                        onDeleteCategory={setDeleteCategoryId}
+                        onDeleteCategory={setDeleteSectionId}
                     />
 
                     <CarPartsContent
-                        carId={carId}
-                        category={card.category}
-                        sub={card.sub}
-                        categories={card.categories}
-                        subs={card.subs}
-                        inCategory={card.inCategory}
-                        inSub={card.inSub}
-                        assemblies={card.assemblies}
-                        createAssembly={card.createAssembly}
-                        deleteAssembly={card.deleteAssembly}
-                        openSubcategory={card.openSubcategory}
-                        selectedNode={card.selectedNode}
-                        openNode={card.openNode}
+                        selectedSection={card.selectedSection}
+                        childSections={card.childSections}
+                        sectionItems={card.sectionItems}
+                        sectionStats={card.sectionStats}
                         setEditItem={card.setEditItem}
                         deleteItem={card.deleteItem}
-                        addItemToSection={card.addItemToSection}
                         back={card.back}
-                        onCreateSubcategory={() =>
-                            setSubcategoryModalOpen(true)
-                        }
-                        onDeleteCategory={setDeleteCategoryId}
+                        openSection={card.openSection}
+                        addItemToSection={card.addItemToSection}
+                        onCreateChildSection={() => setSubcategoryModalOpen(true)}
+                        onDeleteSection={setDeleteSectionId}
                     />
                 </div>
             </div>
 
             <CarPartsDialogs
-                carId={carId}
-                category={card.category}
-                subs={card.subs}
-                openSubcategory={card.openSubcategory}
                 items={card.items}
-                assemblies={card.assemblies}
                 categories={card.categories}
+                sections={card.sections}
+                selectedSection={card.selectedSection}
                 editItem={card.editItem}
                 setEditItem={card.setEditItem}
                 saveItem={card.saveItem}
                 deleteItem={card.deleteItem}
                 createCategory={card.createCategory}
+                createStandaloneRootSection={card.createStandaloneRootSection}
                 createSubcategory={card.createSubcategory}
-                deleteCategory={card.deleteCategory}
-                openCategory={card.openCategory}
+                openSection={card.openSection}
+                getSectionDeleteSummary={card.getSectionDeleteSummary}
+                deleteSection={card.deleteSection}
                 categoryModalOpen={categoryModalOpen}
                 onCloseCategoryModal={() =>
                     setCategoryModalOpen(false)
@@ -183,9 +172,9 @@ export default function CarPartsCard({
                 onCloseSubcategoryModal={() =>
                     setSubcategoryModalOpen(false)
                 }
-                deleteCategoryId={deleteCategoryId}
+                deleteSectionId={deleteSectionId}
                 onCloseDeleteModal={() =>
-                    setDeleteCategoryId(null)
+                    setDeleteSectionId(null)
                 }
             />
         </section>

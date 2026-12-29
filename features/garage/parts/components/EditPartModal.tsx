@@ -1,59 +1,58 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import { createPortal } from 'react-dom';
-import PartAssemblyField from './PartAssemblyField';
-import type { CarPartAssembly, CarPartItem } from '@/types';
+import type { CarPartItem, CarPartSection } from '@/types';
 
 import { useEditPartModal } from '@/features/garage/parts/hooks/useEditPartModal';
-import PartCategorySelect from '@/features/garage/parts/components/PartCategorySelect';
-import PartSubcategorySelect from '@/features/garage/parts/components/PartSubcategorySelect';
 import {PartInstallationFields} from "@/features/garage/components/PartInstallationFields";
+import { getOrderedSectionOptions } from '@/features/garage/lib/personalCatalogSections';
+import SectionSelectDropdown from '@/features/garage/parts/components/SectionSelectDropdown';
+import SubcategoryCreateModal from '@/features/garage/parts/components/SubcategoryCreateModal';
 
 type Props = {
-    carId: string;
-    items: CarPartItem[];
-    assemblies: CarPartAssembly[];
+    sections: CarPartSection[];
     item: CarPartItem | null;
     open: boolean;
     isCreating: boolean;
     onClose: () => void;
     onSave: (item: CarPartItem) => void;
     onDelete?: (id: string) => void;
+    onCreateSection: (name: string) => string | null;
 };
 
-export default function EditPartModal({
-                                          carId,
-                                          items,
-                                          assemblies,
-                                          item,
-                                          open,
-                                          isCreating,
-                                          onClose,
-                                          onSave,
-                                          onDelete,
-                                      }: Props) {
+export default function EditPartModal(props: Props) {
+    if (!props.open || !props.item) return null;
+    return <EditPartModalContent key={props.item.id} {...props} item={props.item} />;
+}
+
+function EditPartModalContent({
+                                  sections,
+                                  item,
+                                  isCreating,
+                                  onClose,
+                                  onSave,
+                                  onDelete,
+                                  onCreateSection,
+                              }: Omit<Props, 'open'> & { item: CarPartItem }) {
+    const [createSectionOpen, setCreateSectionOpen] = useState(false);
     const {
         form,
         set,
-        newSubOpen,
-        setNewSubOpen,
-        openDropdown,
-        dropdownRef,
         handleSave,
         handlePhotoChange,
         removePhoto,
-        closeDropdown,
-        toggleDropdown,
     } = useEditPartModal({
         item,
         onSave,
         onClose,
     });
 
-    if (!open || !form) return null;
+    if (!form) return null;
 
     const articleField = item?.analogNumber?.trim() ? 'analogNumber' : 'oemNumber';
+    const sectionOptions = getOrderedSectionOptions(sections);
 
     return createPortal(
         <div
@@ -131,45 +130,13 @@ export default function EditPartModal({
                     </div>
                 </div>
 
-                {/* Категория / подраздел */}
-                <div
-                    className="grid grid-cols-2 gap-3"
-                    ref={dropdownRef}
-                >
-                    <PartCategorySelect
-                        carId={carId}
-                        category={form.category}
-                        open={openDropdown === 'category'}
-                        onToggle={() =>
-                            toggleDropdown('category')
-                        }
-                        onClose={closeDropdown}
-                        onChange={set}
-                    />
-
-                    <PartSubcategorySelect
-                        category={form.category}
-                        subcategory={form.subcategory}
-                        open={
-                            openDropdown === 'subcategory'
-                        }
-                        newSubOpen={newSubOpen}
-                        onToggle={() =>
-                            toggleDropdown('subcategory')
-                        }
-                        onClose={closeDropdown}
-                        onChange={set}
-                        onNewSubOpen={setNewSubOpen}
-                    />
-                </div>
-
-                <PartAssemblyField
-                    items={items}
-                    assemblies={assemblies}
-                    category={form.category}
-                    subcategory={form.subcategory || 'other'}
-                    value={form.assembly ?? ''}
-                    onChange={assembly => set({ assembly })}
+                <SectionSelectDropdown
+                    id="edit-part-section"
+                    label="Раздел"
+                    value={form.sectionId ?? ''}
+                    options={sectionOptions}
+                    onChange={sectionId => set({ sectionId })}
+                    onCreate={() => setCreateSectionOpen(true)}
                 />
 
                 <PartInstallationFields
@@ -291,6 +258,21 @@ export default function EditPartModal({
                     </button>
                 </div>
             </div>
+
+            <SubcategoryCreateModal
+                open={createSectionOpen}
+                elevated
+                categoryName="Корневой раздел"
+                suggestions={[]}
+                existingNames={sectionOptions
+                    .filter(option => !option.label.includes(' / '))
+                    .map(option => option.label)}
+                onClose={() => setCreateSectionOpen(false)}
+                onSubmit={name => {
+                    const createdId = onCreateSection(name);
+                    if (createdId) set({ sectionId: createdId });
+                }}
+            />
         </div>,
         document.body
     );

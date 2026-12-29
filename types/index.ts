@@ -186,6 +186,7 @@ export type CarPartItem = PartInstallation & {
     category: PartCategory;
     subcategory?: string;
     assembly?: string;
+    sectionId?: string;
     name: string;
     brand?: string;
     oemNumber?: string;
@@ -201,9 +202,18 @@ export type CarPartAssembly = {
     name: string;
 };
 
+export type CarPartSection = {
+    id: string;
+    parentId: string | null;
+    name: string;
+    sourceKey?: string;
+    createdAt?: string;
+};
+
 export type CarParts = {
     items: CarPartItem[];
     assemblies?: CarPartAssembly[];
+    sections?: CarPartSection[];
 };
 
 export type ServiceRecord = {
