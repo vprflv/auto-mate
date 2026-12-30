@@ -71,8 +71,8 @@ export default function CarPartsCard({
     };
 
     return (
-        <section className="overflow-clip rounded-3xl border border-[var(--border)]/20 bg-[var(--card)] transition-colors duration-200">
-            <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-4 py-3 md:px-5 md:py-4">
+        <section className="transition-colors duration-200">
+            <div className="flex flex-wrap items-center gap-3 rounded-t-3xl border border-[var(--border)]/20 bg-[var(--card)] px-4 py-3 md:px-5 md:py-4">
                 <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-accent)] md:flex">
                     <span className="text-lg">🔧</span>
                 </div>
@@ -106,11 +106,13 @@ export default function CarPartsCard({
             </div>
 
             {search && (
-                <PersonalCatalogSearchResults wideCards>
-                    {results.map(item => (
-                        <CarPartItemCard key={item.id} item={item} onEdit={card.setEditItem} onDelete={card.deleteItem} />
-                    ))}
-                </PersonalCatalogSearchResults>
+                <div className="rounded-b-3xl border border-t-0 border-[var(--border)]/20 bg-[var(--card)]">
+                    <PersonalCatalogSearchResults wideCards>
+                        {results.map(item => (
+                            <CarPartItemCard key={item.id} item={item} onEdit={card.setEditItem} onDelete={card.deleteItem} />
+                        ))}
+                    </PersonalCatalogSearchResults>
+                </div>
             )}
 
             <div hidden={Boolean(search)}>
@@ -133,19 +135,21 @@ export default function CarPartsCard({
                         onDeleteCategory={setDeleteSectionId}
                     />
 
-                    <CarPartsContent
-                        selectedSection={card.selectedSection}
-                        childSections={card.childSections}
-                        sectionItems={card.sectionItems}
-                        sectionStats={card.sectionStats}
-                        setEditItem={card.setEditItem}
-                        deleteItem={card.deleteItem}
-                        back={card.back}
-                        openSection={card.openSection}
-                        addItemToSection={card.addItemToSection}
-                        onCreateChildSection={() => setSubcategoryModalOpen(true)}
-                        onDeleteSection={setDeleteSectionId}
-                    />
+                    <div className="min-w-0 flex-1 rounded-b-3xl border-x border-b border-[var(--border)]/20 bg-[var(--card)]">
+                        <CarPartsContent
+                            selectedSection={card.selectedSection}
+                            childSections={card.childSections}
+                            sectionItems={card.sectionItems}
+                            sectionStats={card.sectionStats}
+                            setEditItem={card.setEditItem}
+                            deleteItem={card.deleteItem}
+                            back={card.back}
+                            openSection={card.openSection}
+                            addItemToSection={card.addItemToSection}
+                            onCreateChildSection={() => setSubcategoryModalOpen(true)}
+                            onDeleteSection={setDeleteSectionId}
+                        />
+                    </div>
                 </div>
             </div>
 
