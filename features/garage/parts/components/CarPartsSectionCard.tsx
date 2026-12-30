@@ -38,11 +38,11 @@ export default function CarPartsSectionCard({ name, countLabel, onOpen, custom, 
             <button
                 type="button"
                 onClick={onOpen}
-                className="group flex min-h-52 min-w-0 flex-1 flex-col items-start gap-3 rounded-2xl p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--btn-primary)] md:min-h-40 md:gap-2"
+                className="group flex min-h-52 min-w-0 flex-1 flex-col items-start gap-3 rounded-2xl p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--btn-primary)] md:min-h-60"
             >
                 <span
                     aria-hidden="true"
-                    className={cn(styles.sectionIcon, 'aspect-square w-full max-w-24 shrink-0 self-center md:max-w-20')}
+                    className={cn(styles.sectionIcon, 'aspect-square w-full max-w-24 shrink-0 self-center')}
                 />
 
                 <span className="flex min-h-7 w-full min-w-0 items-center justify-center text-center">
