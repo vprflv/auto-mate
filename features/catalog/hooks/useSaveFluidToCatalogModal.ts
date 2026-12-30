@@ -36,6 +36,12 @@ type Props = {
 const normalize = (value: string) =>
     value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
 
+const GENERIC_FLUID_PATH_NAMES = new Set([
+    normalize('Масла и техжидкости'),
+    normalize('Масла и жидкости'),
+    normalize('Жидкости'),
+]);
+
 function getInitialSectionId(
     article: CatalogArticle,
     catalogPath: string[],
@@ -63,6 +69,83 @@ function getInitialSectionId(
     }
 
     return current.id;
+}
+
+function buildCatalogDestination(
+    currentSections: CarFluidSection[],
+    article: CatalogArticle,
+    catalogPath: string[],
+): { sections: CarFluidSection[]; sectionId: string } {
+    const nextSections = [...currentSections];
+    const path = catalogPath
+        .map(value => value.trim())
+        .filter(value => value && !GENERIC_FLUID_PATH_NAMES.has(normalize(value)));
+    if (path.length === 0) {
+        return {
+            sections: nextSections,
+            sectionId: getInitialSectionId(article, catalogPath, nextSections),
+        };
+    }
+
+    const mappedRootIndex = path.findIndex(segment =>
+        Boolean(getNodeFluidCategory({ title: segment })),
+    );
+    const rootIndex = mappedRootIndex >= 0 ? mappedRootIndex : 0;
+    const rootName = path[rootIndex];
+    const mappedRootCategory = mappedRootIndex >= 0
+        ? getNodeFluidCategory({ title: rootName })
+        : null;
+    const systemRoot = mappedRootCategory
+        ? null
+        : FLUID_SYSTEM_CATEGORIES.find(option =>
+            sectionNameKey(option.label) === sectionNameKey(rootName),
+        );
+    const rootSourceKey = mappedRootCategory ?? systemRoot?.id;
+    const foundRoot = nextSections.find(section =>
+        section.parentId === null
+        && (
+            (rootSourceKey && section.sourceKey === rootSourceKey)
+            || sectionNameKey(section.name) === sectionNameKey(rootName)
+        ),
+    );
+
+    let current: CarFluidSection;
+    if (foundRoot) {
+        current = foundRoot;
+    } else {
+        current = {
+            id: createFluidSectionId(),
+            parentId: null,
+            name: normalizeSectionName(rootName),
+            sourceKey: rootSourceKey,
+            createdAt: new Date().toISOString(),
+        };
+        nextSections.push(current);
+    }
+
+    for (const segment of path.slice(rootIndex + 1)) {
+        const normalizedSegment = normalizeSectionName(segment);
+        if (!normalizedSegment || sectionNameKey(normalizedSegment) === sectionNameKey(current.name)) {
+            continue;
+        }
+        const parentId: string = current.id;
+        let child: CarFluidSection | undefined = nextSections.find(section =>
+            section.parentId === parentId
+            && sectionNameKey(section.name) === sectionNameKey(normalizedSegment),
+        );
+        if (!child) {
+            child = {
+                id: createFluidSectionId(),
+                parentId,
+                name: normalizedSegment,
+                createdAt: new Date().toISOString(),
+            };
+            nextSections.push(child);
+        }
+        current = child;
+    }
+
+    return { sections: nextSections, sectionId: current.id };
 }
 
 export function useSaveFluidToCatalogModal({
@@ -139,6 +222,35 @@ export function useSaveFluidToCatalogModal({
         return created.id;
     };
 
+    const createNestedSection = (parentId: string, name: string): string | null => {
+        const parent = sections.find(section => section.id === parentId);
+        const normalizedName = normalizeSectionName(name);
+        if (!parent || !normalizedName) return null;
+
+        const existing = sections.find(section =>
+            section.parentId === parent.id
+            && sectionNameKey(section.name) === sectionNameKey(normalizedName),
+        );
+        if (existing) return existing.id;
+
+        const created: CarFluidSection = {
+            id: createFluidSectionId(),
+            parentId: parent.id,
+            name: normalizedName,
+            createdAt: new Date().toISOString(),
+        };
+        setSections(previous => [...previous, created]);
+        setError('');
+        return created.id;
+    };
+
+    const applyCatalogPath = () => {
+        const destination = buildCatalogDestination(sections, article, catalogPath);
+        setSections(destination.sections);
+        setSectionId(destination.sectionId);
+        setError('');
+    };
+
     const save = async () => {
         setError('');
         if (!sectionId || !sections.some(section => section.id === sectionId)) {
@@ -175,6 +287,8 @@ export function useSaveFluidToCatalogModal({
         changeCategory,
         changeSection,
         createRootSection,
+        createNestedSection,
+        applyCatalogPath,
         save,
     };
 }

@@ -24,7 +24,7 @@ export default function SaveFluidToCatalogModal({
     onSaved,
 }: Props) {
     const titleId = useId();
-    const [createSectionOpen, setCreateSectionOpen] = useState(false);
+    const [createSectionParentId, setCreateSectionParentId] = useState<string | null | undefined>(undefined);
     const form = useSaveFluidToCatalogModal({
         carId,
         article,
@@ -73,7 +73,7 @@ export default function SaveFluidToCatalogModal({
                         value={form.selectedRootId}
                         options={form.rootOptions}
                         onChange={form.changeCategory}
-                        onCreate={() => setCreateSectionOpen(true)}
+                        onCreate={() => setCreateSectionParentId(null)}
                         multiline
                     />
 
@@ -85,9 +85,26 @@ export default function SaveFluidToCatalogModal({
                         onChange={form.changeSection}
                         searchable
                         searchPlaceholder="Поиск по разделам"
+                        onCreate={() => setCreateSectionParentId(form.selectedSectionId || form.selectedRootId)}
+                        createLabel="Создать вложенный раздел"
                         multiline
                     />
                 </div>
+
+                {catalogPath.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                            type="button"
+                            onClick={form.applyCatalogPath}
+                            className="text-sm font-medium text-[var(--link)] hover:underline"
+                        >
+                            Как в общем каталоге
+                        </button>
+                        <span className="text-xs text-[var(--text-muted)]">
+                            Недостающие разделы будут созданы при сохранении.
+                        </span>
+                    </div>
+                )}
 
                 <div className="rounded-xl border border-[var(--border)] p-3 text-sm">
                     <p className="text-xs text-[var(--text-muted)]">
@@ -123,14 +140,24 @@ export default function SaveFluidToCatalogModal({
             </div>
 
             <SubcategoryCreateModal
-                open={createSectionOpen}
+                open={createSectionParentId !== undefined}
                 elevated
-                categoryName="Корневой раздел"
+                categoryName={createSectionParentId === null
+                    ? 'Корневой раздел'
+                    : form.sections.find(section => section.id === createSectionParentId)?.name ?? 'Раздел'}
                 suggestions={[]}
-                existingNames={form.rootOptions.map(option => option.label)}
-                onClose={() => setCreateSectionOpen(false)}
+                existingNames={createSectionParentId === null
+                    ? form.rootOptions.map(option => option.label)
+                    : form.sections
+                        .filter(section => section.parentId === createSectionParentId)
+                        .map(section => section.name)}
+                onClose={() => setCreateSectionParentId(undefined)}
                 onSubmit={name => {
-                    const createdId = form.createRootSection(name);
+                    const createdId = createSectionParentId === null
+                        ? form.createRootSection(name)
+                        : createSectionParentId
+                            ? form.createNestedSection(createSectionParentId, name)
+                            : null;
                     if (createdId) form.changeSection(createdId);
                 }}
             />
