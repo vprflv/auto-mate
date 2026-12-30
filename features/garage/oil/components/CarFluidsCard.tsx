@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Droplets, Plus, Trash2 } from 'lucide-react';
+import { Droplets, Plus } from 'lucide-react';
 
 import type { CarFluids } from '@/types/oil';
 import type { CarSummaryInfo } from '@/features/garage/components/CarPartsCard';
@@ -101,15 +101,6 @@ export default function CarFluidsCard(props: Props) {
                         {option.isCustom && '★ '}
                         {option.label}
                     </span>
-                </button>
-
-                <button
-                    type="button"
-                    aria-label={`Удалить категорию ${option.label}`}
-                    onClick={() => setDeleteSectionId(option.id)}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-opacity hover:opacity-70"
-                >
-                    <Trash2 size={16} aria-hidden="true" />
                 </button>
             </div>
         );

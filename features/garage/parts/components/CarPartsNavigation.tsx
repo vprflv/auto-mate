@@ -17,7 +17,6 @@ type Props = {
     activeCategory: string | null;
     onOpenCategory: (id: string) => void;
     onCreateCategory: () => void;
-    onDeleteCategory: (id: string) => void;
 };
 
 const normalizeName = (value: string): string =>
@@ -44,7 +43,6 @@ export default function CarPartsNavigation({
                                                activeCategory,
                                                onOpenCategory,
                                                onCreateCategory,
-                                               onDeleteCategory,
                                            }: Props) {
     const hideScrollbarTimer = useRef<number | null>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
@@ -131,7 +129,6 @@ export default function CarPartsNavigation({
                     activeCategory={activeCategory}
                     onOpenCategory={onOpenCategory}
                     onCreateCategory={onCreateCategory}
-                    onDeleteCategory={onDeleteCategory}
                 />
             </div>
         );

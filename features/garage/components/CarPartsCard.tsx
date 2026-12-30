@@ -122,7 +122,6 @@ export default function CarPartsCard({
                     activeCategory={card.category}
                     onOpenCategory={card.openSection}
                     onCreateCategory={openCategoryModal}
-                    onDeleteCategory={setDeleteSectionId}
                 />
 
                 <div className="flex min-h-[360px]">
@@ -132,7 +131,6 @@ export default function CarPartsCard({
                         activeCategory={card.category}
                         onOpenCategory={card.openSection}
                         onCreateCategory={openCategoryModal}
-                        onDeleteCategory={setDeleteSectionId}
                     />
 
                     <div className="min-w-0 flex-1 rounded-b-3xl border-x border-b border-[var(--border)]/20 bg-[var(--card)]">

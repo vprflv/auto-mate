@@ -1,7 +1,7 @@
 
 'use client';
 
-import { FolderPlus, Trash2 } from 'lucide-react';
+import { FolderPlus } from 'lucide-react';
 
 type CategoryOption = {
     id: string;
@@ -14,7 +14,6 @@ type Props = {
     activeCategory: string | null;
     onOpenCategory: (id: string) => void;
     onCreateCategory: () => void;
-    onDeleteCategory: (id: string) => void;
 };
 
 export default function CarPartsCategoryView({
@@ -22,7 +21,6 @@ export default function CarPartsCategoryView({
                                                  activeCategory,
                                                  onOpenCategory,
                                                  onCreateCategory,
-                                                 onDeleteCategory,
                                              }: Props) {
     return (
         <aside className="flex w-full flex-col">
@@ -71,22 +69,6 @@ export default function CarPartsCategoryView({
                                         </span>
                                     </button>
 
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            onDeleteCategory(category.id)
-                                        }
-                                        className={[
-                                            'mr-1 rounded-lg p-1.5 transition active:scale-95',
-                                            isActive
-                                                ? 'text-[var(--btn-primary-text)]/70 hover:bg-black/10 hover:text-[var(--btn-primary-text)]'
-                                                : 'text-[var(--text-dim)] hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]',
-                                        ].join(' ')}
-                                        title="Удалить категорию"
-                                        aria-label={`Удалить категорию ${category.label}`}
-                                    >
-                                        <Trash2 size={15} />
-                                    </button>
                                 </div>
                             );
                         })}
