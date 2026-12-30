@@ -80,7 +80,7 @@ function EditPartModalContent({
                 onClick={onClose}
             />
 
-            <div className="relative max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-[var(--border)]/30 bg-[var(--card)] p-5 space-y-4 shadow-[0_20px_60px_rgba(0,0,0,0.25)] sm:rounded-3xl">
+            <div className="relative max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-[var(--border)]/30 bg-[var(--card)] p-5 space-y-4 shadow-[0_20px_60px_rgba(0,0,0,0.25)] sm:max-w-xl sm:rounded-3xl">
                 <div className="flex items-center justify-between">
                     <h3 className="text-lg font-semibold text-[var(--text)]">
                         {isCreating ? 'Добавить запчасть' : 'Редактировать'}
