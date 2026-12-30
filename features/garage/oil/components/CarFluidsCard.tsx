@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Droplets, Plus } from 'lucide-react';
+import { Droplets, FolderPlus } from 'lucide-react';
 
 import type { CarFluids } from '@/types/oil';
 import type { CarSummaryInfo } from '@/features/garage/components/CarPartsCard';
@@ -113,8 +113,8 @@ export default function CarFluidsCard(props: Props) {
                 onClick={() => setCreateForCar(props.carId)}
                 className={`flex shrink-0 items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border)] px-3 py-3 text-sm text-[var(--text-muted)] transition-colors hover:border-[var(--link)] hover:text-[var(--text)] ${className}`}
             >
-                <Plus size={17} aria-hidden="true" />
-                Категория
+                <FolderPlus size={17} aria-hidden="true" />
+                Создать категорию
             </button>
         );
     }
