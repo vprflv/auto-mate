@@ -20,6 +20,7 @@ type Props = {
     name: string;
     itemCount: number;
     sectionCount: number;
+    itemLabel?: string;
     destinationOptions: DestinationOption[];
     defaultDestinationId: string | null;
     onCreateSection: (name: string) => string | null;
@@ -37,6 +38,7 @@ function ConfirmDeleteSectionModalContent({
                                                name,
                                                itemCount,
                                                sectionCount,
+                                               itemLabel = 'Запчастей',
                                                destinationOptions,
                                                defaultDestinationId,
                                                onCreateSection,
@@ -118,7 +120,7 @@ function ConfirmDeleteSectionModalContent({
                             )}
                             {itemCount > 0 && (
                                 <div>
-                                    Запчастей внутри: <span className="font-semibold text-[var(--text)]">{itemCount}</span>
+                                    {itemLabel} внутри: <span className="font-semibold text-[var(--text)]">{itemCount}</span>
                                 </div>
                             )}
                         </div>

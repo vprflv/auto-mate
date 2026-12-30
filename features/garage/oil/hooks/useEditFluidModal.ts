@@ -1,18 +1,25 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { CarFluidItem, FluidCategory } from '@/types/oil';
+import { CarFluidItem } from '@/types/oil';
 import { createClientId } from '@/lib/createClientId';
 
 type UseEditFluidModalProps = {
-    open: boolean;
-    item: CarFluidItem | null;
+    item: CarFluidItem;
     onClose: () => void;
     onSave: (item: CarFluidItem) => boolean | void;
 };
 
 const MAX_PHOTOS = 5;
+
+function getInitialPhotos(item: CarFluidItem): string[] {
+    if (Array.isArray(item.photos)) {
+        return item.photos.filter(Boolean).slice(0, MAX_PHOTOS);
+    }
+    const legacyPhoto = (item as CarFluidItem & { photo?: string }).photo;
+    return legacyPhoto ? [legacyPhoto] : [];
+}
 
 async function compressImage(file: File): Promise<string> {
     const maxSize = 1000;
@@ -82,96 +89,24 @@ async function compressImage(file: File): Promise<string> {
 }
 
 export function useEditFluidModal({
-                                      open,
                                       item,
                                       onClose,
                                       onSave,
                                   }: UseEditFluidModalProps) {
-    const [name, setName] = useState('');
-    const [brand, setBrand] = useState('');
-    const [oemNumber, setOemNumber] = useState('');
-    const [spec, setSpec] = useState('');
-    const [volume, setVolume] = useState('');
+    const [name, setName] = useState(item.name);
+    const [brand, setBrand] = useState(item.brand || '');
+    const [oemNumber, setOemNumber] = useState(item.oemNumber || '');
+    const [spec, setSpec] = useState(item.spec || '');
+    const [volume, setVolume] = useState(item.volume || '');
 
-    const [category, setCategory] =
-        useState<FluidCategory | string>('engineOil');
+    const [sectionId, setSectionId] = useState(item.sectionId || '');
 
-    const [photos, setPhotos] = useState<string[]>([]);
+    const [photos, setPhotos] = useState<string[]>(() => getInitialPhotos(item));
     const [activePhotoIndex, setActivePhotoIndex] =
         useState(0);
 
     const [isProcessingPhoto, setIsProcessingPhoto] =
         useState(false);
-
-    const [isDropdownOpen, setIsDropdownOpen] =
-        useState(false);
-
-    const dropdownRef =
-        useRef<HTMLDivElement | null>(null);
-
-    useEffect(() => {
-        if (item) {
-            setName(item.name);
-            setBrand(item.brand || '');
-            setOemNumber(item.oemNumber || '');
-            setSpec(item.spec || '');
-            setVolume(item.volume || '');
-            setCategory(item.category);
-
-            const legacyPhoto = (
-                item as CarFluidItem & {
-                    photo?: string;
-                }
-            ).photo;
-
-            const itemPhotos =
-                Array.isArray(item.photos)
-                    ? item.photos.filter(Boolean).slice(0, MAX_PHOTOS)
-                    : legacyPhoto
-                        ? [legacyPhoto]
-                        : [];
-
-            setPhotos(itemPhotos);
-            setActivePhotoIndex(0);
-        } else {
-            setName('');
-            setBrand('');
-            setOemNumber('');
-            setSpec('');
-            setVolume('');
-            setCategory('engineOil');
-            setPhotos([]);
-            setActivePhotoIndex(0);
-        }
-
-        setIsProcessingPhoto(false);
-    }, [item, open]);
-
-    useEffect(() => {
-        const handleOutsideClick = (event: MouseEvent) => {
-            const target = event.target as Node;
-
-            if (
-                target &&
-                dropdownRef.current &&
-                !dropdownRef.current.contains(target)
-            ) {
-                setIsDropdownOpen(false);
-            }
-        };
-
-        document.addEventListener(
-            'mousedown',
-            handleOutsideClick
-        );
-
-        return () => {
-            document.removeEventListener(
-                'mousedown',
-                handleOutsideClick
-            );
-        };
-    }, []);
 
     const handlePhotoChange = async (
         event: ChangeEvent<HTMLInputElement>
@@ -254,7 +189,8 @@ export function useEditFluidModal({
 
         const saved = onSave({
             id: item?.id || createClientId(),
-            category,
+            category: item?.category || 'otherFluid',
+            sectionId,
             name: name.trim(),
             brand: brand.trim() || undefined,
             oemNumber: oemNumber.trim() || undefined,
@@ -284,8 +220,8 @@ export function useEditFluidModal({
         volume,
         setVolume,
 
-        category,
-        setCategory,
+        sectionId,
+        setSectionId,
 
         photos,
         activePhotoIndex,
@@ -293,10 +229,6 @@ export function useEditFluidModal({
         handlePhotoChange,
         removePhoto,
         isProcessingPhoto,
-
-        isDropdownOpen,
-        setIsDropdownOpen,
-        dropdownRef,
 
         handleSubmit,
     };

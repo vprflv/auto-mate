@@ -16,7 +16,7 @@ export function splitGarageMedia({ cars, records }: GarageSnapshot) {
                     keep(photo, 'part', car.id, part.id);
                     return part;
                 }) } }),
-                ...(fluids && { fluids: { items: fluids.items.map(({ photos, ...fluid }) => {
+                ...(fluids && { fluids: { ...fluids, items: fluids.items.map(({ photos, ...fluid }) => {
                     keep(photos, 'fluid', car.id, fluid.id);
                     return fluid;
                 }) } }),
@@ -41,7 +41,7 @@ export function restoreGarageMedia({ cars, records }: GarageSnapshot, media: Med
                 const photo = media[key('part', car.id, part.id)];
                 return { ...part, photo: typeof photo === 'string' ? photo : undefined };
             }) } }),
-            ...(car.fluids && { fluids: { items: car.fluids.items.map(fluid => ({ ...fluid, photos: photos('fluid', car.id, fluid.id) })) } }),
+            ...(car.fluids && { fluids: { ...car.fluids, items: car.fluids.items.map(fluid => ({ ...fluid, photos: photos('fluid', car.id, fluid.id) })) } }),
         })),
         records: records.map(record => ({ ...record, photos: photos('record', record.id) })),
     };

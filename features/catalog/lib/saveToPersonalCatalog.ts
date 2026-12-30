@@ -333,6 +333,7 @@ export function saveFluidToPersonalCatalog(
         }
 
         const updatedFluids: CarFluids = {
+            ...car.fluids,
             items: [...currentItems, catalogArticleToFluid(article)],
         };
 
@@ -378,7 +379,7 @@ export function removeFluidFromPersonalCatalog(
 
         cars[carIndex] = {
             ...car,
-            fluids: { items: nextItems },
+            fluids: { ...car.fluids, items: nextItems },
             updatedAt: new Date().toISOString(),
         };
 

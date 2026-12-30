@@ -6,15 +6,21 @@ import { Droplets, Plus, Trash2 } from 'lucide-react';
 import type { CarFluids } from '@/types/oil';
 import type { CarSummaryInfo } from '@/features/garage/components/CarPartsCard';
 
+import {
+    getDescendantIds,
+    getOrderedSectionOptions,
+} from '@/features/garage/lib/personalCatalogSections';
+import ConfirmDeleteSectionModal from '@/features/garage/parts/components/ConfirmDeleteSectionModal';
+import SubcategoryCreateModal from '@/features/garage/parts/components/SubcategoryCreateModal';
 import { useCarFluidsCard } from '../hooks/useCarFluidsCard';
 
 import {
     FluidCategoryCreateModal,
-    FluidCategoryDeleteModal, FluidDeleteModal,
+    FluidDeleteModal,
 } from './FluidCategoryModals';
-
 import EditFluidModal from './EditFluidModal';
 import FluidCard from './FluidCard';
+import FluidSectionContent from './FluidSectionContent';
 import PersonalCatalogSearchResults from '@/features/garage/components/PersonalCatalogSearchResults';
 import { createPersonalCatalogMatcher } from '@/features/garage/lib/personalCatalogSearch';
 
@@ -30,39 +36,36 @@ export default function CarFluidsCard(props: Props) {
     const card = useCarFluidsCard(props);
     const search = props.search ?? '';
 
-    const [createForCar, setCreateForCar] =
-        useState<string | null>(null);
-
-    const [deleteTarget, setDeleteTarget] = useState<{
+    const [createForCar, setCreateForCar] = useState<string | null>(null);
+    const [subcategoryModalOpen, setSubcategoryModalOpen] = useState(false);
+    const [deleteSectionId, setDeleteSectionId] = useState<string | null>(null);
+    const [deleteFluidTarget, setDeleteFluidTarget] = useState<{
         carId: string;
         id: string;
     } | null>(null);
 
-    const [deleteFluidTarget, setDeleteFluidTarget] =
-        useState<{
-            carId: string;
-            id: string;
-        } | null>(null);
-
-    const fluidToDelete =
-        deleteFluidTarget?.carId === props.carId
-            ? card.items.find(
-                (item) => item.id === deleteFluidTarget.id
-            )
-            : undefined;
-
-    const target =
-        deleteTarget?.carId === props.carId
-            ? card.categories.find(
-                (option) =>
-                    option.id === deleteTarget.id
-            )
-            : undefined;
+    const fluidToDelete = deleteFluidTarget?.carId === props.carId
+        ? card.items.find(item => item.id === deleteFluidTarget.id)
+        : undefined;
+    const sectionToDelete = deleteSectionId
+        ? card.sections.find(section => section.id === deleteSectionId)
+        : undefined;
+    const deleteSummary = deleteSectionId
+        ? card.getSectionDeleteSummary(deleteSectionId)
+        : { itemCount: 0, sectionCount: 0, parentId: null };
+    const parentSection = deleteSummary.parentId
+        ? card.sections.find(section => section.id === deleteSummary.parentId)
+        : undefined;
+    const excludedDestinationIds = new Set(
+        deleteSectionId ? getDescendantIds(card.sections, deleteSectionId) : [],
+    );
+    const destinationOptions = getOrderedSectionOptions(card.sections)
+        .filter(option => !excludedDestinationIds.has(option.id));
 
     const matchesSearch = createPersonalCatalogMatcher(search);
     const results = search ? card.items.filter(item => matchesSearch(
         [item.name, item.brand, item.spec],
-        [item.oemNumber, item.spec]
+        [item.oemNumber, item.spec],
     )) : [];
 
     function renderFluid(item: (typeof card.items)[number]) {
@@ -91,34 +94,23 @@ export default function CarFluidsCard(props: Props) {
             >
                 <button
                     type="button"
-                    onClick={() => card.openCategory(option.id)}
+                    onClick={() => card.openSection(option.id)}
                     className="flex min-w-0 flex-1 items-center gap-2 px-3 py-3 text-left text-sm font-medium"
                 >
                     <span>
                         {option.isCustom && '★ '}
                         {option.label}
                     </span>
-
-                    <span className="ml-auto text-xs">
-                        {option.count}
-                    </span>
+                    <span className="ml-auto text-xs">{option.count}</span>
                 </button>
 
                 <button
                     type="button"
                     aria-label={`Удалить категорию ${option.label}`}
-                    onClick={() =>
-                        setDeleteTarget({
-                            carId: props.carId,
-                            id: option.id,
-                        })
-                    }
+                    onClick={() => setDeleteSectionId(option.id)}
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-opacity hover:opacity-70"
                 >
-                    <Trash2
-                        size={16}
-                        aria-hidden="true"
-                    />
+                    <Trash2 size={16} aria-hidden="true" />
                 </button>
             </div>
         );
@@ -185,44 +177,20 @@ export default function CarFluidsCard(props: Props) {
                         </div>
                     </nav>
 
-                    <div className="min-w-0 flex-1 rounded-b-3xl border-x border-b border-[var(--border)] bg-[var(--card)] p-4 md:p-5">
-                        {!card.category ? (
-                            <div className="flex min-h-[250px] items-center justify-center text-center text-sm text-[var(--text-muted)]">
-                                Выберите или добавьте категорию
-                                жидкости
-                            </div>
-                        ) : (
-                            <>
-                                <div className="mb-5 flex items-center justify-between gap-3">
-                                    <h3 className="text-base font-semibold text-[var(--text)]">
-                                        {card.title}
-                                    </h3>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => card.openCreate()}
-                                        className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[var(--btn-primary)] px-3 py-2 text-sm text-[var(--btn-primary-text)]"
-                                    >
-                                        <Plus
-                                            size={17}
-                                            aria-hidden="true"
-                                        />
-                                        Добавить
-                                    </button>
-                                </div>
-
-                                {card.displayItems.length === 0 ? (
-                                    <p className="py-8 text-center text-sm text-[var(--text-muted)]">
-                                        В этой категории пока нет
-                                        жидкостей
-                                    </p>
-                                ) : (
-                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                        {card.displayItems.map(renderFluid)}
-                                    </div>
-                                )}
-                            </>
-                        )}
+                    <div className="min-w-0 flex-1 rounded-b-3xl border-x border-b border-[var(--border)] bg-[var(--card)]">
+                        <FluidSectionContent
+                            selectedSection={card.selectedSection}
+                            childSections={card.childSections}
+                            sectionItems={card.displayItems}
+                            sectionStats={card.sectionStats}
+                            onBack={card.back}
+                            onOpenSection={card.openSection}
+                            onCreateChildSection={() => setSubcategoryModalOpen(true)}
+                            onAddFluid={card.openCreate}
+                            onDeleteSection={setDeleteSectionId}
+                            onEditFluid={card.openEdit}
+                            onDeleteFluid={id => setDeleteFluidTarget({ carId: props.carId, id })}
+                        />
                     </div>
                 </div>
             </div>
@@ -231,45 +199,60 @@ export default function CarFluidsCard(props: Props) {
                 open={Boolean(card.editItem)}
                 item={card.editItem}
                 isCreating={card.isCreating}
+                sections={card.sections}
+                onCreateRootSection={name => card.createStandaloneRootSection(name)}
                 onClose={card.closeEdit}
                 onSave={card.saveItem}
-                onDelete={
-                    card.isCreating
-                        ? undefined
-                        : card.deleteItem
-                }
-                customCategories={card.customCategories}
-                onCreateCategory={card.handleCreateCategory}
+                onDelete={card.isCreating ? undefined : card.deleteItem}
             />
 
             <FluidCategoryCreateModal
                 open={createForCar === props.carId}
                 options={card.suggestedCategories}
-                activeIds={card.categories.map(
-                    (option) => option.id
-                )}
+                activeIds={card.categories.map(option => option.id)}
                 onClose={() => setCreateForCar(null)}
-                onSelect={card.openCategory}
-                onCreate={card.handleCreateCategory}
+                onSelect={card.openSection}
+                onCreate={card.createCategory}
             />
 
-            <FluidCategoryDeleteModal
-                target={target}
-                onClose={() => setDeleteTarget(null)}
-                onConfirm={() =>
-                    target
-                        ? card.deleteCategory(target.id)
-                        : false
-                }
+            <SubcategoryCreateModal
+                open={subcategoryModalOpen && Boolean(card.selectedSection)}
+                categoryName={card.selectedSection?.name ?? ''}
+                suggestions={[]}
+                existingNames={card.childSections.map(section => section.name)}
+                onClose={() => setSubcategoryModalOpen(false)}
+                onSubmit={name => card.createSubcategory(name)}
             />
+
+            <ConfirmDeleteSectionModal
+                open={Boolean(sectionToDelete)}
+                name={sectionToDelete?.name ?? ''}
+                itemCount={deleteSummary.itemCount}
+                sectionCount={deleteSummary.sectionCount}
+                itemLabel="Жидкостей"
+                destinationOptions={destinationOptions}
+                defaultDestinationId={parentSection?.id ?? destinationOptions[0]?.id ?? null}
+                onCreateSection={name => card.createStandaloneRootSection(
+                    name,
+                    excludedDestinationIds,
+                )}
+                onClose={() => setDeleteSectionId(null)}
+                onMoveAndDelete={destinationId => {
+                    if (deleteSectionId && card.deleteSection(deleteSectionId, 'move', destinationId)) {
+                        setDeleteSectionId(null);
+                    }
+                }}
+                onDeleteAll={() => {
+                    if (deleteSectionId && card.deleteSection(deleteSectionId, 'cascade')) {
+                        setDeleteSectionId(null);
+                    }
+                }}
+            />
+
             <FluidDeleteModal
                 target={fluidToDelete}
                 onClose={() => setDeleteFluidTarget(null)}
-                onConfirm={() =>
-                    fluidToDelete
-                        ? card.deleteItem(fluidToDelete.id)
-                        : false
-                }
+                onConfirm={() => fluidToDelete ? card.deleteItem(fluidToDelete.id) : false}
             />
         </section>
     );

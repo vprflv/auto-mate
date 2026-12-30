@@ -15,15 +15,30 @@ function readLocal<T>(key: string): T[] {
 export function getGarageCars(): Car[] {
     const cars = readAccountGarage()?.cars ?? readLocal<Car>(STORAGE_KEYS.garage);
     return cars.map(car => {
-        if (car.partsCatalogSections === undefined || car.partsCatalog?.sections !== undefined) {
-            return car;
-        }
+        const needsParts = car.partsCatalogSections !== undefined
+            && car.partsCatalog?.sections === undefined;
+        const needsFluids = car.fluidsCatalogSections !== undefined
+            && car.fluids?.sections === undefined;
+        if (!needsParts && !needsFluids) return car;
+
         return {
             ...car,
-            partsCatalog: {
-                ...(car.partsCatalog ?? { items: [] }),
-                sections: car.partsCatalogSections,
-            },
+            ...(needsParts
+                ? {
+                    partsCatalog: {
+                        ...(car.partsCatalog ?? { items: [] }),
+                        sections: car.partsCatalogSections,
+                    },
+                }
+                : {}),
+            ...(needsFluids
+                ? {
+                    fluids: {
+                        ...(car.fluids ?? { items: [] }),
+                        sections: car.fluidsCatalogSections,
+                    },
+                }
+                : {}),
         };
     });
 }

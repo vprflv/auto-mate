@@ -1,12 +1,18 @@
 'use client';
 
+import { useState } from 'react';
 import { X } from 'lucide-react';
 import { useEditFluidModal } from '../hooks/useEditFluidModal';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
-import { CarFluidItem } from '@/types/oil';
-import FluidCategorySelect from '@/features/garage/oil/components/FluidCategorySelect';
+import { CarFluidItem, CarFluidSection } from '@/types/oil';
+import {
+    getRootSection,
+    getSectionOptionsWithinRoot,
+    isRootSection,
+} from '@/features/garage/lib/personalCatalogSections';
+import SectionSelectDropdown from '@/features/garage/parts/components/SectionSelectDropdown';
+import SubcategoryCreateModal from '@/features/garage/parts/components/SubcategoryCreateModal';
 import EditFluidField from './EditFluidField';
-import EditFluidPhoto from './EditFluidPhoto';
 import EditFluidModalActions from './EditFluidModalActions';
 import EditFluidPhotoGallery from "@/features/garage/oil/components/EditFluidPhotoGallery";
 
@@ -14,30 +20,29 @@ type EditFluidModalProps = {
     open: boolean;
     item: CarFluidItem | null;
     onClose: () => void;
-
-    customCategories: {
-        id: string;
-        label: string;
-    }[];
-
-    onCreateCategory: (name: string) => string | null;
+    sections: CarFluidSection[];
+    onCreateRootSection: (name: string) => string | null;
     isCreating?: boolean;
 
     onSave: (item: CarFluidItem) => boolean | void;
     onDelete?: (id: string) => boolean | void;
 };
 
-export default function EditFluidModal({
-                                           open,
+export default function EditFluidModal(props: EditFluidModalProps) {
+    if (!props.open || !props.item) return null;
+    return <EditFluidModalContent key={props.item.id} {...props} item={props.item} />;
+}
+
+function EditFluidModalContent({
                                            isCreating = false,
                                            item,
                                            onClose,
                                            onSave,
                                            onDelete,
-                                           customCategories,
-                                           onCreateCategory,
-
-                                       }: EditFluidModalProps) {
+                                           sections,
+                                           onCreateRootSection,
+                                       }: Omit<EditFluidModalProps, 'open'> & { item: CarFluidItem }) {
+    const [createSectionOpen, setCreateSectionOpen] = useState(false);
     const {
         name,
         setName,
@@ -49,31 +54,37 @@ export default function EditFluidModal({
         setSpec,
         volume,
         setVolume,
-        category,
-        setCategory,
+        sectionId,
+        setSectionId,
         handlePhotoChange,
         removePhoto,
         isProcessingPhoto,
-        isDropdownOpen,
-        setIsDropdownOpen,
-        dropdownRef,
         handleSubmit,
         photos,
         activePhotoIndex,
         selectPhoto,
     } = useEditFluidModal({
-        open,
         item,
         onClose,
         onSave,
 
     });
 
-    useBodyScrollLock(open);
+    useBodyScrollLock(true);
 
-    if (!open) {
-        return null;
-    }
+    const rootOptions = sections
+        .filter(isRootSection)
+        .map(section => ({
+            id: section.id,
+            label: section.name,
+            fullLabel: section.name,
+        }));
+    const selectedRoot = sectionId ? getRootSection(sections, sectionId) : undefined;
+    const selectedRootId = selectedRoot?.id ?? rootOptions[0]?.id ?? '';
+    const sectionOptions = getSectionOptionsWithinRoot(sections, selectedRootId);
+    const selectedSectionId = sectionOptions.some(option => option.id === sectionId)
+        ? sectionId || selectedRootId
+        : selectedRootId;
 
     const handleDelete = () => {
         if (!item?.id || !onDelete) return;
@@ -146,15 +157,28 @@ export default function EditFluidModal({
                             placeholder="Например: Моторное масло"
                         />
 
-                        <FluidCategorySelect
-                            category={category}
-                            setCategory={setCategory}
-                            isDropdownOpen={isDropdownOpen}
-                            setIsDropdownOpen={setIsDropdownOpen}
-                            dropdownRef={dropdownRef}
-                            customCategories={customCategories}
-                            onCreateCategory={onCreateCategory}
-                        />
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <SectionSelectDropdown
+                                id="edit-fluid-category"
+                                label="Категория"
+                                value={selectedRootId}
+                                options={rootOptions}
+                                onChange={rootId => setSectionId(rootId)}
+                                onCreate={() => setCreateSectionOpen(true)}
+                                multiline
+                            />
+
+                            <SectionSelectDropdown
+                                id="edit-fluid-section"
+                                label="Раздел"
+                                value={selectedSectionId}
+                                options={sectionOptions}
+                                onChange={setSectionId}
+                                searchable
+                                searchPlaceholder="Поиск по разделам"
+                                multiline
+                            />
+                        </div>
 
                         <EditFluidField
                             id="fluid-brand"
@@ -206,6 +230,19 @@ export default function EditFluidModal({
                     />
                 </div>
             </div>
+
+            <SubcategoryCreateModal
+                open={createSectionOpen}
+                elevated
+                categoryName="Корневой раздел"
+                suggestions={[]}
+                existingNames={rootOptions.map(option => option.label)}
+                onClose={() => setCreateSectionOpen(false)}
+                onSubmit={name => {
+                    const createdId = onCreateRootSection(name);
+                    if (createdId) setSectionId(createdId);
+                }}
+            />
         </div>
     );
 }

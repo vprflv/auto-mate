@@ -6,15 +6,24 @@ import { toast } from 'sonner';
 import type {
     CarFluidItem,
     CarFluids,
+    CarFluidSection,
 } from '@/types/oil';
-
 import type { CarSummaryInfo } from '@/features/garage/components/CarPartsCard';
 
 import { FLUID_CATEGORY_OPTIONS } from '@/features/garage/lib/config/serviceItemCategories';
 import { getFluidCategoriesFor } from '@/features/garage/lib/getFluidCategories';
-import { addUserFluidCategory } from '@/features/garage/lib/userFluidCategories';
-import { createClientId } from '@/lib/createClientId';
+import {
+    buildSectionStats,
+    getChildSections,
+    getDescendantIds,
+    getRootSection,
+    normalizeSectionName,
+    removeLegacyUnsortedSections,
+    resolveItemSectionId,
+    sectionNameKey,
+} from '@/features/garage/lib/personalCatalogSections';
 import { systemStore } from '@/features/admin/lib/systemStore';
+import { createClientId } from '@/lib/createClientId';
 
 import { useFluidCategoryPreferences } from './useFluidCategoryPreferences';
 
@@ -34,243 +43,269 @@ export type FluidCategoryOption = {
 
 type Navigation = {
     carId: string;
-    category: string | null;
+    selectedSectionId: string | null;
     editItem: CarFluidItem | null;
     isCreating: boolean;
 };
 
-const normalize = (name: string) =>
-    name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
+const FLUID_SYSTEM_CATEGORIES = [
+    ...FLUID_CATEGORY_OPTIONS.map(option => ({
+        id: option.value,
+        label: option.label,
+    })),
+    { id: 'otherFluid', label: 'Прочее' },
+];
 
 const isMarker = (item: CarFluidItem) =>
     item.name === 'Маркер категории';
 
+function createFluidSectionId(): string {
+    return `fluid_section_${createClientId()}`;
+}
+
+function getDefaultFluidSections(
+    storedItems: readonly CarFluidItem[],
+    preferences: { enabled: string[]; hidden: string[] },
+): CarFluidSection[] {
+    const usedCategories = new Set(storedItems.map(item => item.category));
+    const sections: CarFluidSection[] = FLUID_SYSTEM_CATEGORIES.map(option => ({
+        id: `system:${option.id}`,
+        parentId: null,
+        name: option.label,
+        sourceKey: option.id,
+    }));
+
+    for (const option of getFluidCategoriesFor()) {
+        if (!option.isCustom) continue;
+        const visibleAsLegacy = usedCategories.has(option.id)
+            || preferences.enabled.includes(option.id);
+        if (!visibleAsLegacy) continue;
+        if (sections.some(section => section.sourceKey === option.id)) continue;
+        sections.push({
+            id: option.id,
+            parentId: null,
+            name: option.label,
+            sourceKey: option.id,
+        });
+    }
+
+    for (const item of storedItems) {
+        if (!item.category) continue;
+        const alreadyMapped = sections.some(section =>
+            section.parentId === null && section.sourceKey === item.category,
+        );
+        if (alreadyMapped) continue;
+        sections.push({
+            id: `legacy-fluid:${item.category}`,
+            parentId: null,
+            name: item.categoryLabel || item.category,
+            sourceKey: item.category,
+        });
+    }
+
+    return sections;
+}
+
+function buildFluidSections(
+    storedItems: readonly CarFluidItem[],
+    storedSections: CarFluidSection[] | undefined,
+    preferences: { enabled: string[]; hidden: string[] },
+): CarFluidSection[] {
+    const visibleItems = storedItems.filter(item => !isMarker(item));
+    const fallbackSections = () => getDefaultFluidSections(storedItems, preferences);
+    const sections = storedSections
+        ? removeLegacyUnsortedSections(storedSections)
+        : fallbackSections();
+
+    return sections.length === 0 && visibleItems.length > 0
+        ? fallbackSections()
+        : sections;
+}
+
+function normalizeFluidSections(
+    items: readonly CarFluidItem[],
+    sections: readonly CarFluidSection[],
+): CarFluidItem[] {
+    return items.map(item => {
+        const sectionId = resolveItemSectionId(item, sections);
+        if (item.sectionId === sectionId || (!sectionId && !item.sectionId)) return item;
+        return { ...item, sectionId: sectionId || undefined };
+    });
+}
+
 export function useCarFluidsCard({
-                                     carId,
-                                     carInfo,
-                                     fluids,
-                                     onUpdateFluids,
-                                 }: Params) {
+    carId,
+    carInfo,
+    fluids,
+    onUpdateFluids,
+}: Params) {
     const targetCarId = carId || carInfo?.id || '';
-
     const storedItems = fluids?.items ?? [];
-
-    // Старые маркеры сохраняем, но не показываем как жидкости.
-    const items = storedItems.filter(
-        (item) => !isMarker(item)
+    const items = storedItems.filter(item => !isMarker(item));
+    const preferences = useFluidCategoryPreferences(targetCarId);
+    const sections = buildFluidSections(
+        storedItems,
+        fluids?.sections,
+        preferences,
     );
-
-    const preferences =
-        useFluidCategoryPreferences(targetCarId);
-
-    const [, refresh] = useState(0);
 
     const emptyNavigation: Navigation = {
         carId: targetCarId,
-        category: null,
+        selectedSectionId: null,
         editItem: null,
         isCreating: false,
     };
 
-    const [navigation, setNavigation] =
-        useState<Navigation>(emptyNavigation);
+    const [navigation, setNavigation] = useState<Navigation>(emptyNavigation);
+    const current = navigation.carId === targetCarId ? navigation : emptyNavigation;
 
-    const current =
-        navigation.carId === targetCarId
-            ? navigation
-            : emptyNavigation;
-
-    const updateNavigation = (
-        patch: Partial<Omit<Navigation, 'carId'>>
-    ) => {
-        setNavigation((previous) => ({
-            ...(previous.carId === targetCarId
-                ? previous
-                : emptyNavigation),
+    const updateNavigation = (patch: Partial<Omit<Navigation, 'carId'>>) => {
+        setNavigation(previous => ({
+            ...(previous.carId === targetCarId ? previous : emptyNavigation),
             ...patch,
         }));
     };
 
-    const counts = new Map<string, number>();
-
-    items.forEach((item) => {
-        counts.set(
-            item.category,
-            (counts.get(item.category) ?? 0) + 1
-        );
-    });
-
-    const systemIds = new Set<string>(
-        FLUID_CATEGORY_OPTIONS.map(
-            (option) => option.value
-        )
-    );
-
-    const presetNames = new Set(
-        FLUID_CATEGORY_OPTIONS.map(
-            (option) => normalize(option.label)
-        )
-    );
-
-    const definitions = new Map<
-        string,
-        {
-            id: string;
-            label: string;
-            isCustom: boolean;
-        }
-    >();
-
-    getFluidCategoriesFor().forEach((option) => {
-        definitions.set(option.id, option);
-    });
-
-    // Поддерживаем старые категории, названия которых
-    // хранятся непосредственно в жидкостях или маркерах.
-    storedItems.forEach((item) => {
-        if (!definitions.has(item.category)) {
-            definitions.set(item.category, {
-                id: item.category,
-                label:
-                    item.categoryLabel ||
-                    item.category,
-                isCustom: !systemIds.has(item.category),
-            });
-        }
-    });
-
-    const availableCategories: FluidCategoryOption[] =
-        [...definitions.values()].map((option) => ({
-            ...option,
-            isCustom:
-                option.isCustom &&
-                !presetNames.has(normalize(option.label)),
-            count: counts.get(option.id) ?? 0,
+    const selectedSection = current.selectedSectionId
+        ? sections.find(section => section.id === current.selectedSectionId) ?? null
+        : null;
+    const selectedSectionId = selectedSection?.id ?? null;
+    const activeRoot = selectedSectionId
+        ? getRootSection(sections, selectedSectionId)
+        : undefined;
+    const childSections = selectedSectionId
+        ? getChildSections(sections, selectedSectionId)
+        : [];
+    const displayItems = selectedSectionId
+        ? items.filter(item => resolveItemSectionId(item, sections) === selectedSectionId)
+        : [];
+    const sectionStats = buildSectionStats(sections, items);
+    const categories: FluidCategoryOption[] = sections
+        .filter(section => section.parentId === null)
+        .map(section => ({
+            id: section.id,
+            label: section.name,
+            isCustom: !section.id.startsWith('system:'),
+            count: sectionStats.get(section.id)?.totalParts ?? 0,
         }));
+    const suggestedCategories = categories.filter(option => !option.isCustom);
 
-    const suggestedCategories = availableCategories.filter(
-        (option) => systemIds.has(option.id)
-    );
-
-
-
-    const legacyIds = new Set(
-        storedItems
-            .filter(isMarker)
-            .map((item) => item.category)
-    );
-
-    const categories = availableCategories.filter(
-        (option) =>
-            option.count > 0 ||
-            (!preferences.hidden.includes(option.id) &&
-                (preferences.enabled.includes(option.id) ||
-                    legacyIds.has(option.id)))
-    );
-
-    const getCategoryLabel = (id: string) =>
-        availableCategories.find(
-            (option) => option.id === id
-        )?.label || id;
-
-    const customCategories =
-        availableCategories.filter(
-            (option) => !systemIds.has(option.id)
-        );
-
-    const commit = (next: CarFluidItem[]): boolean => {
+    const persist = (
+        nextSections: CarFluidSection[],
+        nextItems: CarFluidItem[] = items,
+    ): boolean => {
         if (!onUpdateFluids) {
-            toast.error(
-                'Сохранение жидкостей недоступно'
-            );
+            toast.error('Сохранение жидкостей недоступно');
             return false;
         }
 
         try {
             onUpdateFluids({
                 ...fluids,
-                items: next,
+                items: [
+                    ...storedItems.filter(isMarker),
+                    ...normalizeFluidSections(nextItems, nextSections),
+                ],
+                sections: nextSections,
             });
-
             return true;
         } catch {
-            toast.error(
-                'Не удалось сохранить жидкости'
-            );
+            toast.error('Не удалось сохранить жидкости');
             return false;
         }
     };
 
-    const openCategory = (id: string): boolean => {
-        if (
-            !availableCategories.some(
-                (option) => option.id === id
-            )
-        ) {
-            return false;
-        }
-
-        try {
-            preferences.enable([id]);
-
-            updateNavigation({ category: id });
-
-            return true;
-        } catch {
-            toast.error(
-                'Не удалось сохранить выбранную категорию'
-            );
-            return false;
-        }
+    const openSection = (id: string): boolean => {
+        if (!sections.some(section => section.id === id)) return false;
+        updateNavigation({ selectedSectionId: id });
+        return true;
     };
 
-    const handleCreateCategory = (
-        name: string
+    const openCategory = (id: string): boolean => openSection(id);
+
+    const back = () => {
+        if (!selectedSection) return;
+        const parentId = selectedSection.parentId
+            && sections.some(section => section.id === selectedSection.parentId)
+            ? selectedSection.parentId
+            : null;
+        updateNavigation({ selectedSectionId: parentId });
+    };
+
+    const createStandaloneRootSection = (
+        name: string,
+        excludedIds: ReadonlySet<string> = new Set(),
     ): string | null => {
-        const label = name.trim().replace(/\s+/g, ' ');
+        const normalizedName = normalizeSectionName(name);
+        if (!normalizedName) return null;
 
-        if (!label) return null;
-
-        const existing = availableCategories.find(
-            (option) =>
-                normalize(option.label) === normalize(label)
+        const existing = sections.find(section =>
+            section.parentId === null
+            && sectionNameKey(section.name) === sectionNameKey(normalizedName),
         );
+        if (existing && !excludedIds.has(existing.id)) return existing.id;
 
-        if (existing) {
-            return openCategory(existing.id)
-                ? existing.id
-                : null;
-        }
+        const system = FLUID_SYSTEM_CATEGORIES.find(option =>
+            sectionNameKey(option.label) === sectionNameKey(normalizedName),
+        );
+        const created: CarFluidSection = {
+            id: createFluidSectionId(),
+            parentId: null,
+            name: normalizedName,
+            sourceKey: system?.id,
+            createdAt: new Date().toISOString(),
+        };
 
-        try {
-            const created = addUserFluidCategory(label);
-
-            preferences.enable([created.key]);
-
-            refresh((value) => value + 1);
-
-            updateNavigation({ category: created.key });
-
-            return created.key;
-        } catch {
-            toast.error(
-                'Не удалось создать категорию'
-            );
-            return null;
-        }
+        return persist([...sections, created]) ? created.id : null;
     };
 
-    const openCreate = (
-        id = current.category || 'engineOil'
-    ) => {
-        if (!openCategory(id)) return;
+    const createCategory = (name: string): string | null => {
+        const createdId = createStandaloneRootSection(name);
+        if (createdId) updateNavigation({ selectedSectionId: createdId });
+        return createdId;
+    };
+
+    const createSubcategory = (name: string): string | null => {
+        if (!selectedSection) return null;
+        const normalizedName = normalizeSectionName(name);
+        if (!normalizedName) return null;
+
+        const existing = sections.find(section =>
+            section.parentId === selectedSection.id
+            && sectionNameKey(section.name) === sectionNameKey(normalizedName),
+        );
+        if (existing) {
+            openSection(existing.id);
+            return existing.id;
+        }
+
+        const created: CarFluidSection = {
+            id: createFluidSectionId(),
+            parentId: selectedSection.id,
+            name: normalizedName,
+            createdAt: new Date().toISOString(),
+        };
+        if (!persist([...sections, created])) return null;
+
+        updateNavigation({ selectedSectionId: created.id });
+        return created.id;
+    };
+
+    const openCreate = () => {
+        const targetId = selectedSectionId || categories[0]?.id;
+        if (!targetId) return;
+        const target = sections.find(section => section.id === targetId);
+        const root = getRootSection(sections, targetId);
+        if (!target || !root) return;
 
         updateNavigation({
+            selectedSectionId: targetId,
             isCreating: true,
             editItem: {
                 id: createClientId(),
-                category: id,
-                categoryLabel: getCategoryLabel(id),
+                sectionId: targetId,
+                category: root.sourceKey || root.id,
+                categoryLabel: root.name,
                 name: '',
             },
         });
@@ -285,66 +320,44 @@ export function useCarFluidsCard({
 
     const openEdit = (item: CarFluidItem) => {
         updateNavigation({
-            editItem: item,
+            editItem: {
+                ...item,
+                sectionId: resolveItemSectionId(item, sections),
+            },
             isCreating: false,
         });
     };
 
-    const saveItem = (
-        updated: CarFluidItem
-    ): boolean => {
-        const previous = storedItems.find(
-            (item) => item.id === updated.id
-        );
+    const saveItem = (updated: CarFluidItem): boolean => {
+        const previous = storedItems.find(item => item.id === updated.id);
+        const targetSectionId = updated.sectionId
+            && sections.some(section => section.id === updated.sectionId)
+            ? updated.sectionId
+            : selectedSectionId ?? resolveItemSectionId(updated, sections);
+        const targetSection = sections.find(section => section.id === targetSectionId);
+        const root = getRootSection(sections, targetSectionId);
 
-        const saved: CarFluidItem & {
-            photo?: string;
-        } = {
+        const saved: CarFluidItem & { photo?: string } = {
             ...previous,
             ...updated,
-            categoryLabel: getCategoryLabel(
-                updated.category
-            ),
+            sectionId: targetSectionId,
+            category: root?.sourceKey || root?.id || 'otherFluid',
+            categoryLabel: root?.name || targetSection?.name,
         };
 
-        // После изменения галереи старое поле photo
-        // не должно возвращать удалённую фотографию.
         if ('photos' in updated) {
             delete saved.photo;
         }
 
-        try {
-            preferences.enable([
-                saved.category,
-                ...(previous
-                    ? [previous.category]
-                    : []),
-            ]);
-        } catch {
-            toast.error(
-                'Не удалось сохранить категорию'
-            );
-            return false;
-        }
+        const nextItems = previous
+            ? items.map(item => item.id === saved.id ? saved : item)
+            : [...items, saved];
 
-        const next = previous
-            ? storedItems.map((item) =>
-                item.id === saved.id ? saved : item
-            )
-            : [...storedItems, saved];
+        if (!persist(sections, nextItems)) return false;
 
-        if (!commit(next)) return false;
+        updateNavigation({ selectedSectionId: targetSectionId });
 
-        updateNavigation({
-            category: saved.category,
-        });
-
-        // Сохраняем существующую связь с общим каталогом.
-        if (
-            targetCarId &&
-            saved.name.trim() &&
-            !isMarker(saved)
-        ) {
+        if (targetCarId && saved.name.trim() && !isMarker(saved)) {
             const extra = saved as CarFluidItem & {
                 manufacturer?: string;
                 article?: string;
@@ -366,32 +379,19 @@ export function useCarFluidsCard({
                     engineCode: carInfo?.engineCode,
                     drivetrain: carInfo?.drivetrain,
                     transmission: carInfo?.transmission,
-
                     partName: saved.name.trim(),
-                    partBrand:
-                        extra.brand ||
-                        extra.manufacturer ||
-                        'Не указан',
-
-                    partArticle:
-                        extra.article ||
-                        extra.oemNumber ||
-                        extra.spec ||
-                        '—',
-
+                    partBrand: extra.brand || extra.manufacturer || 'Не указан',
+                    partArticle: extra.article || extra.oemNumber || extra.spec || '—',
                     isOem: Boolean(extra.isOem),
                     itemType: 'Техническая жидкость',
-                    category: getCategoryLabel(saved.category),
+                    category: root?.name || saved.categoryLabel || 'Прочее',
                     quantity: extra.quantity || 1,
                     price: extra.price,
                     source: 'user_manual',
-
-                    note: `Добавлено вручную в раздел «${getCategoryLabel(saved.category)}». Допуск: ${saved.spec || '—'}. Объём: ${saved.volume || '—'}`,
+                    note: `Добавлено вручную в раздел «${targetSection?.name || root?.name || 'Прочее'}». Допуск: ${saved.spec || '—'}. Объём: ${saved.volume || '—'}`,
                 });
             } catch {
-                toast.warning(
-                    'Жидкость сохранена, но отправить её в общий каталог не удалось'
-                );
+                toast.warning('Жидкость сохранена, но отправить её в общий каталог не удалось');
             }
         }
 
@@ -399,84 +399,103 @@ export function useCarFluidsCard({
     };
 
     const deleteItem = (id: string): boolean => {
-        const previous = items.find(
-            (item) => item.id === id
-        );
-
-        if (!previous) return false;
-
-        try {
-            // Категория останется после удаления
-            // последней жидкости.
-            preferences.enable([previous.category]);
-        } catch {
-            toast.error(
-                'Не удалось сохранить пустую категорию'
-            );
-            return false;
-        }
-
-        return commit(
-            storedItems.filter((item) => item.id !== id)
-        );
+        if (!items.some(item => item.id === id)) return false;
+        return persist(sections, items.filter(item => item.id !== id));
     };
 
-    const deleteCategory = (id: string): boolean => {
-        if (
-            items.some(
-                (item) => item.category === id
-            )
-        ) {
-            toast.error(
-                'Сначала перенесите или удалите жидкости из этой категории'
+    const getSectionDeleteSummary = (sectionId: string) => {
+        const descendants = new Set(getDescendantIds(sections, sectionId));
+        const target = sections.find(section => section.id === sectionId);
+        const resolvedItems = items.map(item => resolveItemSectionId(item, sections));
+        return {
+            itemCount: resolvedItems.filter(id => descendants.has(id)).length,
+            sectionCount: Math.max(0, descendants.size - 1),
+            parentId: target?.parentId && !descendants.has(target.parentId)
+                ? target.parentId
+                : null,
+        };
+    };
+
+    const deleteSection = (
+        sectionId: string,
+        mode: 'move' | 'cascade',
+        destinationId?: string,
+    ): boolean => {
+        const target = sections.find(section => section.id === sectionId);
+        if (!target) return false;
+
+        const subtree = new Set(getDescendantIds(sections, sectionId));
+        const fallbackSectionId = target.parentId && !subtree.has(target.parentId)
+            ? target.parentId
+            : null;
+        let nextSections: CarFluidSection[];
+        let nextItems: CarFluidItem[];
+
+        if (mode === 'cascade') {
+            nextSections = sections.filter(section => !subtree.has(section.id));
+            nextItems = items.filter(item =>
+                !subtree.has(resolveItemSectionId(item, sections)),
             );
-            return false;
+        } else {
+            nextSections = sections.filter(section => section.id !== sectionId);
+            const targetDestinationId = destinationId
+                && !subtree.has(destinationId)
+                && nextSections.some(section => section.id === destinationId)
+                ? destinationId
+                : null;
+            if (!targetDestinationId) return false;
+
+            nextSections = nextSections.map(section =>
+                section.parentId === sectionId
+                    ? { ...section, parentId: targetDestinationId }
+                    : section,
+            );
+            nextItems = items.map(item =>
+                resolveItemSectionId(item, sections) === sectionId
+                    ? { ...item, sectionId: targetDestinationId }
+                    : item,
+            );
         }
 
-        try {
-            preferences.hide(id);
+        if (!persist(nextSections, nextItems)) return false;
 
-            if (current.category === id) {
-                updateNavigation({
-                    category: null,
-                    editItem: null,
-                    isCreating: false,
-                });
-            }
-
-            return true;
-        } catch {
-            toast.error(
-                'Не удалось удалить категорию'
-            );
-            return false;
+        if (selectedSectionId && subtree.has(selectedSectionId)) {
+            updateNavigation({
+                selectedSectionId: fallbackSectionId,
+                editItem: null,
+                isCreating: false,
+            });
         }
+
+        return true;
     };
 
     return {
         ...current,
         items,
+        sections,
+        sectionStats,
         categories,
-        availableCategories,
-        customCategories,
-
-        displayItems: items.filter(
-            (item) =>
-                item.category === current.category
-        ),
-
-        title: current.category
-            ? getCategoryLabel(current.category)
-            : 'Масла и техжидкости',
+        suggestedCategories,
+        category: activeRoot?.id ?? null,
+        selectedSection,
+        childSections,
+        displayItems,
+        title: selectedSection?.name ?? 'Масла и техжидкости',
 
         openCategory,
-        suggestedCategories,
+        openSection,
+        back,
+        createCategory,
+        createStandaloneRootSection,
+        createSubcategory,
+        handleCreateCategory: createCategory,
         openCreate,
         openEdit,
         closeEdit,
         saveItem,
         deleteItem,
-        deleteCategory,
-        handleCreateCategory,
+        getSectionDeleteSummary,
+        deleteSection,
     };
 }

@@ -1,4 +1,4 @@
-import type { CarPartItem, CarPartSection } from '@/types';
+import type { CarPartSection } from '@/types';
 
 const LEGACY_UNSORTED_SECTION_ID = 'section_unsorted';
 const LEGACY_UNSORTED_SOURCE_KEY = '__unsorted__';
@@ -8,6 +8,11 @@ export type SectionStats = {
     directSections: number;
     totalParts: number;
     totalSections: number;
+};
+
+type CategorizedCatalogItem = {
+    sectionId?: string;
+    category: string;
 };
 
 export function normalizeSectionName(value: string): string {
@@ -193,7 +198,7 @@ export function getSectionOptionsWithinRoot(
 }
 
 export function resolveItemSectionId(
-    item: CarPartItem,
+    item: CategorizedCatalogItem,
     sections: readonly CarPartSection[],
 ): string {
     if (item.sectionId) {
@@ -219,7 +224,7 @@ export function resolveItemSectionId(
 
 export function buildSectionStats(
     sections: readonly CarPartSection[],
-    items: readonly CarPartItem[],
+    items: readonly CategorizedCatalogItem[],
 ): Map<string, SectionStats> {
     const stats = new Map<string, SectionStats>(
         sections.map(section => [section.id, {

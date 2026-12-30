@@ -93,6 +93,7 @@ function upsertFluid(
     }
 
     return {
+        ...fluids,
         items,
     };
 }
@@ -208,6 +209,7 @@ export function syncServicePartsToCar(
         cars[carIndex];
 
     let fluids: CarFluids = {
+        ...currentCar.fluids,
         items: [
             ...(currentCar.fluids?.items ||
                 []),

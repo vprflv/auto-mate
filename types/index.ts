@@ -1,4 +1,4 @@
-import {CarFluids, FluidCategory} from "@/types/oil";
+import {CarFluidSection, CarFluids, FluidCategory} from "@/types/oil";
 import {PartInstallation, PartInstallationMap} from "@/types/partInstallation";
 
 
@@ -68,6 +68,7 @@ export type Car = CarCatalogSelection & {
     partsCatalog?: CarParts;
     // Серверная схема гаража пока сохраняет только items/assemblies внутри partsCatalog.
     partsCatalogSections?: CarPartSection[];
+    fluidsCatalogSections?: CarFluidSection[];
     servicePreparation?: ServicePreparationItem[];
     displacementL?: string;
     cylinders?: string;

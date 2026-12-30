@@ -32,9 +32,13 @@ async function loadAccount(accountId: string, signal?: AbortSignal) {
 async function saveAccount(accountId: string, revision: number, snapshot: GarageSnapshot) {
     const cars = snapshot.cars.map(car => {
         const partsCatalogSections = car.partsCatalog?.sections ?? car.partsCatalogSections;
-        return partsCatalogSections === undefined
-            ? car
-            : { ...car, partsCatalogSections };
+        const fluidsCatalogSections = car.fluids?.sections ?? car.fluidsCatalogSections;
+        if (partsCatalogSections === undefined && fluidsCatalogSections === undefined) return car;
+        return {
+            ...car,
+            ...(partsCatalogSections !== undefined ? { partsCatalogSections } : {}),
+            ...(fluidsCatalogSections !== undefined ? { fluidsCatalogSections } : {}),
+        };
     });
     const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accountId, revision, ...snapshot, cars }) });

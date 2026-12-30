@@ -24,6 +24,7 @@ export type CarFluidItem = {
       в IDE, но при этом официально разрешает записывать сюда абсолютно любую кастомную строку!
     */
     category: FluidCategory | (string & {});
+    sectionId?: string;
     name: string;
     brand?: string;
     oemNumber?: string;
@@ -33,6 +34,15 @@ export type CarFluidItem = {
     photos?: string[];
 };
 
+export type CarFluidSection = {
+    id: string;
+    parentId: string | null;
+    name: string;
+    sourceKey?: string;
+    createdAt?: string;
+};
+
 export type CarFluids = {
     items: CarFluidItem[];
+    sections?: CarFluidSection[];
 };
