@@ -126,13 +126,15 @@ export default function CarPartsNavigation({
     if (variant === 'desktop') {
         return (
             <div className="hidden w-48 shrink-0 border-r border-[var(--border)] bg-[var(--bg-elevated)]/30 md:block">
-                <CarPartsCategoryView
-                    categories={displayCategories}
-                    activeCategory={activeCategory}
-                    onOpenCategory={onOpenCategory}
-                    onCreateCategory={onCreateCategory}
-                    onDeleteCategory={onDeleteCategory}
-                />
+                <div className="sticky top-[calc(var(--app-header-height,0px)+1rem)] max-h-[calc(100dvh-var(--app-header-height,0px)-2rem)] overflow-y-auto overscroll-contain">
+                    <CarPartsCategoryView
+                        categories={displayCategories}
+                        activeCategory={activeCategory}
+                        onOpenCategory={onOpenCategory}
+                        onCreateCategory={onCreateCategory}
+                        onDeleteCategory={onDeleteCategory}
+                    />
+                </div>
             </div>
         );
     }

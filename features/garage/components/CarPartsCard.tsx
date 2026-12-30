@@ -71,7 +71,7 @@ export default function CarPartsCard({
     };
 
     return (
-        <section className="overflow-hidden rounded-3xl border border-[var(--border)]/20 bg-[var(--card)] transition-colors duration-200">
+        <section className="overflow-clip rounded-3xl border border-[var(--border)]/20 bg-[var(--card)] transition-colors duration-200">
             <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-4 py-3 md:px-5 md:py-4">
                 <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-accent)] md:flex">
                     <span className="text-lg">🔧</span>

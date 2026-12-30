@@ -25,8 +25,8 @@ export default function CarPartsCategoryView({
                                                  onDeleteCategory,
                                              }: Props) {
     return (
-        <aside className="flex h-full w-full flex-col">
-            <div className="flex-1 p-3">
+        <aside className="flex w-full flex-col">
+            <div className="p-3">
                 {categories.length === 0 ? (
                     <p className="px-3 py-6 text-center text-sm text-[var(--text-dim)]">
                         Пока нет категорий
