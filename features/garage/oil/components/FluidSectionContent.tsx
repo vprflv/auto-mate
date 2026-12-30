@@ -112,7 +112,7 @@ export default function FluidSectionContent({
 
                 {childSections.length > 0 && (
                     <section aria-label="Вложенные разделы" className="mb-5">
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))]">
                             {childSections.map(section => (
                                 <CarPartsSectionCard
                                     key={section.id}
@@ -134,7 +134,7 @@ export default function FluidSectionContent({
                                 Жидкости в этом разделе
                             </h4>
                         )}
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))]">
                             {sectionItems.map(item => (
                                 <FluidCard
                                     key={item.id}

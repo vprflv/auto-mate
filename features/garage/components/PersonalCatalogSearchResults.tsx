@@ -15,7 +15,7 @@ export default function PersonalCatalogSearchResults({ children, wideCards }: Pr
             {children.length > 0 && (
                 <div className={cn(
                     'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-3',
-                    wideCards && 'max-sm:grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]'
+                    wideCards && 'max-sm:grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))]'
                 )}>
                     {children}
                 </div>

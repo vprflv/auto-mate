@@ -38,22 +38,22 @@ export default function CarPartsSectionCard({ name, countLabel, onOpen, custom, 
             <button
                 type="button"
                 onClick={onOpen}
-                className="group flex min-h-52 min-w-0 flex-1 flex-col items-start gap-3 rounded-2xl p-3 md:min-h-56 md:p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--btn-primary)]"
+                className="group flex min-h-52 min-w-0 flex-1 flex-col items-start gap-3 rounded-2xl p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--btn-primary)] md:min-h-40 md:gap-2"
             >
                 <span
                     aria-hidden="true"
-                    className={cn(styles.sectionIcon, 'aspect-square w-full max-w-24 shrink-0 self-center md:max-w-28')}
+                    className={cn(styles.sectionIcon, 'aspect-square w-full max-w-24 shrink-0 self-center md:max-w-20')}
                 />
 
                 <span className="flex min-h-7 w-full min-w-0 items-center justify-center text-center">
-                    <span className="min-w-0 wrap-anywhere text-base font-semibold leading-snug text-[var(--text)] md:text-lg">
+                    <span className="min-w-0 wrap-anywhere text-base font-semibold leading-snug text-[var(--text)]">
                         {custom && <span className="mr-1 text-[var(--link)]" aria-hidden="true">★</span>}
                         {name}
                     </span>
                 </span>
 
                 <span className={cn(
-                    'mt-auto flex min-h-9 w-full items-center justify-between gap-2 border-t border-[var(--border)] pt-2 text-xs text-[var(--text-muted)]',
+                    'mt-auto flex min-h-9 w-full items-center justify-between gap-2 border-t border-[var(--border)] pt-2 text-xs text-[var(--text-muted)] md:min-h-8',
                     action && 'max-md:pr-10'
                 )}>
                     {countLabel}

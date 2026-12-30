@@ -123,7 +123,7 @@ export default function CarPartsNavigation({
 
     if (variant === 'desktop') {
         return (
-            <div className="hidden w-48 shrink-0 self-start overflow-y-auto overscroll-contain rounded-bl-3xl border-l border-b border-[var(--border)]/20 bg-[var(--bg-elevated)]/30 md:sticky md:top-[calc(var(--app-header-height,0px)+1rem)] md:block md:max-h-[calc(100dvh-var(--app-header-height,0px)-2rem)]">
+            <div className="hidden w-56 shrink-0 self-start overflow-y-auto overscroll-contain rounded-bl-3xl border-l border-b border-[var(--border)]/20 bg-[var(--bg-elevated)]/30 md:sticky md:top-[calc(var(--app-header-height,0px)+1rem)] md:block md:max-h-[calc(100dvh-var(--app-header-height,0px)-2rem)]">
                 <CarPartsCategoryView
                     categories={displayCategories}
                     activeCategory={activeCategory}

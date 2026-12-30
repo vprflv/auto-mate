@@ -158,7 +158,7 @@ export default function CarPartsItemsView({
             )}
 
             {visibleItems.length > 0 ? (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-3 max-sm:grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-3 max-sm:grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))]">
                     {visibleItems.map((item) => (
                         <CarPartItemCard
                             key={item.id}
