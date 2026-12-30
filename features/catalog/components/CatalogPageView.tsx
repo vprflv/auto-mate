@@ -28,6 +28,7 @@ import CatalogArticleCard from './CatalogArticleCard';
 import { CatalogPartRow } from './article-card/CatalogPartRow';
 import { useCatalogPage } from '@/features/catalog/hooks/useCatalogPage';
 import SaveToCatalogModal from "@/features/catalog/components/SaveToCatalogModal";
+import SaveFluidToCatalogModal from "@/features/catalog/components/SaveFluidToCatalogModal";
 import Link from "next/link";
 import styles from './CatalogPageView.module.css';
 
@@ -105,6 +106,9 @@ function CatalogPageContent({ carId, section: defaultSection = 'parts' }: Props)
         partToSave,
         closeSaveModal,
         finishSavingPart,
+        fluidToSave,
+        closeFluidSaveModal,
+        finishSavingFluid,
     } = useCatalogPage(carId, section, mobile);
     const [choiceError, setChoiceError] = useState('');
     const { models, loaded: catalogLoaded } = useCarCatalog();
@@ -317,6 +321,17 @@ function CatalogPageContent({ carId, section: defaultSection = 'parts' }: Props)
                     catalogPath={partToSave.catalogPath}
                     onClose={closeSaveModal}
                     onSaved={finishSavingPart}
+                />
+            )}
+
+            {fluidToSave && (
+                <SaveFluidToCatalogModal
+                    key={fluidToSave.article.id}
+                    carId={carId}
+                    article={fluidToSave.article}
+                    catalogPath={fluidToSave.catalogPath}
+                    onClose={closeFluidSaveModal}
+                    onSaved={finishSavingFluid}
                 />
             )}
 

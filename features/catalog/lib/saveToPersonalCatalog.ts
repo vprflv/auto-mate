@@ -1,12 +1,13 @@
 // features/catalog/lib/saveToPersonalCatalog.ts
 import { CarPartItem, CarParts, PartCategory } from '@/types';
 import {CatalogArticle} from "@/types/catalog/catalog";
-import {CarFluidItem, CarFluids, FluidCategory} from "@/types/oil";
+import {CarFluidItem, CarFluids, CarFluidSection, FluidCategory} from "@/types/oil";
 import {PartInstallation} from "@/types/partInstallation";
 import {normalizeArticle} from "@/features/admin/lib/system-store/normalizeArticle";
 
 
 import { getGarageCars, saveGarageCars } from '@/features/garage/add/lib/storage';
+import { getRootSection } from '@/features/garage/lib/personalCatalogSections';
 import { createClientId } from '@/lib/createClientId';
 
 /**
@@ -294,6 +295,18 @@ export function isFluidArticle(article: CatalogArticle) {
     return article.nodeId.startsWith('fluids');
 }
 
+export function getFluidCategoryForArticle(article: CatalogArticle): FluidCategory {
+    const nodeIds = [article.nodeId, ...(article.nodeIds ?? [])];
+    for (const nodeId of nodeIds) {
+        const direct = FLUID_NODE_TO_CATEGORY[nodeId];
+        if (direct) return direct;
+        const prefixed = Object.entries(FLUID_NODE_TO_CATEGORY)
+            .find(([key]) => nodeId.startsWith(`${key}-`));
+        if (prefixed) return prefixed[1];
+    }
+    return 'otherFluid';
+}
+
 export function catalogArticleToFluid(article: CatalogArticle): CarFluidItem {
     return {
         id: createClientId(),
@@ -308,7 +321,11 @@ export function catalogArticleToFluid(article: CatalogArticle): CarFluidItem {
 
 export function saveFluidToPersonalCatalog(
     carId: string,
-    article: CatalogArticle
+    article: CatalogArticle,
+    options?: {
+        sectionId?: string;
+        sections?: CarFluidSection[];
+    },
 ): { success: boolean; message: string } {
     try {
         const cars = getGarageCars();
@@ -332,9 +349,27 @@ export function saveFluidToPersonalCatalog(
             };
         }
 
+        const fluid = catalogArticleToFluid(article);
+        let savedFluid: CarFluidItem = fluid;
+
+        if (options?.sectionId && options.sections) {
+            const target = options.sections.find(section => section.id === options.sectionId);
+            if (!target) {
+                return { success: false, message: 'Раздел больше недоступен. Выберите другой.' };
+            }
+            const root = getRootSection(options.sections, target.id);
+            savedFluid = {
+                ...fluid,
+                sectionId: target.id,
+                category: root?.sourceKey || root?.id || fluid.category,
+                categoryLabel: root?.name || target.name,
+            };
+        }
+
         const updatedFluids: CarFluids = {
             ...car.fluids,
-            items: [...currentItems, catalogArticleToFluid(article)],
+            ...(options?.sections ? { sections: options.sections } : {}),
+            items: [...currentItems, savedFluid],
         };
 
         cars[carIndex] = {

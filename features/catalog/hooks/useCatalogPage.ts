@@ -12,18 +12,14 @@ import {
     isFluidArticle, matchesPersonalPart,
     removeArticleFromPersonalCatalog,
     removeFluidFromPersonalCatalog,
-    saveFluidToPersonalCatalog,
 } from '@/features/catalog/lib/saveToPersonalCatalog';
 import { catalogReviewVersion } from '@/features/catalog/lib/catalogVehicleSelection';
-import { flushGarageChanges, getGarageCars } from '@/features/garage/add/lib/storage';
+import { getGarageCars } from '@/features/garage/add/lib/storage';
 import { CarPartItem,  } from '@/types';
 import type { CatalogArticle, CatalogNode, CatalogSection } from '@/types/catalog/catalog';
 import { findCatalogNodePath, findNodePath } from '@/features/catalog/lib/findNodeName';
 
 import { CarFluidItem } from '@/types/oil';
-
-import {toast} from "sonner";
-
 
 function getPersonalParts(carId: string): CarPartItem[] {
     const car = getGarageCars().find((item) => item.id === carId);
@@ -48,6 +44,11 @@ export function useCatalogPage(carId: string, section: CatalogSection, mobile: b
     const [personalFluids, setPersonalFluids] = useState<CarFluidItem[]>(() => getPersonalFluids(carId));
 
     const [partToSave, setPartToSave] = useState<{
+        article: CatalogArticle;
+        catalogPath: string[];
+    } | null>(null);
+
+    const [fluidToSave, setFluidToSave] = useState<{
         article: CatalogArticle;
         catalogPath: string[];
     } | null>(null);
@@ -181,30 +182,15 @@ export function useCatalogPage(carId: string, section: CatalogSection, mobile: b
     const addToPersonal = async (article: CatalogArticle) => {
         if (!catalog) return;
 
-        if (isFluidArticle(article)) {
-            const result = saveFluidToPersonalCatalog(
-                carId,
-                article
-            );
-
-            if (result.success) {
-                try {
-                    await flushGarageChanges();
-                    setPersonalFluids(getPersonalFluids(carId));
-                    toast.success(result.message);
-                } catch {
-                    // The garage store displays the save error.
-                }
-            } else {
-                toast.error(result.message);
-            }
-
-            return;
-        }
-
         const placements = (article.nodeIds ?? [article.nodeId]).map(id => findNodePath(catalog.nodes, id));
         const selectedPath = selectedNodeId ? findNodePath(catalog.nodes, selectedNodeId) : [];
         const path = placements.find(item => selectedPath.every((name, index) => name === item[index])) ?? placements[0] ?? [];
+
+        if (isFluidArticle(article)) {
+            setFluidToSave({ article, catalogPath: path });
+            return;
+        }
+
         setPartToSave({
             article,
             catalogPath: path,
@@ -218,6 +204,15 @@ export function useCatalogPage(carId: string, section: CatalogSection, mobile: b
     const finishSavingPart = () => {
         setPersonalParts(getPersonalParts(carId));
         setPartToSave(null);
+    };
+
+    const closeFluidSaveModal = () => {
+        setFluidToSave(null);
+    };
+
+    const finishSavingFluid = () => {
+        setPersonalFluids(getPersonalFluids(carId));
+        setFluidToSave(null);
     };
 
     const removeFromPersonal = (art: CatalogArticle) => {
@@ -260,6 +255,9 @@ export function useCatalogPage(carId: string, section: CatalogSection, mobile: b
         partToSave,
         closeSaveModal,
         finishSavingPart,
+        fluidToSave,
+        closeFluidSaveModal,
+        finishSavingFluid,
         removeFromPersonal,
     };
 }

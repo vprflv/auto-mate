@@ -48,7 +48,7 @@ type Navigation = {
     isCreating: boolean;
 };
 
-const FLUID_SYSTEM_CATEGORIES = [
+export const FLUID_SYSTEM_CATEGORIES = [
     ...FLUID_CATEGORY_OPTIONS.map(option => ({
         id: option.value,
         label: option.label,
@@ -59,11 +59,11 @@ const FLUID_SYSTEM_CATEGORIES = [
 const isMarker = (item: CarFluidItem) =>
     item.name === 'Маркер категории';
 
-function createFluidSectionId(): string {
+export function createFluidSectionId(): string {
     return `fluid_section_${createClientId()}`;
 }
 
-function getDefaultFluidSections(
+export function getDefaultFluidSections(
     storedItems: readonly CarFluidItem[],
     preferences: { enabled: string[]; hidden: string[] },
 ): CarFluidSection[] {
@@ -106,7 +106,7 @@ function getDefaultFluidSections(
     return sections;
 }
 
-function buildFluidSections(
+export function buildFluidSections(
     storedItems: readonly CarFluidItem[],
     storedSections: CarFluidSection[] | undefined,
     preferences: { enabled: string[]; hidden: string[] },
