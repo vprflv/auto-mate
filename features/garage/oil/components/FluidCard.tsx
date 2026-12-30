@@ -43,31 +43,34 @@ export default function FluidCard({
                 <div className="flex flex-1 flex-col p-4">
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                            <h4 className="truncate font-medium text-[var(--text)]">
+                            <h4 className="break-words text-base font-semibold leading-snug text-[var(--text)] max-sm:text-2xl">
                                 {item.name}
                             </h4>
 
                             {item.brand && (
-                                <p className="mt-1 text-sm text-[var(--text-muted)]">
+                                <p className="mt-1 break-words text-xs text-[var(--text-muted)] max-sm:text-sm">
                                     {item.brand}
                                 </p>
                             )}
                         </div>
 
                         {item.volume && (
-                            <span className="shrink-0 text-sm font-medium text-[var(--link)]">
+                            <span className="shrink-0 text-xs font-medium text-[var(--link)] max-sm:text-sm">
                                 {item.volume}
                             </span>
                         )}
                     </div>
 
                     {item.oemNumber && (
-                        <p className="mt-2 break-all text-sm text-[var(--text-muted)]">
-                            Артикул {item.oemNumber}
+                        <p className="mt-2 break-all text-xs text-[var(--text-muted)] max-sm:text-sm">
+                            Артикул{' '}
+                            <span className="font-mono font-medium text-[var(--text)] max-sm:text-base">
+                                {item.oemNumber}
+                            </span>
                         </p>
                     )}
                     {item.spec && item.spec !== item.oemNumber && (
-                        <p className="mt-3 line-clamp-2 text-sm text-[var(--text-muted)]">
+                        <p className="mt-2 line-clamp-2 text-xs leading-snug text-[var(--text-muted)] max-sm:text-sm">
                             {item.spec}
                         </p>
                     )}
