@@ -101,7 +101,6 @@ export default function CarFluidsCard(props: Props) {
                         {option.isCustom && '★ '}
                         {option.label}
                     </span>
-                    <span className="ml-auto text-xs">{option.count}</span>
                 </button>
 
                 <button
