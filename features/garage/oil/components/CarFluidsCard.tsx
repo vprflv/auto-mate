@@ -11,6 +11,7 @@ import {
     getOrderedSectionOptions,
 } from '@/features/garage/lib/personalCatalogSections';
 import ConfirmDeleteSectionModal from '@/features/garage/parts/components/ConfirmDeleteSectionModal';
+import CategoryOrderHistoryDialog from '@/features/garage/parts/components/CategoryOrderHistoryDialog';
 import SubcategoryCreateModal from '@/features/garage/parts/components/SubcategoryCreateModal';
 import { useCarFluidsCard } from '../hooks/useCarFluidsCard';
 
@@ -128,7 +129,7 @@ export default function CarFluidsCard(props: Props) {
                     aria-hidden="true"
                 />
 
-                <div>
+                <div className="min-w-0">
                     <h2 className="text-lg font-semibold text-[var(--text)]">
                         Масла и техжидкости
                     </h2>
@@ -136,6 +137,15 @@ export default function CarFluidsCard(props: Props) {
                     <p className="text-sm text-[var(--text-muted)]">
                         Спецификации и жидкости автомобиля
                     </p>
+                </div>
+
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <CategoryOrderHistoryDialog
+                        key={props.carId}
+                        compactOnMobile
+                        getCategories={() => card.categories}
+                        onSave={card.saveCategoryOrder}
+                    />
                 </div>
             </div>
 

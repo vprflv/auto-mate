@@ -19,6 +19,7 @@ import {
     getRootSection,
     normalizeSectionName,
     removeLegacyUnsortedSections,
+    reorderRootSections,
     resolveItemSectionId,
     sectionNameKey,
 } from '@/features/garage/lib/personalCatalogSections';
@@ -222,6 +223,10 @@ export function useCarFluidsCard({
     };
 
     const openCategory = (id: string): boolean => openSection(id);
+
+    const saveCategoryOrder = (ids: string[]) => {
+        persist(reorderRootSections(sections, ids));
+    };
 
     const back = () => {
         if (!selectedSection) return;
@@ -485,6 +490,7 @@ export function useCarFluidsCard({
 
         openCategory,
         openSection,
+        saveCategoryOrder,
         back,
         createCategory,
         createStandaloneRootSection,
