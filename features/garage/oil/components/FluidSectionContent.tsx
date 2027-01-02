@@ -121,6 +121,7 @@ export default function FluidSectionContent({
                                     parentName={selectedSection.name}
                                     countLabel={getChildCountLabel(sectionStats.get(section.id))}
                                     onOpen={() => onOpenSection(section.id)}
+                                    iconVariant="fluids"
                                 />
                             ))}
                         </div>

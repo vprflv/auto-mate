@@ -1,4 +1,5 @@
 import CarPartsSectionCard from '@/features/garage/parts/components/CarPartsSectionCard';
+import type { ComponentProps } from 'react';
 import type { CatalogArticle, CatalogNode } from '@/types/catalog/catalog';
 import styles from './CatalogPageView.module.css';
 
@@ -6,6 +7,7 @@ type Props = {
     node: CatalogNode;
     articles: CatalogArticle[];
     onOpen: (id: string) => void;
+    iconVariant?: ComponentProps<typeof CarPartsSectionCard>['iconVariant'];
 };
 
 const positionPlural = new Intl.PluralRules('ru');
@@ -30,7 +32,7 @@ function countPositions(nodes: CatalogNode[], articles: CatalogArticle[]) {
     return counts;
 }
 
-export default function CatalogSubsectionCards({ node, articles, onOpen }: Props) {
+export default function CatalogSubsectionCards({ node, articles, onOpen, iconVariant }: Props) {
     const children = node.children ?? [];
     const counts = countPositions(children, articles);
 
@@ -47,6 +49,7 @@ export default function CatalogSubsectionCards({ node, articles, onOpen }: Props
                         parentName={node.name}
                         countLabel={count ? `${count} ${positionLabels[positionPlural.select(count)]}` : 'Пусто'}
                         onOpen={() => onOpen(child.id)}
+                        iconVariant={iconVariant}
                     />;
                 })}
             </div>

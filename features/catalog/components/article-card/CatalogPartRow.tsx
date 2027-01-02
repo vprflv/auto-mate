@@ -1,10 +1,11 @@
 import { BookmarkCheck, BookmarkPlus, Check } from 'lucide-react';
-import { formatFillCapacity } from '@/features/catalog/lib/fluidFillCapacities';
+import { formatFillCapacity, getNodeFluidCategory } from '@/features/catalog/lib/fluidFillCapacities';
 import { compactAnalogArticleNumber } from '@/features/catalog/lib/catalogArticleNumber';
 import { installationKey } from '@/features/catalog/lib/partInstallations';
 import PartCardPhoto from '@/features/garage/components/PartCardPhoto';
 import { PartSectionIcon, type PartSectionIconProps } from '@/features/garage/parts/components/CarPartsSectionCard';
 import { PartInstallationBadge } from '@/features/garage/components/PartInstallationBadge';
+import FluidPlaceholderIcon from '@/features/garage/oil/components/FluidPlaceholderIcon';
 import type { CatalogArticle, CatalogSection } from '@/types/catalog/catalog';
 
 import CatalogArticleTrust from '../CatalogTrustBadge';
@@ -42,6 +43,17 @@ export function CatalogPartRow({
     const SaveIcon = alreadyAdded ? BookmarkCheck : BookmarkPlus;
     const photo = article.image?.trim();
     const number = article.isOem ? article.oem : compactAnalogArticleNumber(article, section) ?? article.oem;
+    const fluidCategory = section === 'fluids'
+        ? getNodeFluidCategory({ title: sectionIcon?.name ?? '' })
+            ?? getNodeFluidCategory({ title: sectionIcon?.parentName ?? '' })
+        : null;
+    const fluidPlaceholder = fluidCategory === 'engineOil'
+        ? 'engineOil'
+        : fluidCategory === 'gearboxOil'
+            ? 'transmission'
+            : fluidCategory === 'brakeFluid'
+                ? 'brakeFluid'
+                : null;
 
     const numberRow = article.oem ? (
         <div className="flex items-center justify-between gap-2">
@@ -76,6 +88,8 @@ export function CatalogPartRow({
                                 <Check size={13} strokeWidth={2.75} />
                             </span>
                         </span>
+                    ) : fluidPlaceholder ? (
+                        <FluidPlaceholderIcon variant={fluidPlaceholder} className="size-24 sm:size-28" />
                     ) : (
                         <PartSectionIcon {...sectionIcon} />
                     )}

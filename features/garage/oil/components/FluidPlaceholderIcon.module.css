@@ -1,0 +1,18 @@
+.icon {
+    background-color: var(--link);
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}
+
+.engineOil {
+    mask-image: url('/images/catalog/engine-oil-placeholder.png');
+}
+
+.transmission {
+    mask-image: url('/images/catalog/transmission-fluid-placeholder.png');
+}
+
+.brakeFluid {
+    mask-image: url('/images/catalog/brake-fluid-placeholder.png');
+}

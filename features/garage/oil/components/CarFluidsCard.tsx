@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Droplets, FolderPlus } from 'lucide-react';
+import { ChevronRight, Droplets, FolderPlus } from 'lucide-react';
 
 import type { CarFluids } from '@/types/oil';
 import type { CarSummaryInfo } from '@/features/garage/components/CarPartsCard';
@@ -13,6 +13,7 @@ import {
 import ConfirmDeleteSectionModal from '@/features/garage/parts/components/ConfirmDeleteSectionModal';
 import CategoryOrderHistoryDialog from '@/features/garage/parts/components/CategoryOrderHistoryDialog';
 import SubcategoryCreateModal from '@/features/garage/parts/components/SubcategoryCreateModal';
+import { useHorizontalScrollIndicator } from '@/features/garage/parts/hooks/useHorizontalScrollIndicator';
 import { useCarFluidsCard } from '../hooks/useCarFluidsCard';
 
 import {
@@ -36,6 +37,16 @@ type Props = {
 export default function CarFluidsCard(props: Props) {
     const card = useCarFluidsCard(props);
     const search = props.search ?? '';
+    const categoryScrollKey = card.categories.map(category => category.id).join('|');
+    const {
+        viewportRef,
+        horizontalScrolling,
+        scrollbar,
+        canScrollRight,
+        scrollHintDismissed,
+        handleHorizontalScroll,
+        scrollRight,
+    } = useHorizontalScrollIndicator<HTMLDivElement>(categoryScrollKey);
 
     const [createForCar, setCreateForCar] = useState<string | null>(null);
     const [subcategoryModalOpen, setSubcategoryModalOpen] = useState(false);
@@ -140,6 +151,15 @@ export default function CarFluidsCard(props: Props) {
                 </div>
 
                 <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <button
+                        type="button"
+                        aria-label="Создать категорию"
+                        title="Создать категорию"
+                        onClick={() => setCreateForCar(props.carId)}
+                        className="inline-grid size-11 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--bg-elevated)] md:hidden"
+                    >
+                        <FolderPlus size={20} aria-hidden="true" />
+                    </button>
                     <CategoryOrderHistoryDialog
                         key={props.carId}
                         compactOnMobile
@@ -158,13 +178,49 @@ export default function CarFluidsCard(props: Props) {
             )}
 
             <div className={search ? 'hidden' : ''}>
-                <nav
-                    aria-label="Категории жидкостей"
-                    className="flex gap-2 overflow-x-auto border-x border-b border-[var(--border)] bg-[var(--card)] p-3 md:hidden"
-                >
-                    {card.categories.map(renderCategory)}
-                    {renderCreateCategoryButton()}
-                </nav>
+                <div className="border-x border-b border-[var(--border)] bg-[var(--card)] p-3 md:hidden">
+                    <div className="relative">
+                        <div
+                            ref={viewportRef}
+                            role="group"
+                            aria-label="Категории жидкостей"
+                            className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                            onScroll={handleHorizontalScroll}
+                        >
+                            {card.categories.map(renderCategory)}
+                        </div>
+
+                        {canScrollRight && !scrollHintDismissed && (
+                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4">
+                                <button
+                                    type="button"
+                                    onClick={scrollRight}
+                                    aria-label="Показать следующие категории"
+                                    title="Показать следующие категории"
+                                    className="pointer-events-auto grid size-11 shrink-0 place-items-center text-[var(--btn-primary)] transition-transform active:scale-95"
+                                >
+                                    <ChevronRight
+                                        size={32}
+                                        strokeWidth={3.5}
+                                        aria-hidden="true"
+                                        className="motion-safe:animate-pulse"
+                                    />
+                                </button>
+                            </div>
+                        )}
+
+                        <div
+                            aria-hidden="true"
+                            data-visible={horizontalScrolling}
+                            className={`pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden rounded-full transition-opacity duration-300 ${horizontalScrolling ? 'opacity-100' : 'opacity-0'}`}
+                        >
+                            <span
+                                className="absolute inset-y-0 rounded-full bg-[var(--btn-primary)]"
+                                style={{ width: `${scrollbar.width}%`, left: `${scrollbar.left}%` }}
+                            />
+                        </div>
+                    </div>
+                </div>
 
                 <div className="flex min-h-[320px]">
                     <nav

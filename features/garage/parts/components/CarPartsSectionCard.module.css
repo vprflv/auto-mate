@@ -12,3 +12,11 @@
     mask-position: center;
     mask-size: contain;
 }
+
+.fluidSectionIcon {
+    background-color: var(--link);
+    mask-image: url('/images/catalog/fluid-section-bottles.png');
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}

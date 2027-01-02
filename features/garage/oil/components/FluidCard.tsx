@@ -5,6 +5,7 @@ import { Package, Trash2 } from 'lucide-react';
 
 import type { CarFluidItem } from '@/types/oil';
 import { PrepareForServiceButton } from '@/features/garage/components/ServicePreparation';
+import FluidPlaceholderIcon, { type FluidPlaceholderVariant } from './FluidPlaceholderIcon';
 
 type Props = {
     item: CarFluidItem;
@@ -18,6 +19,21 @@ export default function FluidCard({
                                       onDelete,
                                   }: Props) {
     const photo = item.photos?.[0];
+    const categoryLabel = item.categoryLabel?.trim().toLocaleLowerCase('ru') ?? '';
+    const isEngineOil = item.category === 'engineOil'
+        || categoryLabel === 'моторное масло';
+    const isTransmission = item.category === 'gearboxOil'
+        || categoryLabel.includes('трансмисс')
+        || /(?:^|[^а-яё])(?:акпп|мкпп)(?:$|[^а-яё])/u.test(categoryLabel);
+    const isBrakeFluid = item.category === 'brakeFluid'
+        || categoryLabel.includes('тормозн');
+    const placeholderVariant: FluidPlaceholderVariant | null = isEngineOil
+        ? 'engineOil'
+        : isTransmission
+            ? 'transmission'
+            : isBrakeFluid
+                ? 'brakeFluid'
+                : null;
 
     return (
         <div className="relative flex h-full flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] transition-colors hover:border-[var(--btn-primary)]">
@@ -35,6 +51,8 @@ export default function FluidCard({
                             height={300}
                             className="h-full w-full object-contain"
                         />
+                    ) : placeholderVariant ? (
+                        <FluidPlaceholderIcon variant={placeholderVariant} />
                     ) : (
                         <Package className="size-10 text-[var(--text-dim)]" aria-hidden="true" />
                     )}

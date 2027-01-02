@@ -407,7 +407,12 @@ function CatalogPageContent({ carId, section: defaultSection = 'parts' }: Props)
                         />
                     )}
                     {showSubsections && currentBranch && (
-                        <CatalogSubsectionCards node={currentBranch} articles={catalog.articles} onOpen={openNode} />
+                        <CatalogSubsectionCards
+                            node={currentBranch}
+                            articles={catalog.articles}
+                            onOpen={openNode}
+                            iconVariant={isFluids ? 'fluids' : 'parts'}
+                        />
                     )}
                     {showArticles && (
                         <div className={mobileCategoryUnselected ? 'hidden md:block' : 'max-md:pt-3'}>

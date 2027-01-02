@@ -30,9 +30,10 @@ type Props = {
     onOpen: () => void;
     custom?: boolean;
     action?: ReactNode;
+    iconVariant?: 'parts' | 'fluids';
 };
 
-export default function CarPartsSectionCard({ name, countLabel, onOpen, custom, action }: Props) {
+export default function CarPartsSectionCard({ name, countLabel, onOpen, custom, action, iconVariant = 'parts' }: Props) {
     return (
         <div className="relative flex w-full min-w-0 rounded-2xl border border-[var(--btn-primary)] bg-[var(--bg-elevated)] shadow-sm transition-shadow hover:border-[var(--link)] hover:shadow-md">
             <button
@@ -42,7 +43,10 @@ export default function CarPartsSectionCard({ name, countLabel, onOpen, custom, 
             >
                 <span
                     aria-hidden="true"
-                    className={cn(styles.sectionIcon, 'aspect-square w-full max-w-24 shrink-0 self-center')}
+                    className={cn(
+                        iconVariant === 'fluids' ? styles.fluidSectionIcon : styles.sectionIcon,
+                        'aspect-square w-full max-w-24 shrink-0 self-center',
+                    )}
                 />
 
                 <span className="flex min-h-7 w-full min-w-0 items-center justify-center text-center">
